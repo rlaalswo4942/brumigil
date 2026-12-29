@@ -1,0 +1,68 @@
+{
+  "try": {
+    "title": "길 가운데 정류장, 미리 타 봐요",
+    "lead": "버튼을 누르면 브루미가 한 걸음씩 움직여요.",
+    "tabs": ["지금","개통 뒤"],
+    "next": "다음",
+    "again": "처음부터",
+    "now": [
+      ["길가 정류장에서 기다려요","인도에 있는 정류장이라 길을 건너지 않아도 돼요."],
+      ["버스가 길가로 와요","다른 차와 같은 길을 써서 막힐 때가 많아요."],
+      ["바로 타요","2월 임시 개통 전까지는 이렇게 타요."]
+    ],
+    "after": [
+      ["횡단보도 앞에 서요","길가에서 기다리지 않아요. 가까운 횡단보도로 가요."],
+      ["초록불에 반만 건너요","길 가운데 섬까지만 가면 돼요."],
+      ["가는 방향을 확인해요","안내판에서 내가 갈 방향을 봐요."],
+      ["버스가 전용 길로 와요","버스만 다니는 길이라 덜 막혀요."],
+      ["타요. 내린 뒤에도 횡단보도로","내리면 길 가운데예요. 차도로 바로 나가지 않아요."]
+    ]
+  },
+  "quickTitle": "자주 찾는 메뉴",
+  "quick": [
+    {"icon":"traffic-cone","text":"공사 현황","go":"work"},
+    {"icon":"bus-stop","text":"정류장 찾기","go":"stops"},
+    {"icon":"info-circle","text":"BRT 알아보기","go":"brt"},
+    {"icon":"map","text":"지도 보기","go":"map"},
+    {"icon":"flag","text":"불편 제보","go":"report"},
+    {"icon":"tree","text":"나무 이사","go":"trees"}
+  ],
+  "leadBtn": "자세히 보기",
+  "facts": {
+    "open": "임시 개통 목표",
+    "openNum": "2027년 2월",
+    "pct": "전체 공정률 (추정)",
+    "jam": "공사로 막히는 곳"
+  },
+  "roadTitle": "공사, 여기까지 왔어요",
+  "roadLead": "브루미가 기린대로를 걸으며 공사하는 곳을 알려 드려요.",
+  "roadFrom": "여의광장",
+  "roadTo": "오목대",
+  "roadStop": "공사 중이에요. 천천히!",
+  "roadEnd": "끝까지 왔어요!",
+  "roadPause": "브루미 멈추기",
+  "roadPlay": "브루미 걷기",
+  "roadBtn": "공사 현황 자세히",
+  "changesTitle": "무엇이 바뀌나요?",
+  "changesBtn": "바뀌는 것 모두 보기",
+  "changesNote": "전주시 BRT 누리집에 나온 숫자예요.",
+  "changes": [
+    {"icon":"bus-stop","name":"버스 타는 곳","was":"길가","now":"길 가운데"},
+    {"icon":"walk","name":"횡단보도","was":"58개","now":"77개"},
+    {"icon":"arrow-bear-right","name":"우회전 전용 차로","was":"18곳","now":"43곳"},
+    {"icon":"arrow-back-up","name":"유턴하는 곳","was":"62곳","now":"37곳"}
+  ],
+  "mapTitle": "내 정류장은 어디로 가나요?",
+  "mapLead": "정류장이나 가까운 건물 이름을 적어 보세요.",
+  "mapHint": "예: 시청, 전북대, 한옥마을",
+  "mapBtn": "큰 지도로 보기",
+  "stopsBtn": "정류장 23곳 모두 보기",
+  "cityTitle": "전주시에서 바로 확인하기",
+  "cityNote": "누르면 전주시와 정부 누리집으로 가요.",
+  "city": [
+    {"icon":"news","title":"전주시 보도자료","text":"시청이 직접 낸 소식","url":"https://www.jeonju.go.kr/index.9is?contentUid=ff8080818990c349018b041a87fe3960"},
+    {"icon":"barrier-block","title":"주요 공사 알림방","text":"전주시 공사 안내","url":"https://www.jeonju.go.kr/index.9is?contentUid=ff8080818990c349018b041a87633956"},
+    {"icon":"info-circle","title":"전주시 BRT 누리집","text":"공정률과 우회도로 그림","url":"https://sites.google.com/view/jbrt/%ED%99%88"},
+    {"icon":"camera","title":"BRT 인스타그램","text":"밤에 막는 길, 새 소식","url":"https://www.instagram.com/jbrt_2026/"}
+  ]
+}
