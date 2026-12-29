@@ -1,0 +1,7 @@
+/* 화면 고치기 도구 */
+.edbar{position:fixed;left:50%;bottom:12px;transform:translateX(-50%);z-index:2000;display:flex;flex-wrap:wrap;align-items:center;gap:8px;background:var(--card);border:2px solid var(--brand);border-radius:20px;padding:10px 14px;box-shadow:0 8px 30px rgba(20,30,40,.3);width:max-content;max-width:calc(100% - 20px)}.edbar b{display:flex;align-items:center;gap:6px}.edbar b span{color:var(--sub);font-weight:600}.edbar select{width:auto}.edbar .btn{padding:6px 12px;font-size:.89rem}
+.editing [data-t],.editing [data-i]{outline:1.5px dashed var(--me);outline-offset:2px;border-radius:4px;cursor:text}.editing [data-i]{cursor:pointer}.editing .brumi{bottom:120px}.editing #foot{padding-bottom:80px}
+.blkbar{display:flex;align-items:center;gap:8px;width:min(1120px,100% - 32px);margin:0 auto 12px;padding:6px 6px 6px 16px;background:var(--my-soft);border-radius:14px}.blkbar b{flex:1}.off{opacity:.6}
+.icons{display:grid;grid-template-columns:repeat(auto-fill,minmax(56px,1fr));gap:8px}.icons button{height:56px;display:grid;place-items:center;border:2px solid var(--line);border-radius:12px;background:var(--card)}.icons .on{border-color:var(--brand);background:var(--brand-soft)}
+.colors{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px}.colors label{display:flex;align-items:center;gap:10px;font-weight:600}.colors input{width:56px;min-height:44px;padding:4px;margin:0}
+@media(max-width:860px){.edbar{left:10px;right:10px;transform:none;width:auto;max-height:34dvh;overflow:auto}}

@@ -1,0 +1,5 @@
+import { T, $, toast, icon } from '../lib/ui.js';
+import { C } from '../lib/store.js';
+import { setEdit } from '../lib/store.js';
+export default { html: () => `<div class="wrap"><form class="card" id="nf"><h2>${T('admin.noticeTitle')}</h2><p class="dim">${T('admin.noticeHelp')}</p><label>제목<input name="title" maxlength="60" required></label><label>내용<textarea name="body" rows="3" maxlength="300" required></textarea></label><button class="btn">${icon('speakerphone', 20)}${T('admin.noticeBtn')}</button></form></div>`,
+  mount(el) { $('#nf', el).onsubmit = e => { e.preventDefault(); const f = e.target.elements, n = { id: 'n' + Date.now(), date: new Date().toLocaleDateString('sv-SE'), icon: 'speakerphone', title: f.title.value.trim(), body: f.body.value.trim(), src: '담당자 화면에서 쓴 공지 (예시)', url: '' }; if (!n.title || !n.body) return toast('제목과 내용을 적어 주세요'); setEdit('notices.list', [n, ...C.notices.list]); e.target.reset(); toast('공지를 올렸어요. 지도 옆 공지에 보여요'); document.dispatchEvent(new Event('rerender')); }; } };

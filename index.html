@@ -1,0 +1,8 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="robots" content="noindex"><meta name="viewport" content="width=device-width, initial-scale=1"><title>브루미길</title>
+<script>
+function isPhone(h) { const m = h['sec-ch-ua-mobile']; return m ? m === '?1' : /iPhone|iPod|Android.+Mobile|Mobile.+Firefox/i.test(h['user-agent'] || ''); }
+var v = new URLSearchParams(location.search).get('v'), d = navigator.userAgentData;
+location.replace((v ? v === 'app' : isPhone({ 'user-agent': navigator.userAgent, 'sec-ch-ua-mobile': d && (d.mobile ? '?1' : '?0') })) ? 'app/brumigil/' : 'web/');
+</script></head>
+<body><p><a href="web/">웹으로 보기</a></p><p><a href="app/brumigil/">앱으로 보기</a></p></body></html>
