@@ -53,3 +53,19 @@ li span { display: block; font-size: 1.02rem; color: #3b4c45; }
 .more { font-size: .92rem; color: #3b4c45; margin: .7rem .1rem; }
 footer { font-size: .8rem; color: #3b4c45; padding-top: 1rem; padding-bottom: 1.5rem; }
 footer a, #log { display: inline-block; color: #0a5540; background: none; border: 0; text-decoration: underline; padding: .6rem .5rem .6rem 0; font-size: .85rem; font-weight: 700; }
+/* 지도 */
+.card h3 { font-size: 1.15rem; margin: 0 0 .5rem; }
+.views { display: flex; margin: 0 -.15rem .5rem; }
+.views button { flex: 1; margin: 0 .15rem; padding: .3rem .1rem; min-height: 2.6rem; font-size: .95rem; line-height: 1.2; background: #fff; border-color: #a9bdb4; }
+.views [aria-pressed=true] { background: #0a5540; border-color: #0a5540; color: #fff; }
+#map { background: #eef2ef; border-radius: .6rem; min-height: 14rem; overflow: hidden; text-align: center; }
+#map svg { display: block; width: 100%; }
+#mapname { margin: .5rem 0 0; }
+#map path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+#map .park { fill: #d5e8cf; } #map .water { fill: #b9d9ea; } #map .river { stroke: #b9d9ea; stroke-width: 7; }
+#map .small { stroke: #fff; stroke-width: 3; } #map .mid { stroke: #fff; stroke-width: 6; } #map .big { stroke: #f7dfa6; stroke-width: 9; }
+#map .mid.thin { stroke-width: 1.6; } #map .big.thin { stroke-width: 3; }
+#map .case { stroke: #fff; stroke-width: 9; } #map .bus0 { stroke: #0a5540; stroke-width: 5.5; } #map .bus1 { stroke: #a34700; stroke-width: 5.5; }
+#map .arrow { stroke: #fff; stroke-width: 1.4; } #map .foot { stroke: #1558b0; stroke-width: 3.5; stroke-dasharray: 1 7; }
+#map .pin { stroke: #fff; stroke-width: 3; } #map .on { fill: #0a5540; } #map .swap { fill: #a34700; } #map .off { fill: #b3261e; } #map .me { fill: #1558b0; }
+#map text { text-anchor: middle; font-weight: 700; } #map .tag text { font-size: 17px; fill: #fff; } #map .road { font-size: 14px; fill: #46564f; } #map .halo { stroke: #fff; stroke-width: 3; }

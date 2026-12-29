@@ -1,7 +1,7 @@
 // 말로 길 찾기 화면. 오래된 폰에서도 돌도록 새 문법과 바깥 파일을 쓰지 않아요
 (function () {
   var X = window.GO_TEXT, G = window.BrumiGo, V = window.BrumiVoice, D = null, ver = (document.currentScript.src.split('?')[1] || '');
-  var S = { from: null, to: null, asking: 'to', pick: 0, res: null, listening: false, pos: null }, talk = '', run = 0, sound = true;
+  var S = { from: null, to: null, asking: 'to', pick: 0, view: 'all', res: null, listening: false, pos: null }, talk = '', run = 0, sound = true;
   try { sound = localStorage.getItem('brumigo.sound') !== 'off'; } catch (e) {}
   function $(id) { return document.getElementById(id); }
   function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -12,7 +12,7 @@
   function speak(t) { talk = t; if (sound) V.say(t); }
   function tell(t, loud) { $('msg').textContent = t; if (loud) speak(t); }
 
-  // 버스 자료는 화면이 뜬 뒤에 받아요 (압축하면 40KB쯤)
+  // 버스 자료는 화면이 뜬 뒤에 받아요 (압축하면 80KB쯤)
   var getting = null;
   function data() { if (D) return Promise.resolve(D); return getting || (getting = fetch('bus.json' + (ver ? '?' + ver : '')).then(function (r) { if (!r.ok) throw new Error('bus.json ' + r.status); return r.json(); }).then(function (j) { return (D = j); }, function (e) { getting = null; throw e; })); }
 
@@ -40,13 +40,18 @@
     data().then(function () {
       if (me !== run) return; var t, p, i, near;
       for (i = 0; i < l.length; i++) {
-        if (S.asking === 'from') { p = G.placeIn(D, l[i]); if (p) { S.from = p; return go(me); } }
-        else { t = G.trip(D, l[i]); if (t.to) { S.to = t.to; S.from = t.from; return go(me); } }
+        if (S.asking === 'from') { p = G.placeIn(D, l[i]); if (p) { if (which(p.name)) return; S.from = named(p); return go(me); } }
+        else { t = G.trip(D, l[i]); if (t.to) { if (which(t.to.name)) return; S.to = named(t.to); S.from = named(t.from); return go(me); } }
       }
       near = []; for (i = 0; i < l.length; i++) G.similar(D, l[i]).forEach(function (n) { if (near.indexOf(n) < 0) near.push(n); });
       if (near.length) { $('quickname').textContent = X.maybe; $('quick').innerHTML = buttons(near.slice(0, 3)); tell(fill(X.heard, { q: l[0] })); speak(X.maybe + ' ' + near.slice(0, 3).join(', ')); }
       else { log('장소를 못 알아들음'); tell(X.noPlace, true); }
     }).catch(function (e) { if (me !== run) return; log('버스 자료를 못 받음: ' + e.message); tell(X.noData, true); });
+  }
+
+  function named(p) { return p && { name: p.name.replace(/(\d+번)$/, ' $1'), ids: p.ids }; } // '신덕마을33번' → '신덕마을 33번'
+  function which(n) { // 이름이 같은 마을이 여러 곳이면 버스 번호로 물어봐요
+    var l = D.ask[n]; if (!l) return false; $('quickname').textContent = X.which; $('quick').innerHTML = buttons(l); tell(fill(X.heard, { q: n })); speak(X.which + ' ' + l.join(', ')); return true;
   }
 
   // 빠르고 가벼운 방법으로 먼저 찾고, 너무 흐리면 한 번만 더 자세히 찾아요
@@ -64,22 +69,36 @@
     where().then(function (c) {
       if (me !== run) return; if (c.accuracy > 500) { log('위치가 흐림'); return home('from', X.posRough, true); }
       var n = G.near(D, c.latitude, c.longitude); if (!n.list.length) return home('from', X.posFar, true);
-      S.pos = { m: Math.round(c.accuracy / 10) * 10 }; result(n.list, ends, Math.min.apply(null, S.to.ids.map(function (i) { return G.dist(c.latitude, c.longitude, D.stops[i][1], D.stops[i][2]); })));
+      S.pos = { m: Math.round(c.accuracy / 10) * 10, at: [c.latitude, c.longitude] }; result(n.list, ends, Math.min.apply(null, S.to.ids.map(function (i) { return G.dist(c.latitude, c.longitude, D.stops[i][1], D.stops[i][2]); })));
     }, function (e) { if (me !== run) return; log('위치를 못 찾음: ' + e.code); home('from', e.code === 1 ? X.posDenied : X.posFail, true); });
   }
 
   function result(starts, ends, away) {
-    V.hush(); document.body.className = 'done'; $('msg').textContent = '';
+    V.hush(); document.body.className = 'done'; $('msg').textContent = ''; S.view = 'all';
     if (S.from) away = Math.min.apply(null, starts.filter(function (s) { return S.to.ids.indexOf(s.id) >= 0; }).map(function (s) { return s.walk * 50 / 1.3; }).concat(1e9)); else if (away == null) away = 1e9;
     var foot = Math.max(1, Math.ceil(away * 1.3 / 50)); // 걸어서 10분 안이면 버스를 권하지 않아요
-    if (foot <= 10) { S.res = null; var w = fill(X.walkOnly, { n: foot }); $('out').innerHTML = card('<h2>' + esc(S.to.name) + '</h2><p class="big">' + w + '</p><p>' + X.walkOnlySub + '</p>' + mapLink(S.to.ids[0])) + foots(); speak(S.to.name + '. ' + w + ' ' + X.walkOnlySub); return top(); }
+    if (foot <= 10) { S.res = null; var w = fill(X.walkOnly, { n: foot }); $('out').innerHTML = card('<h2>' + esc(S.to.name) + '</h2><p class="big">' + w + '</p><p>' + X.walkOnlySub + '</p>') + mapCard() + foots(); speak(S.to.name + '. ' + w + ' ' + X.walkOnlySub); map(); return top(); }
     S.res = G.find(D, starts, ends, new Date()); S.pick = 0;
     if (!S.res.list.length) { var n = fill(X.noWay, { name: S.to.name }); $('out').innerHTML = card('<h2>' + esc(n) + '</h2><p>' + X.noWaySub + '</p><a class="btn" href="tel:' + X.tel + '">' + X.call + '</a>') + foots(); speak(n + ' ' + X.noWaySub); return top(); }
     draw(); top();
   }
   function top() { window.scrollTo(0, 0); $('out').focus(); }
   function card(h) { return '<section class="card">' + h + '</section>'; }
-  function mapLink(i, t) { var s = D.stops[i]; return '<a class="btn soft" target="_blank" rel="noopener" href="https://map.kakao.com/link/map/' + encodeURIComponent(stopName(i)) + ',' + s[1] + ',' + s[2] + '">' + (t || X.map) + '</a>'; }
+  // 지도: 글이 먼저 나온 뒤에 받아서 그려요
+  function mapData() { var o = S.res && S.res.list[S.pick]; return { D: D, legs: o ? o.legs : null, to: S.to.ids[0], me: S.pos && !S.from ? S.pos.at : null, view: S.view, X: X, ver: ver }; }
+  function mapCard() {
+    var M = window.BrumiMap.marks(mapData()), v = [['all', X.mapAll]].concat(M.map(function (m, i) { return [i, m.n]; }));
+    return card('<h3>' + X.mapTitle + '</h3><div class="views">' + v.map(function (x) { return '<button type="button" data-view="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div><div id="map"></div><p class="sub" id="mapname"></p>' + mapLink());
+  }
+  function map() {
+    var t = mapData(), box = $('map'), M = window.BrumiMap.marks(t), i, l = document.querySelectorAll('[data-view]'), leg = t.legs || [], at = S.view === 'all' ? (leg.length ? leg[0].on : t.to) : S.view < leg.length ? leg[S.view].on : leg.length ? leg[leg.length - 1].off : t.to; if (!box) return;
+    for (i = 0; i < l.length; i++) l[i].setAttribute('aria-pressed', l[i].getAttribute('data-view') === String(S.view));
+    $('mapname').textContent = (S.view === 'all' ? '' : M[S.view].n + ': ' + stopName(at) + '. ') + (t.me && (S.view === 'all' || S.view === 0) ? X.mapFoot + ' ' : '') + X.mapBy;
+    $('kakaomap').href = 'https://map.kakao.com/link/map/' + encodeURIComponent(stopName(at)) + ',' + D.stops[at][1] + ',' + D.stops[at][2];
+    if (!box.firstChild) box.textContent = X.mapWait; var me = map.run = (map.run || 0) + 1;
+    window.BrumiMap.draw(t).then(function (h) { if (me === map.run && $('map') === box) box.innerHTML = h; }, function (e) { log('지도를 못 받음: ' + e.message); if (me === map.run && $('map') === box) box.textContent = X.mapFail; });
+  }
+  function mapLink() { return '<a class="btn soft wide" id="kakaomap" target="_blank" rel="noopener">' + X.kakaoMap + '</a>'; }
   function step(n, a, b) { return '<li><i>' + n + '</i><div><b>' + esc(a) + '</b>' + (b ? '<span>' + esc(b) + '</span>' : '') + '</div></li>'; }
   function tags(o) { return (o.straight ? '<em>' + X.direct + '</em>' : '<em class="alt">' + X.change + '</em>') + (o.fast ? '<em>' + X.fast + '</em>' : ''); }
   function steps(o) {
@@ -96,10 +115,10 @@
   }
   function draw() {
     var r = S.res, o = r.list[S.pick], more = r.more.map(function (x) { return x.legs[0].r.no + '번 ' + G.clock(x.legs[0].at); });
-    $('out').innerHTML = card('<h2>' + (S.from ? esc(S.from.name) + ' → ' : '') + esc(S.to.name) + '</h2>' + (S.from ? '' : '<p class="sub">' + X.fromHere + '</p>') + (r.tomorrow ? '<p class="warn">' + X.tomorrow + '</p>' : '') + '<p class="tags">' + tags(o) + '</p><p class="big">' + fill(r.tomorrow ? X.totalNext : X.total, { n: o.min }) + '</p><p class="sub">' + X.guess + '</p><ol>' + steps(o).map(function (s, i) { return step(i + 1, s[0], s[1]); }).join('') + '</ol><div class="row"><button type="button" class="btn" id="again">' + X.again + '</button>' + mapLink(o.legs[0].on, o.straight ? X.map : X.mapFirst) + '</div>')
+    $('out').innerHTML = card('<h2>' + (S.from ? esc(S.from.name) + ' → ' : '') + esc(S.to.name) + '</h2>' + (S.from ? '' : '<p class="sub">' + X.fromHere + '</p>') + (r.tomorrow ? '<p class="warn">' + X.tomorrow + '</p>' : '') + '<p class="tags">' + tags(o) + '</p><p class="big">' + fill(r.tomorrow ? X.totalNext : X.total, { n: o.min }) + '</p><p class="sub">' + X.guess + '</p><ol>' + steps(o).map(function (s, i) { return step(i + 1, s[0], s[1]); }).join('') + '</ol><div class="row"><button type="button" class="btn" id="again">' + X.again + '</button></div>') + mapCard()
       + r.list.map(function (x, i) { return i === S.pick ? '' : '<button type="button" class="card other" data-pick="' + i + '"><small>' + X.other + '</small><span class="tags">' + tags(x) + '</span><b>' + x.legs.map(function (l) { return l.r.no + '번'; }).join(' → ') + ' · ' + fill(r.tomorrow ? X.totalNext : X.total, { n: x.min }) + '</b></button>'; }).join('')
       + (more.length ? '<p class="more">' + X.others + ': ' + esc(more.join(', ')) + '</p>' : '') + foots();
-    speak(sound2(o));
+    speak(sound2(o)); map();
   }
   function foots() { return '<button type="button" class="btn wide" id="retry">' + X.retry + '</button><p class="more">' + X.note + (S.pos && !S.from && S.pos.m >= 50 ? ' ' + fill(X.off100, { n: S.pos.m }) : '') + '</p>'; }
 
@@ -113,7 +132,8 @@
     if (b.id === 'sound') { sound = !sound; try { localStorage.setItem('brumigo.sound', sound ? 'on' : 'off'); } catch (x) {} soundLabel(); return sound ? V.say(talk || X.soundOn) : V.hush(); }
     if (b.id === 'log' && window.BrumiLog) return BrumiLog.text().then(function (t) { return navigator.clipboard.writeText(t); }).then(function () { b.textContent = X.logDone; }, function () {});
     if (b.getAttribute('data-place')) { V.wake(); return start(b.getAttribute('data-place')); }
-    if (b.getAttribute('data-pick')) { S.pick = +b.getAttribute('data-pick'); draw(); top(); }
+    if (b.getAttribute('data-pick')) { S.pick = +b.getAttribute('data-pick'); S.view = 'all'; draw(); top(); }
+    if (b.getAttribute('data-view')) { S.view = b.getAttribute('data-view') === 'all' ? 'all' : +b.getAttribute('data-view'); map(); }
   });
   $('form').addEventListener('submit', function (e) { e.preventDefault(); V.wake(); $('q').blur(); start($('q').value); });
   window.addEventListener('pagehide', function () { V.stop(); V.hush(); });

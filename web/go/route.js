@@ -1,7 +1,8 @@
 // 말로 길 찾기의 계산: 말에서 가는 곳 찾기, 가까운 정류장, 갈아타지 않는 길과 가장 빠른 길. 화면과 상관없는 순수한 계산이에요
 // 오래된 폰에서도 돌도록 새 문법(?. ?? 등)을 쓰지 않아요. 시각은 시간표와 거리로만 계산하고 지어내지 않아요
 (function (root) {
-  var KMH = 17, WALK = 50, BEND = 1.3; // 버스 평균 속도(앱과 같은 값), 어르신 걸음(1분에 50m), 길이 굽은 만큼
+  // 버스는 한 정류장에 1.2분, 정류장 사이가 멀면 시속 40km로 셈해요. 전주시 도착 예정 345건(2026-12-29 저녁 9시)과 견줘 정한 값이라 낮에는 더 걸릴 수 있어요
+  var HOP = 1.2, FAST = 40, WALK = 50, BEND = 1.3; // 어르신 걸음(1분에 50m), 길이 굽은 만큼
   var NEAR = 800, FAR = 2000, SWAP = 4, SLOWER = 15; // 걸어갈 거리 m, 이보다 멀면 안내하지 않음, 갈아탈 때 여유(분), 직통이 이만큼 늦어도 직통 먼저(분)
   // 앱의 live.js에 있는 쉬는 날과 같아요
   var HOLI = '2026-12-25 2027-01-01 2027-02-06 2027-02-07 2027-02-08 2027-02-09 2027-03-01 2027-05-05 2027-05-13 2027-06-06 2027-08-15 2027-08-16 2027-09-14 2027-09-15 2027-09-16 2027-10-03 2027-10-04 2027-10-09 2027-10-11 2027-12-25 2027-12-27';
@@ -14,9 +15,9 @@
   function squash(s) { return String(s).normalize('NFC').toLowerCase().replace(/[^가-힣a-z0-9]/g, ''); }
 
   // ---------- 말에서 장소 찾기 ----------
-  function placeIn(D, text) { // 말 속에 든 가장 긴 이름. 길이가 같으면 뒤에 나온 것
-    var t = squash(text), best = null, n, i;
-    for (n in D.names) { i = t.lastIndexOf(n); if (i >= 0 && (!best || n.length > best.name.length || (n.length === best.name.length && i > best.i))) best = { name: n, ids: D.names[n], i: i }; }
+  function placeIn(D, text) { // 말 속에 든 가장 긴 이름. 길이가 같으면 뒤에 나온 것. 두 글자 이름은 낱말의 첫머리에 있을 때만
+    var t = squash(text), low = String(text).normalize('NFC').toLowerCase(), best = null, n, i;
+    for (n in D.names) { i = t.lastIndexOf(n); if (i >= 0 && n.length === 2 && !new RegExp('(^|[^가-힣a-z0-9])' + n).test(low)) continue; if (i >= 0 && (!best || n.length > best.name.length || (n.length === best.name.length && i > best.i))) best = { name: n, ids: D.names[n], i: i }; }
     return best;
   }
   // "시청에서 덕진공원 가는 길" → 떠나는 곳과 가는 곳. 떠나는 곳을 말하지 않으면 from은 null
@@ -46,11 +47,14 @@
   }
 
   // ---------- 길 찾기 ----------
+  function far(D) { // 자료의 '앞 정류장에서 온 거리(10m)'를 '처음부터 걸리는 시간(분)'으로 한 번만 바꿔요
+    if (D.ready) return; D.routes.forEach(function (r) { for (var i = 1, m = 0; i < r[5].length; i += 2) r[5][i] = m += i > 1 ? Math.max(HOP, r[5][i] / 100 / FAST * 60) : 0; }); D.ready = true;
+  }
   function ready(D, type) { // 요일에 맞는 시각만 남긴 노선
+    far(D);
     return D.routes.map(function (r) { var off = type === 'wd' ? '' : ' ' + r[type === 'sat' ? 2 : 3].trim().split(/\s+/).map(function (t) { return t.length === 4 ? '0' + t : t; }).join(' ') + ' '; return { no: r[0], to: r[1], s: r[5], n: r[5].length / 2, deps: r[4].split(' ').filter(function (t) { return t && off.indexOf(' ' + t + ' ') < 0; }).map(toMin).sort(function (a, b) { return a - b; }) }; });
   }
-  function ride(m) { return m / 1000 / KMH * 60; }
-  function next(r, i, from) { var o = ride(r.s[i * 2 + 1]), k; for (k = 0; k < r.deps.length; k++) if (r.deps[k] + o >= from) return r.deps[k] + o; return null; }
+  function next(r, i, from) { var o = r.s[i * 2 + 1], k; for (k = 0; k < r.deps.length; k++) if (r.deps[k] + o >= from) return r.deps[k] + o; return null; }
   function better(a, b) { return !b || a.get < b.get - .5 || (Math.abs(a.get - b.get) <= .5 && a.foot < b.foot); }
   function plan(D, starts, ends, now, type) {
     var R = ready(D, type), endAt = {}, reach = {}, same = {}, direct = [], swap = null;
@@ -58,7 +62,7 @@
     R.forEach(function (r) { // 한 번에 가는 길: 노선마다 가장 일찍 닿는 것 하나
       var best = null;
       starts.forEach(function (st) { if (endAt[st.id] === 0) return; for (var i = 0; i < r.n; i++) { if (r.s[i * 2] !== st.id) continue; var at = next(r, i, now + st.walk); if (at == null) continue;
-        for (var j = i + 1; j < r.n; j++) { var id = r.s[j * 2], get = at + ride(r.s[j * 2 + 1] - r.s[i * 2 + 1]), a = { r: r, on: st.id, walk: st.walk, at: at, off: id, get: get };
+        for (var j = i + 1; j < r.n; j++) { var id = r.s[j * 2], get = at + r.s[j * 2 + 1] - r.s[i * 2 + 1], a = { r: r, on: st.id, walk: st.walk, at: at, off: id, get: get, i: i, j: j };
           if (!reach[id] || get < reach[id].get) reach[id] = a;
           if (endAt[id] != null) { var o = { legs: [a], walk: st.walk, last: endAt[id], get: get + endAt[id], foot: st.walk + endAt[id] }; if (better(o, best)) best = o; } } } });
       if (best) direct.push(best);
@@ -69,7 +73,7 @@
       for (var k = 0; k < ends2[ends2.length - 1]; k++) { var id = r.s[k * 2];
         same[D.stops[id][0]].forEach(function (from) { var a = reach[from]; if (!a || a.r.no === r.no) return; var hop = from === id ? 0 : walk(dist(D.stops[from][1], D.stops[from][2], D.stops[id][1], D.stops[id][2])) + 1; if (hop > 6) return;
           var at = next(r, k, a.get + hop + SWAP); if (at == null) return;
-          ends2.forEach(function (j) { if (j <= k) return; var e = r.s[j * 2], get = at + ride(r.s[j * 2 + 1] - r.s[k * 2 + 1]), o = { legs: [a, { r: r, on: id, walk: hop, at: at, off: e, get: get }], walk: a.walk, last: endAt[e], get: get + endAt[e], foot: a.walk + hop + endAt[e] }; if (better(o, swap)) swap = o; }); }); }
+          ends2.forEach(function (j) { if (j <= k) return; var e = r.s[j * 2], get = at + r.s[j * 2 + 1] - r.s[k * 2 + 1], o = { legs: [a, { r: r, on: id, walk: hop, at: at, off: e, get: get, i: k, j: j }], walk: a.walk, last: endAt[e], get: get + endAt[e], foot: a.walk + hop + endAt[e] }; if (better(o, swap)) swap = o; }); }); }
     });
     // 도착이 3분 넘게 빠르지 않으면 덜 걷는 길이 먼저예요
     direct.sort(function (a, b) { return a.get - b.get; }); var d = direct[0] || null; direct.forEach(function (x) { if (x.get <= direct[0].get + 3 && x.foot < d.foot) d = x; });
