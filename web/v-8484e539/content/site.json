@@ -5,7 +5,7 @@
   "theme": {
     "brand": "#0A5540",
     "brand-soft": "#E6F4EC",
-    "bg": "#F2F4F6",
+    "bg": "#F4F6F8",
     "card": "#FFFFFF",
     "ink": "#191F28",
     "sub": "#3D4651",
@@ -18,7 +18,7 @@
     "road": "#2E8B62",
     "me": "#1E63D8",
     "danger": "#8A1414",
-    "radius": "calc(22*var(--u))",
+    "radius": "calc(12*var(--u))",
     "lv-a": "#EF8A2B",
     "lv-b": "#E3B51F",
     "lv-c": "#2E8B62",
@@ -31,7 +31,7 @@
     {"id":"report","text":"불편 제보","icon":"flag"}
   ],
   "pages": {
-    "home": ["newstop","roadline","changes","minimap","city"],
+    "home": ["minimap","newstop","board","roadline","changes","city"],
     "news": ["newslist","worknews"],
     "article": ["article"],
     "work": ["workhead","roadline","sections","steps","worknews"],
@@ -71,7 +71,7 @@
     "adminreports": "민원 채팅",
     "adminnotice": "공지 쓰기",
     "admintools": "고치기와 점검",
-    "newstop": "주요 공지",
+    "newstop": "주요 공지","board":"공지 목록(첫 화면)",
     "roadline": "브루미가 걷는 길",
     "changes": "바뀌는 것",
     "minimap": "작은 지도",
@@ -82,6 +82,7 @@
     "future": "다음 BRT",
     "reporthelp": "자주 묻는 불편"
   },
+  "strip": {"text": "시연판이에요. 전주시 공식 누리집은 아니에요.", "link": "전주시 BRT 누리집"},
   "footer": {
     "about": "전주 기린대로 BRT를 쉬운 말로 알려 주는 시민 안내 시연판이에요.",
     "phoneLabel": "전화로 묻기 (전주시 대표)",

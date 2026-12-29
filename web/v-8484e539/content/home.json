@@ -18,6 +18,16 @@
       ["타요. 내린 뒤에도 횡단보도로","내리면 길 가운데예요. 차도로 바로 나가지 않아요."]
     ]
   },
+  "quickTitle": "자주 찾는 메뉴",
+  "quick": [
+    {"icon":"traffic-cone","text":"공사 현황","go":"work"},
+    {"icon":"bus-stop","text":"정류장 찾기","go":"stops"},
+    {"icon":"info-circle","text":"BRT 알아보기","go":"brt"},
+    {"icon":"map","text":"지도 보기","go":"map"},
+    {"icon":"flag","text":"불편 제보","go":"report"},
+    {"icon":"tree","text":"나무 이사","go":"trees"}
+  ],
+  "leadBtn": "자세히 보기",
   "facts": {
     "open": "임시 개통 목표",
     "openNum": "2027년 2월",

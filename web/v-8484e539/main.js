@@ -12,13 +12,13 @@ export const where = () => { const h = location.hash.slice(1) || 'home', m = h.m
 function frame(page) {
   for (const [k, v] of Object.entries(C.site.theme)) if (/^[a-z-]+$/.test(k)) document.documentElement.style.setProperty('--' + k, v);
   document.documentElement.classList.toggle('big', S.big); document.body.classList.toggle('editing', editing()); document.body.dataset.page = page;
-  $('#top').innerHTML = `<a class="logo" href="#home"><img src="img/brumi-smile.webp" alt="" width="44" height="44"><span><b>${T('site.name')}</b><small>${T('site.sub')}</small></span></a>
+  $('#bar').innerHTML = `<div><p>${T('site.strip.text')}</p><a href="${esc(C.site.link.jbrt)}" target="_blank" rel="noopener">${T('site.strip.link')}${icon('external-link', 14)}<span class="sr">(새 창)</span></a><button data-act="big" aria-pressed="${S.big}">${icon('text-size', 18)}<span>큰 글씨</span></button></div>`;
+  $('#top').innerHTML = `<div class="in"><a class="logo" href="#home"><img src="img/brumi-smile.webp" alt="" width="44" height="44"><span><b>${T('site.name')}</b><small>${T('site.sub')}</small></span></a>
     <button class="btn plain menu" data-act="menu" aria-expanded="false" aria-controls="nav">${icon('menu-2')}<span>메뉴</span></button>
-    <nav id="nav" aria-label="주요 메뉴">${C.site.nav.map((n, i) => `<a href="#${esc(n.id)}" ${n.id === page || (n.id === 'news' && page === 'article') ? 'aria-current="page"' : ''}>${T(`site.nav.${i}.text`)}</a>`).join('')}
-    <button class="btn plain bigb" data-act="big" aria-pressed="${S.big}" title="큰 글씨">${icon('text-size', 20)}<span>큰 글씨</span></button></nav>`;
-  $('#foot').innerHTML = `<div class="foot"><div><b>${esc(C.site.name)}</b><p>${T('site.footer.about')}</p><p>${T('site.footer.caution')}</p><p class="dim">자료 확인 ${T('site.checked')} · ${esc(C.site.version)}</p></div>
-    <div><p>${T('site.footer.phoneLabel')}</p><a class="tel" href="tel:${esc(C.site.footer.phone.replace(/[^\d]/g, ''))}">${icon('phone')}${T('site.footer.phone')}</a></div>
-    <div class="tools"><button class="btn soft" data-act="log">${icon('bug', 20)}오류 기록 복사</button><button class="btn soft" data-act="edit">${icon('pencil', 20)}화면 고치기</button><a class="btn soft" href="#admin">${icon('lock', 20)}담당자 화면</a><a class="btn soft" href="#map">${icon('map', 20)}지도</a><a class="btn soft" href="#stops">${icon('bus-stop', 20)}정류장</a><a class="btn soft" href="../?v=app">${icon('device-mobile', 20)}앱 화면으로 보기</a></div></div>`;
+    <nav id="nav" aria-label="주요 메뉴">${C.site.nav.map((n, i) => `<a href="#${esc(n.id)}" ${n.id === page || (n.id === 'news' && page === 'article') ? 'aria-current="page"' : ''}>${T(`site.nav.${i}.text`)}</a>`).join('')}</nav></div>`;
+  $('#foot').innerHTML = `<div class="foot"><div class="tools"><a class="btn soft" href="#map">${icon('map', 20)}지도</a><a class="btn soft" href="#stops">${icon('bus-stop', 20)}정류장</a><a class="btn soft" href="../?v=app">${icon('device-mobile', 20)}앱 화면으로 보기</a><div class="adm"><button class="btn soft" data-act="log">${icon('bug', 20)}오류 기록 복사</button><button class="btn soft" data-act="edit">${icon('pencil', 20)}화면 고치기</button><a class="btn soft" href="#admin">${icon('lock', 20)}담당자 화면</a></div></div>
+    <div><b>${esc(C.site.name)}</b><p>${T('site.footer.about')}</p><p>${T('site.footer.caution')}</p><p class="dim">자료 확인 ${T('site.checked')} · ${esc(C.site.version)}</p></div>
+    <div><p>${T('site.footer.phoneLabel')}</p><a class="tel" href="tel:${esc(C.site.footer.phone.replace(/[^\d]/g, ''))}">${icon('phone')}${T('site.footer.phone')}</a></div></div>`;
 }
 
 export async function render(keep = false) {
@@ -40,7 +40,7 @@ on('wipe', () => { localStorage.removeItem('brumigil.edits'); location.reload();
 on('log', openLog); on('edit', startEdit);
 $('.skip').addEventListener('click', e => { e.preventDefault(); $('#main').focus(); });
 document.addEventListener('rerender', () => render(true));
-addEventListener('hashchange', () => { render().then(() => $('#main').focus({ preventScroll: true })); });
+addEventListener('hashchange', () => { if (C.site) render().then(() => $('#main').focus({ preventScroll: true })); });
 history.scrollRestoration = 'manual';
 watchLog();
 load().then(() => render()).then(initChat).catch(e => { console.error('첫 화면을 못 그림: ' + e.message); $('#main').innerHTML = `<div class="wrap"><h1>화면을 불러오지 못했어요</h1><p>인터넷이나 서버를 확인하고 새로 고쳐 주세요.</p><div class="row"><button class="btn" data-act="log">오류 기록 복사</button><button class="btn soft" data-act="wipe">이 기기에서 고친 것 지우기</button></div></div>`; });

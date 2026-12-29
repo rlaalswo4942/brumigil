@@ -1,7 +1,7 @@
 /* 지도 아래 칸들 */
 .huge{font-size:3rem;line-height:1.1;color:var(--brand);letter-spacing:-.03em}.num{font-size:1.8rem;line-height:1.2;color:var(--brand)}.mid{font-size:1.25rem}.card ul,.card ol,.dlg ul{padding-left:1.2em}.card li+li{margin-top:calc(4*var(--u))}
 .line{display:grid;grid-template-columns:1fr auto}.line .bar{grid-column:1/-1}.line+*{margin-top:calc(14*var(--u))}
-.steps{list-style:none;padding:0;display:grid;gap:calc(10*var(--u))}.steps li{background:var(--card);border-radius:calc(18*var(--u));padding:calc(16*var(--u)) calc(20*var(--u));border-left:calc(6*var(--u)) solid var(--line)}.steps b{display:block;font-size:1.05rem}.steps .done{border-color:var(--road)}.steps .now{border-color:var(--work);background:var(--work-soft)}
+.steps{list-style:none;padding:0;display:grid;gap:calc(10*var(--u))}.steps li{background:var(--card);border-radius:var(--radius);padding:calc(16*var(--u)) calc(20*var(--u));border-left:calc(6*var(--u)) solid var(--line)}.steps b{display:block;font-size:1.05rem}.steps .done{border-left-color:var(--road)}.steps .now{border-left-color:var(--work);background:var(--work-soft)}
 .tag{display:inline-block;padding:calc(2*var(--u)) calc(12*var(--u));border-radius:calc(99*var(--u));background:var(--bg);font-weight:700;font-size:.85rem;margin-right:calc(8*var(--u))}.now .tag,.tag.s1{background:var(--work);color:#2B1900}.done .tag,.tag.s2{background:var(--brand);color:#fff}
 table{width:100%;border-collapse:collapse}th,td{padding:calc(14*var(--u)) calc(20*var(--u));text-align:left;border-top:calc(1*var(--u)) solid var(--line);vertical-align:top}thead th,thead td{border:0;color:var(--sub);font-size:.89rem}tbody th{white-space:nowrap}
 .card.go{display:block;text-decoration:none;color:var(--ink)}.card.go .ico{color:var(--brand)}
