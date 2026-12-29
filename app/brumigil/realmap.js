@@ -141,16 +141,16 @@ function paintMap() {
     out.push(line(axisLine(a, b), '#F6A11B', 8)); const [x, y] = roadAt((a + b) / 2);
     lab.push(`<g transform="translate(${x + 12 * u} ${y - 24 * u}) scale(${u * k})" pointer-events="none"><rect width="22" height="22" rx="7" fill="#F6A11B" stroke="#fff" stroke-width="2"/><path d="M11 5l5 12H6zM8.5 12h5" stroke="#fff" stroke-width="1.8" fill="none" stroke-linejoin="round"/></g>${u < 6 ? text(x + 40 * u * k, y - 8 * u, n, 13, '#6B3E00', 'start') : ''}`);
   }
-  if (u < 2.5 && mapMode !== 'chg' && !go) for (const a of D.axis) { const [x, y] = px(a[1], a[2]); if (inV(x, y)) out.push(`<rect x="${x - 6 * u}" y="${y - 6 * u}" width="${12 * u}" height="${12 * u}" rx="${3 * u}" fill="#fff" stroke="#6B7684" stroke-width="${2.4 * u}"/>`); }
+  if (u <= DOTS && mapMode !== 'chg' && !go) for (const a of D.axis) { const [x, y] = px(a[1], a[2]); if (inV(x, y)) out.push(`<rect x="${x - 6 * u}" y="${y - 6 * u}" width="${12 * u}" height="${12 * u}" rx="${3 * u}" fill="#fff" stroke="#6B7684" stroke-width="${2.4 * u}"/>`); }
   if (mapMode === 'chg') lab.push(changeMap(u * k, vx, vw, side, topY, chgTight));
   const mine = mapMode === 'chg' ? chgStop() : stopBy(S.stop), myC = mapMode !== 'chg' && cityMine();
   // 도착지는 연두 원 안에 초록 점, 내 정류장은 그 두 색을 바꾼 모양이에요. 담아 둔 다른 곳은 작게
   const spot = (x, y, bg, dot, z = 1) => `<circle cx="${x}" cy="${y}" r="${15 * z * u}" fill="${bg}" stroke="#fff" stroke-width="${4 * z * u}"/><circle cx="${x}" cy="${y}" r="${5 * z * u}" fill="${dot}"/>`, mySpot = (x, y, z) => spot(x, y, '#0A5540', '#8ED3AA', z);
   for (const c of go ? [] : mapMode === 'chg' ? CENTRAL : [...CENTRAL].sort((a, b) => (mapSel === 'stop:' + b.n) - (mapSel === 'stop:' + a.n) || isFav(b.n) - isFav(a.n))) { const [x, y] = roadAt(c.axis); if ((c.n === mine.n && !myC) || !inV(x, y)) continue;
-    if (mapMode !== 'chg') { // 멀리서는 작은 점, 가까이서는 번호. 별표한 곳은 늘 내 정류장 모양
-      if (wide && !isFav(c.n)) { out.push(`<circle cx="${x}" cy="${y}" r="${2.6 * u}" fill="#fff" pointer-events="none"/>`); continue; }
+    if (mapMode !== 'chg') { // 가까이서는 번호, 전체를 볼 때는 숨겨요. 별표한 곳은 늘 내 정류장 모양
+      if (wide && !isFav(c.n)) continue;
       const on = mapSel === 'stop:' + c.n, z = 13 * k;
-      if (!on && !isFav(c.n) && boxes.some(([a, b, w, h]) => x - z * u < a + w && x + z * u > a && y - z * u < b + h && y + z * u > b)) { out.push(`<circle cx="${x}" cy="${y}" r="${4 * u}" fill="#fff" stroke="#0A5540" stroke-width="${2 * u}" pointer-events="none"/>`); continue; } // 번호가 겹치면 점으로
+      if (!on && !isFav(c.n) && boxes.some(([a, b, w, h]) => x - z * u < a + w && x + z * u > a && y - z * u < b + h && y + z * u > b)) { if (u <= DOTS) out.push(`<circle cx="${x}" cy="${y}" r="${4 * u}" fill="#fff" stroke="#0A5540" stroke-width="${2 * u}" pointer-events="none"/>`); continue; } // 번호가 겹치면 가까이서는 점으로, 멀리서는 숨겨요
       boxes.push([x - z * u, y - z * u, 2 * z * u, 2 * z * u]);
       lab.push(mark('stop:' + c.n, [x, y], `${c.n}번 ${stopShort(c.n)}${isFav(c.n) ? ', 내 정류장' : ''}`, stopSub(c.n), `<circle cx="${x}" cy="${y}" r="${22 * u}" fill="${on ? '#FFCF4D' : 'transparent'}"/>` + (isFav(c.n) ? mySpot(x, y, wide ? .65 : .85) : `<circle cx="${x}" cy="${y}" r="${z * u}" fill="#fff" stroke="#0A5540" stroke-width="${2.5 * u}"/><text x="${x}" y="${y + 4.8 * k * u}" text-anchor="middle" font-size="${13.5 * k * u}" font-weight="800" fill="#0A5540">${c.n}</text>`))); continue;
     }
@@ -170,7 +170,7 @@ function paintMap() {
   const mp = { u, k, vx, vy, vw, vh, side, topY, boxes, inV, o, wide, low: box.closest('.mapp') ? box.closest('.mapp').querySelector('.mpk').offsetHeight + 26 + (mapSel ? 52 : 0) : 26 };
   if (bus) lab.push(busHere(mp, bus));
   if (mapMode === 'now' && DET && !o.near && !go) { lab.push(...secMarks(mp)); out.push(...busMarks(mp), ...crossMarks(mp)); }
-  if (u < 2.5 && mapMode !== 'chg' && !go) for (const a of D.axis) { const [x, y] = px(a[1], a[2]); if (inV(x, y)) boxes.push([x - 7 * u, y - 7 * u, 14 * u, 14 * u]); } // 네모 자리는 여기서야 넣어요. 먼저 넣으면 번호가 점으로 바뀌어요
+  if (u <= DOTS && mapMode !== 'chg' && !go) for (const a of D.axis) { const [x, y] = px(a[1], a[2]); if (inV(x, y)) boxes.push([x - 7 * u, y - 7 * u, 14 * u, 14 * u]); } // 네모 자리는 여기서야 넣어요. 먼저 넣으면 번호가 점으로 바뀌어요
   if (u < 1.3 && mapMode !== 'chg' && !go) for (const a of D.axis) { const [x, y] = px(a[1], a[2]); if (inV(x, y)) out.push(nameAt(mp, x, y, a[3].split('.')[0], o.near?.list.some(p => farM(p.lat, p.lng, a[1], a[2]) < 15) ? 20 * k : 11)); }
   if (mapMode !== 'chg') out.push(...cityDots(mp));
   if (u >= 2.5 && !go) for (const [m, t] of [[0, '호남제일문'], [9700, '한옥마을'], [5764, '전북대'], [3770, '추천대교'], [7245, '금암광장'], [8626, '전주시청']]) { if (Math.abs(m - mine.axis) < 350 || (u * k > 24 && m > 0 && m < 9700)) continue; const [x, y] = roadAt(m); if (inV(x, y)) lab.push(nameAt(mp, x, y, t, 15 * k)); }

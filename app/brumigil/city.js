@@ -14,20 +14,18 @@ const cityName = i => CITY.stops[i][0].split('.').map(s => s.trim()).filter(Bool
 const cityShort = i => nameParts(CITY.stops[i][0])[0].split(/[·(]/)[0].trim(); // 출발·도착 칸에 넣는 짧은 이름
 const cityNos = i => [...new Set(BrumiGo.board(CITY, i, new Date()).map(x => x.no))];
 
-// ---------- 지도: 멀리서는 점, 가까이서는 눌러 볼 수 있는 표시 ----------
+// ---------- 지도: 가까이서만 눌러 볼 수 있는 점 ----------
 function cityDots(p) {
   if (!CITY) { needCity(); return []; }
   const { u, k, boxes, inV, o } = p; if (o.trip || o.pins?.length) return []; // 길을 보여 줄 때는 그 길만
-  const near = u < 5, out = [], seen = [], nr = new Set(o.near?.list.map(x => x.i)), mine = new Set(S.cities.map(cityId)); let d = ''; // 별표한 곳은 realmap.js가 내 정류장 모양으로 그려요
+  const near = u <= DOTS, out = [], seen = [], nr = new Set(o.near?.list.map(x => x.i)), mine = new Set(S.cities.map(cityId)); // 별표한 곳은 realmap.js가 내 정류장 모양으로 그려요
   CITY.stops.forEach((s, i) => {
     if (citySkip.has(i) || mine.has(i)) return; const [x, y] = px(s[1], s[2]); if (!inV(x, y)) return;
-    if (!near) { d += `M${x.toFixed(0)} ${y.toFixed(0)}h0`; return; }
-    const key = 'city:' + i, on = key === mapSel, n = nr.has(i), name = s[0].split('.')[0], z = 8 * k * u; seen.push([on ? 0 : n ? 1 : 2, x, y, name, Math.max(on ? 24 : 0, (n ? 20 : 10) * k), key]); boxes.push([x - z, y - z, 2 * z, 2 * z]);
+    const key = 'city:' + i, on = key === mapSel; if (!near && !on) return; const n = nr.has(i), name = s[0].split('.')[0], z = 8 * k * u; seen.push([on ? 0 : n ? 1 : 2, x, y, name, Math.max(on ? 24 : 0, (n ? 20 : 10) * k), key]); boxes.push([x - z, y - z, 2 * z, 2 * z]);
     out.push(mark(key, [x, y], cityName(i) + ' 정류장', { name: `${name} 정류장`, city: i, pts: [[x, y]], pad: 0 }, `<circle cx="${x}" cy="${y}" r="${20 * u}" fill="${on ? '#FFCF4D' : 'transparent'}"/><circle cx="${x}" cy="${y}" r="${6.5 * k * u}" fill="#4E5968" stroke="#fff" stroke-width="${2.2 * u}"/>`));
   });
   // 이름은 점을 다 놓은 뒤에: 고른 곳, 번호가 붙은 가까운 곳, 나머지 차례로 자리를 잡아요
   for (const [o, x, y, name, gap, key] of seen.sort((a, b) => a[0] - b[0])) if (o < 2 || u < 2.2) out.push(nameAt(p, x, y, name, gap, !o, key));
-  if (d) for (const [c, w] of u < 14 ? [['#fff', 7.5], ['#6B7684', 5]] : [['#6B7684', 3.2]]) out.push(`<path d="${d}" fill="none" stroke="${c}" stroke-width="${w * u}" stroke-linecap="round" pointer-events="none"/>`);
   return out;
 }
 function cityShow(i) { // 찾은 정류장을 지도 가운데에 놓고 오는 버스를 보여 줘요
@@ -36,7 +34,7 @@ function cityShow(i) { // 찾은 정류장을 지도 가운데에 놓고 오는 
 }
 
 // ---------- 정류장 안내 창 ----------
-const cityRow = x => `<div class="dep"><span class="rb">${esc(x.no)}</span><div class="grow"><b>${esc(x.to)} 방향</b><span class="cap">${x.live ? `실시간${x.stops ? ` · 정류장 ${x.stops}개 전` : ''}` : '시간표 추정'}</span></div><div class="t"><b>${x.left < 1 ? '<span class="soon">곧 도착</span>' : x.left < 60 ? `${x.left}<small>분 뒤</small>` : clock(x.left)}</b></div></div>`;
+const cityRow = x => `<div class="dep"><span class="rb">${esc(x.no)}</span><div class="grow"><b>${esc(x.to)} 방향</b><span class="cap">${x.live ? `실시간${x.stops ? ` · 정류장 ${x.stops}개 전` : ''}` : '시간표 추정'}</span></div><div class="t"><b>${x.left < 1 ? '<span class="soon">곧 도착</span>' : inMin(x.left)}</b></div></div>`;
 function citySheet(i) {
   const at = Date.now(), nos = cityNos(i), mate = BrumiGo.mates(CITY, i)[0], src = l => l.some(x => x.live);
   const buses = d => BrumiLive.mix(CITY, BrumiGo.board(CITY, i, new Date()), d, Date.now(), nowMin()).slice(0, 6), list = d => { const l = buses(d); return l.map(cityRow).join('') || `<p class="sub mt">${nos.length ? '오늘은 더 오는 버스가 없어요.' : '여기는 버스가 끝나는 곳이라 내리기만 해요. 탈 때는 길 건너편으로 가세요.'}</p>`; };

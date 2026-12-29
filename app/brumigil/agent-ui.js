@@ -59,18 +59,20 @@ async function lookTrip(A, B, on = () => {}) {
   const base = A.mine ? AG.rules.walkMin : 2, boards = A.ids.map(id => ({ id, walk: base }));
   if (A.off < 500) for (const x of D.axis) { const d = Math.abs(x[0] - A.m); if (d <= 600 && !A.ids.includes(x[4])) boards.push({ id: x[4], walk: Math.round(base + d / 67), near: true }); }
   const dests = [...new Set([...B.ids, ...(B.off < 400 ? D.axis.filter(x => Math.abs(x[0] - B.m) <= 300).map(x => x[4]) : [])])].filter(id => !A.ids.includes(id));
-  const q = { D, dests, now: nowMin(), deps: depsFor, kmh }, bus = AG.whereToBoard({ ...q, boards }), own = bus?.near ? AG.whereToBoard({ ...q, boards: boards.filter(x => !x.near) }) : null;
-  const slowMin = kmh ? Math.max(0, Math.round((b - a) / 1000 * 60 * (1 / Math.min(kmh, AG.rules.baseKmh) - 1 / AG.rules.baseKmh))) : null;
-  // 바로 가는 버스보다 갈아타는 편이 10분 넘게 빠르면 그 길을 먼저
-  const tr = AG.withTransfer({ ...q, boards }), opts = bus ? [bus, ...AG.choices({ ...q, boards }).filter(x => x.no !== bus.no)].slice(0, 4) : [];
-  if (tr && (!bus || tr.get + 10 < bus.get)) opts.unshift(tr); else if (tr && opts.length < 3 && tr.get < bus.get + 30) opts.push(tr);
-  return optPick({ A, B, dir, secs, onRoad: idx.length > 0, part: Math.max(A.off, B.off) > 1000, opts, own, slowMin, t: Date.now(), trip: idx.length ? [a, b] : null }, 0);
+  let q = { D, boards, dests, now: nowMin(), deps: r => depsFor(r), kmh }, f = AG.tripOptions(q), tomorrow = false;
+  if (!f.opts.length) { // 오늘 버스가 끝났으면 내일 요일의 시간표로 첫차를 찾아요. 지금 막힘은 내일과 상관없어서 빼요
+    const d = new Date(); d.setDate(d.getDate() + 1); q = { ...q, now: 0, deps: r => depsFor(r, dayType(d)), kmh: null }; f = AG.tripOptions(q); tomorrow = f.opts.length > 0;
+  }
+  const own = f.bus?.near ? AG.whereToBoard({ ...q, boards: boards.filter(x => !x.near) }) : null;
+  const slowMin = kmh && !tomorrow ? Math.max(0, Math.round((b - a) / 1000 * 60 * (1 / Math.min(kmh, AG.rules.baseKmh) - 1 / AG.rules.baseKmh))) : null;
+  return optPick({ A, B, dir, secs, onRoad: idx.length > 0, part: Math.max(A.off, B.off) > 1000, tomorrow, opts: f.opts, own, slowMin, t: Date.now(), trip: idx.length ? [a, b] : null }, 0);
 }
 // 목록에서 고른 버스를 앞에 보여 줘요 (갈아타는 길은 no2가 있어요)
 function optPick(r, i) { const o = r.opts[i] || null; return Object.assign(r, { sel: i, bus: o && !o.no2 && !r.city ? o : null, tr: o?.no2 ? o : null }); }
 const span = (a, b) => Math.max(1, Math.floor(b) - Math.floor(a)); // 화면에 보이는 시각끼리 뺀 값
 const optMin = o => span(o.at - (o.walk || 0), o.get);
-const optList = r => r.opts.length < 2 ? '' : `<h3 class="h3">다른 버스</h3><div class="opts">${r.opts.map((o, i) => i === r.sel ? '' : `<button type="button" class="rr" data-act="optsel" data-i="${i}">${ride(o.no, nameOf(o.id), rideLine(o), optMin(o))}</button>`).join('')}</div>`;
+const dayOf = r => r.tomorrow ? '내일 ' : '';
+const optList = r => r.opts.length < 2 ? '' : `<h3 class="h3">다른 버스</h3><div class="opts">${r.opts.map((o, i) => i === r.sel ? '' : `<button type="button" class="rr" data-act="optsel" data-i="${i}">${ride(o.no, nameOf(o.id), dayOf(r) + rideLine(o), optMin(o))}</button>`).join('')}</div>`;
 // 지도에서 찾은 뒤: 상자 바로 아래에서 버스·운전을 골라요
 const tripModes = () => `<div class="mchips" role="group" aria-label="무엇으로 가세요?">${[['bus', '버스 타요', 'bus'], ['car', '운전해요', 'road']].map(([k, l, i]) => `<button type="button" data-act="tripas" data-k="${k}" aria-pressed="${T.as === k}">${ico(i, 's')}${l}${k === 'bus' && T.res?.opts[0] ? ` ${optMin(T.res.opts[T.res.sel])}분` : ''}</button>`).join('')}</div>`;
 const kakao = (A, B, by = 'car', via) => `https://map.kakao.com/link/by/${by}/${[A, via, B].filter(Boolean).map(p => `${encodeURIComponent(p.name)},${p.lat.toFixed(5)},${p.lng.toFixed(5)}`).join('/')}`;
@@ -102,19 +104,19 @@ function keepTrip(r) { // 이틀치만 이 기기에 남겨요
 }
 function lastTime(o, r) {
   const run = !o.no2 && YD?.day === dayKey(1) && D.routes[o.std] && AG.lastRide(D.routes[o.std], YD.runs[o.std], o); if (run) return `어제는 ${hs(run.get)}쯤 도착했어요`;
-  const g = r && S.trips?.[dayKey(1)]?.[tripKey(r)]; return Number.isFinite(g) ? `어제 찾았을 땐 ${hs(g)} 도착 예정` : '';
+  const g = r && !r.tomorrow && S.trips?.[dayKey(1)]?.[tripKey(r)]; return Number.isFinite(g) ? `어제 찾았을 땐 ${hs(g)} 도착 예정` : '';
 }
 function rideMain(o, r) {
-  const ld = lastTime(o, r), day = r.tomorrow ? '내일 ' : '';
+  const ld = lastTime(o, r), day = dayOf(r);
   const said = o.no2 ? trText({ tr: o }) : talk('board', { stop: nameOf(o.id) + (o.near ? '(옆 정류장)' : ''), bus: o.no });
   return `${r.tomorrow ? '<p class="sub">오늘 버스는 끝났어요. <b>내일 첫차</b>예요.</p>' : ''}<div class="ride"><p class="sr">${esc(said)}. ${say(o.get)}쯤 도착해요.</p><div aria-hidden="true">
     <div class="rr">${o.no2 ? ride(o.no, nameOf(o.id), `${day}${hs(o.at)} 타기`, optMin(o)) : ride(o.no, nameOf(o.id), day + rideLine(o), optMin(o))}</div>
     ${o.no2 ? `<div class="rr nx">${ride(o.no2, nameOf(o.via), `${hs(o.at2)} 갈아타고 ${hs(o.get)} 도착`)}</div>` : ''}</div>
-    ${o.walk ? `<div class="go">${ico('walk')}<b>${hs(o.at - o.walk)}에 나가세요</b><small>걸어서 ${span(o.at - o.walk, o.at)}분</small>${est('time')}</div>` : ''}${ld ? `<p class="yd">${ico('clock', 's')}<span>${ld}</span></p>` : ''}</div>`;
+    ${o.walk ? `<div class="go">${ico('walk')}<b>${day}${hs(o.at - o.walk)}에 나가세요</b><small>걸어서 ${span(o.at - o.walk, o.at)}분</small>${est('time')}</div>` : ''}${ld ? `<p class="yd">${ico('clock', 's')}<span>${ld}</span></p>` : ''}</div>`;
 }
 function busMore(r) {
   const b = r.bus;
-  return [`타는 곳은 ${esc(D.stops[b.id][0])}, ${DIRN[r.dir]} 길가예요`, `도착 시각은 ${arrivalsLive(b) ? '실시간 정보' : '시간표로 계산한 추정'}이에요${r.slowMin ? `. 막혀서 ${r.slowMin}분 더 걸려요` : ''}`, b.near && r.own ? `${esc(nameOf(r.own.id))}에서 기다리면 ${say(r.own.get)}쯤 도착해요` : ''];
+  return [`타는 곳은 ${esc(D.stops[b.id][0])}, ${DIRN[r.dir]} 길가예요`, `도착 시각은 ${!r.tomorrow && arrivalsLive(b) ? '실시간 정보' : '시간표로 계산한 추정'}이에요${r.slowMin ? `. 막혀서 ${r.slowMin}분 더 걸려요` : ''}`, b.near && r.own ? `${esc(nameOf(r.own.id))}에서 기다리면 ${say(r.own.get)}쯤 도착해요` : ''];
 }
 const arrivalsLive = b => LV[b.id]?.list?.some(x => x.std === b.std && Date.now() - LV[b.id].t < 300000);
 // 구간 막힘을 색 띠 하나로: 이름은 띠 아래 끝점에 한 번씩만
@@ -132,7 +134,7 @@ function tripParts(r, as) {
       strip + more([seen, s ? '돌아가는 길은 후보예요. ' + (via ? '카카오맵에서 두 길의 시간을 견줘 보세요' : '카카오맵은 다른 길을 알려 줄 수도 있어요') : '', out])];
   }
   const o = r.opts[r.sel], n = r.opts.length - 1;
-  return [seg + (o ? rideMain(o, r) : `<p class="lead2">${esc(talk('nobus'))}</p><p class="sub">오늘 운행이 끝났을 수 있어요.</p>`) + (location.hash === '#map' && n > 0 ? `<button type="button" class="omore" data-act="sheettoggle">다른 버스 ${n}개${ico('chevron-right', 's')}</button>` : ''),
+  return [seg + (o ? rideMain(o, r) : `<p class="lead2">${esc(talk('nobus'))}</p><p class="sub">바로 가거나 한 번 갈아타는 버스가 없어요.</p>`) + (location.hash === '#map' && n > 0 ? `<button type="button" class="omore" data-act="sheettoggle">다른 버스 ${n}개${ico('chevron-right', 's')}</button>` : ''),
     `${optList(r)}${strip}<div class="via">${link('g', kakao(r.A, r.B, 'traffic'), '카카오맵')}${r.bus ? `<button class="btn s" data-act="tripalert">${ico('bell-ringing', 's')}출근 알림</button>` : ''}</div>${more([...(r.bus ? busMore(r) : r.tr ? ['시간표로 계산한 길이에요. 갈아탈 때 5분 넘게 여유를 뒀어요'] : []), seen, out])}`];
 }
 const tripResult = (r, as) => `<section class="card res" aria-live="polite"><p class="sub">${esc(r.A.name)} → ${esc(r.B.name)}</p>${tripParts(r, as).join('')}</section>`;
@@ -294,7 +296,7 @@ pages.agent = () => {
       <div class="bot mt"><span class="av" style="background:var(--brand-soft)"><img src="brumi-front.webp" alt=""></span><div class="bb say"><p>${esc(talk('early', SAMPLE))}</p></div></div><p class="cap mt">${C.tones[t].hint} ${EX}</p></section>
     <section class="card"><h2 class="h2">나가기 몇 분 전에 알릴까요?</h2>${segs('noticeMin', C.choices.noticeMin.map(n => [n, n + '분 전']), R.noticeMin, '알림 시점')}
       <h2 class="h2 mt2">정류장까지 걷는 시간</h2>${segs('walkMin', C.choices.walkMin.map(n => [n, n + '분']), R.walkMin, '걷는 시간')}</section>
-    <section class="card"><h2 class="h2">얼마나 막히면 알릴까요?</h2>${segs('sense', C.choices.sense.map(s => [s[0], s[1]]), cur, '막힘 기준')}<p class="cap mt">시속 ${Math.round(R.baseKmh * R.slowRatio)}km 아래 조금 막힘 · ${Math.round(R.baseKmh * R.jamRatio)}km 아래 많이 막힘${est('speed')}</p></section>
+    <section class="card"><h2 class="h2">얼마나 막히면 알릴까요?</h2>${segs('sense', C.choices.sense.map(s => [s[0], s[1]]), cur, '막힘 기준')}<p class="cap mt">시속 ${Math.round(R.baseKmh * R.slowRatio)}km 아래 조금 막힘<br>시속 ${Math.round(R.baseKmh * R.jamRatio)}km 아래 많이 막힘${est('speed')}</p></section>
     <section class="card"><button class="toggle" role="switch" aria-checked="${!!S.sound}" data-act="sound"><span>알림과 답을 소리로 읽기</span><span class="sw"></span></button></section>
     ${voiceCard()}
     ${agentCard()}

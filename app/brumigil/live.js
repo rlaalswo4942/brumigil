@@ -5,8 +5,11 @@ const AG = globalThis.BrumiAgent;
 const HOLIDAYS = new Set(['2026-12-25', '2027-01-01', '2027-02-06', '2027-02-07', '2027-02-08', '2027-02-09', '2027-03-01', '2027-05-01', '2027-05-03', '2027-05-05', '2027-05-13', '2027-06-06', '2027-07-17', '2027-07-19', '2027-08-15', '2027-08-16', '2027-09-14', '2027-09-15', '2027-09-16', '2027-10-03', '2027-10-04', '2027-10-09', '2027-10-11', '2027-12-25', '2027-12-27']);
 const ymd = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`, today = () => ymd(new Date());
 function dayType(d = new Date()) { if (HOLIDAYS.has(ymd(d)) || d.getDay() === 0) return 'holi'; return d.getDay() === 6 ? 'sat' : 'wd'; }
-function depsFor(r) { const cut = dayType() === 'wd' ? null : r[dayType()]; if (!cut) return r.departures; const x = new Set(cut.trim().split(/\s+/).map(v => v.padStart(5, '0'))); return r.departures.filter(d => !x.has(d)); }
+function depsFor(r, day = dayType()) { const cut = day === 'wd' ? null : r[day]; if (!cut) return r.departures; const x = new Set(cut.trim().split(/\s+/).map(v => v.padStart(5, '0'))); return r.departures.filter(d => !x.has(d)); }
 const nowMin = () => { const d = new Date(); return d.getHours() * 60 + d.getMinutes(); };
+// 한 시간 넘게 남은 버스는 '347분 뒤' 대신 오는 시각으로 적어요. 전주 버스는 모두 5시 뒤에 나서니 그 전이면 첫차예요
+const farOff = m => m >= 60, firstBus = m => farOff(m) && nowMin() < 300, busAt = m => AG.say(nowMin() + m).replace(/^오[전후] /, '');
+const inMin = (m, unit = '분 뒤') => { if (!farOff(m)) return `${m}<small>${unit}</small>`; const [h, n] = AG.fmt(nowMin() + m).split(':'); return `${firstBus(m) ? '<small>첫차</small> ' : ''}${h % 12 || 12}:${n}`; };
 const nameOf = id => nameParts(D.stops[id]?.[0] || id)[0].split(/[·(]/)[0].trim();
 
 let axisOf = {}, dirOf = {}, routesAt = {};

@@ -1,8 +1,8 @@
 // 말로 길 찾기 화면의 글이에요. 화면에는 짧게, 소리로는 문장으로 알려 줘요. {중괄호} 안은 그대로 두세요
 window.GO_TEXT = {
   title: '말로 길 찾기', ask: '어디로 가세요?', askFrom: '어디서 출발하세요?',
-  mic: '누르고 말하세요', stop: '듣고 있어요', example: '“덕진공원 가는 길 알려줘”', exampleFrom: '“전주시청”',
-  input: '적어서 찾기', find: '찾기', quick: '바로 가기', places: ['덕진공원', '전북대병원', '전주역', '한옥마을', '전주시청', '남부시장'], icons: ['tree', 'hospital', 'train', 'hanok', 'hall', 'market'], redo: '다시 말하기',
+  mic: '누르고 말하세요', stop: '듣고 있어요', example: '“덕진공원 가는 길 알려줘”', exampleFrom: '예) 전주시청',
+  input: '적어서 찾기', find: '찾기', quick: '바로 가기', quickFrom: '자주 찾는 곳', dest: '{name} 가는 길', mine: '내 위치', places: ['덕진공원', '전북대병원', '전주역', '한옥마을', '전주시청', '남부시장'], icons: ['tree', 'hospital', 'train', 'hanok', 'hall', 'market'], redo: '다시 말하기',
   soundOn: '소리 켜짐', soundOff: '소리 꺼짐', soundName: '소리', again: '다시 듣기', retry: '다른 곳 찾기', kakaoMap: '카카오맵에서 보기', fromName: '{name}에서 출발', guess: '시각은 시간표로 계산한 추정이에요', back: '처음',
   locating: '계신 곳을 찾고 있어요. ‘허용’을 눌러 주세요.', loading: '버스를 찾고 있어요.',
   direct: '갈아타지 않아요', fast: '가장 빨라요', change: '한 번 갈아타요', tagDirect: '안 갈아타요', tagChange: '1번 갈아타요', total: '약 {n}분', totalNext: '타면 약 {n}분',

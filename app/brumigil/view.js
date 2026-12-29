@@ -169,7 +169,7 @@ function voiceCard() {
   const l = koVoices(), cur = l.find(v => v.name === S.voice) || l[0];
   return `<section class="card"><h2 class="h2">목소리</h2>${l.length ? `<p class="sub">누르면 바로 들어 볼 수 있어요.</p><div class="list">${l.map(v => `<button class="li" data-act="voicepick" data-v="${esc(v.name)}" aria-pressed="${v === cur}"><span class="ii${v === cur ? ' y' : ' gy'}">${ico(v === cur ? 'check' : 'volume')}</span><span class="grow"><b>${esc(voiceLabel(v))}</b><small>${/natural/i.test(v.name) ? '사람처럼 자연스러운 목소리' : /google/i.test(v.name) ? '구글 목소리' : '기기 기본 목소리'}</small></span></button>`).join('')}</div>${l.some(v => /natural/i.test(v.name)) ? '' : '<p class="cap">엣지 브라우저로 열면 더 자연스러운 무료 목소리를 고를 수 있어요.</p>'}` : '<p class="sub">이 기기에는 한국어 목소리가 없어요.</p>'}</section>`;
 }
-if ('speechSynthesis' in window) speechSynthesis.addEventListener?.('voiceschanged', () => { if (location.hash === '#agent') render(true); });
+if ('speechSynthesis' in window) speechSynthesis.addEventListener?.('voiceschanged', () => { if (location.hash === '#agent' && document.readyState !== 'loading') render(true); });
 
 document.addEventListener('input', e => { if (e.target.dataset.act === 'find') { finding = e.target.value; $('#found').innerHTML = findList(finding); } });
 document.addEventListener('click', e => {

@@ -27,6 +27,11 @@ h1 { font-size: 1.5rem; font-weight: 700; line-height: 1.3; margin: .3rem 0 .9re
 #mic svg { display: block; width: 6.4rem; height: 6.4rem; padding: 1.7rem; margin: 0 auto .5rem; border: .45rem solid #d5eade; border-radius: 50%; background: #0a5540; background-clip: padding-box; color: #fff; }
 #mic.on { color: #b3261e; } #mic.on svg { background-color: #b3261e; border-color: #f7d9d6; }
 #hint { margin-top: .15rem; color: #4a5560; }
+#dest:empty, #why:empty { display: none; }
+/* 떠나는 곳을 물을 때: 모양은 첫 화면과 같고, 글을 위에서 아래로 한 덩어리씩 모아요 (가는 곳 → 질문과 까닭 → 마이크 → 적는 칸) */
+#dest { display: inline-block; margin-top: .35rem; padding: .1rem .8rem; background: #e6f4ec; color: #0a5540; font-weight: 600; border-radius: 1rem; } #why { color: #4a5560; }
+.start #brumi { width: 4.2rem; height: 3.9rem; margin-top: 0; } .start h1 { margin: .35rem 0 0; } .start #mic { margin-top: .8rem; } .start #mic svg { width: 5.8rem; height: 5.8rem; padding: 1.5rem; margin-bottom: .35rem; } .start #hint { margin-top: 0; }
+.start #msg { margin: .5rem 0 0; } .start form { margin-top: .8rem; } .start #under h2 { margin: .9rem 0 .4rem; } .start #quick button { padding: .55rem .1rem .5rem; }
 .choose #top, .choose form, .wait #top, .wait #under { display: none; } .wait #msg { margin-top: 5rem; }
 #msg { font-size: 1.05rem; font-weight: 600; text-align: center; margin: .8rem 0; }
 #msg:empty, #kakao:empty { display: none; }

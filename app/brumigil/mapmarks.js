@@ -2,6 +2,7 @@
 // 어느 표시든 한 번 누르면 그곳으로 확대되고, 한 번 더 누르면 정보가 떠요
 let mapSel = null, marks = new Map(), fly = 0, pickAt = 0; // marks: 지금 그려진 표시의 이름과 위치
 const WIDE = .62; // 기린대로 전체가 보일 때의 이 비율보다 넓게 보고 있으면 "전체 보기"로 쳐요
+const DOTS = 1.85; // 화면 1px에 몇 m까지 정류장 점을 그릴지. 이보다 넓게 보면 점이 너무 많아서 숨겨요
 const CAR = (x, c) => `<g transform="translate(${x} 0)"><path d="M0 9.5V6.2L2.3 2h6.4l2.8 4.2H15v3.3z" fill="currentColor" stroke="currentColor" stroke-linejoin="round"/><circle cx="4" cy="10" r="2.1" fill="currentColor" stroke="${c}" stroke-width="1.3"/><circle cx="11.4" cy="10" r="2.1" fill="currentColor" stroke="${c}" stroke-width="1.3"/></g>`;
 // 색을 못 가려도 알 수 있게 그림을 달리해요: 안 막힘 ✓, 조금 막힘 차 한 대, 많이 막힘 차 두 대
 const LVG = { ok: [14, () => '<path d="M1 7l4 4 8-9" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>'], slow: [15, c => CAR(0, c)], jam: [32, c => CAR(0, c) + CAR(17, c)], none: [0, () => ''] };

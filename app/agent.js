@@ -101,6 +101,12 @@ function withTransfer({ D, boards, dests, now, deps = r => r.departures, kmh = n
   for (const r of all) { const j = r.stops.findLastIndex(s => dests.includes(s[0])); for (let k = 0; k < j; k++) { const id = r.stops[k][0], a = start[id]; if (!a || a.r === r || a.no === r.no) continue; const at = next(r, k, a.get + wait); if (at == null) continue; const get = at + mins(r.stops[j][2] - r.stops[k][2]); if (!best || get < best.get - .5) best = { id: a.id, walk: a.walk, no: a.no, at: a.at, via: id, arr: a.get, no2: r.no, at2: at, get, dest: r.stops[j][0] }; } }
   return best;
 }
+// 탈 수 있는 버스를 먼저 보여 줄 순서대로. 바로 가는 버스보다 갈아타는 편이 10분 넘게 빠르면 그 길을 먼저
+function tripOptions(q) {
+  const bus = whereToBoard(q), tr = withTransfer(q), opts = bus ? [bus, ...choices(q).filter(x => x.no !== bus.no)].slice(0, 4) : [];
+  if (tr && (!bus || tr.get + 10 < bus.get)) opts.unshift(tr); else if (tr && opts.length < 3 && tr.get < bus.get + 30) opts.push(tr);
+  return { bus, opts };
+}
 // 어제 기록(run: [정류장ID, 분] 순서대로)에서 그 정류장을 지난 시각. 두 기록 사이면 거리로 나누고, 기록 밖이면 짐작하지 않아요
 function passAt(r, run, id) {
   const pos = x => r.stops.find(s => s[0] === x)?.[2], m = pos(id); if (m == null) return null;
@@ -134,5 +140,5 @@ function roadAdvice(secs, car = true, tone) {
   if (w && level(w.kmh) !== 'ok') return { sec: w, text: talk('road', { name: w.name, much: level(w.kmh) === 'jam' ? '많이' : '조금' }, tone) + (car && w.roads[0] ? '. ' + talk('detour', { road: w.roads[0] }, tone) : '') };
   return { sec: null, text: talk(known.length === secs.length ? 'clear' : known.length ? 'partial' : 'unknown', {}, tone) };
 }
-globalThis.BrumiAgent = { rules: R, configure, tone: () => TONE, talk, restyle, sectionProbes, level, roadAdvice, whereToBoard, choices, withTransfer, parseArrive, direct, liveSpeed, decide, message, due, toMin, fmt, say, passAt, lastRide };
+globalThis.BrumiAgent = { rules: R, configure, tone: () => TONE, talk, restyle, sectionProbes, level, roadAdvice, whereToBoard, choices, withTransfer, tripOptions, parseArrive, direct, liveSpeed, decide, message, due, toMin, fmt, say, passAt, lastRide };
 }

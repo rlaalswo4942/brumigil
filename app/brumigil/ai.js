@@ -37,6 +37,7 @@ function card(type, body, { src = '', ex = false } = {}) {
 const A_SAY = `<button data-act="say" class="g" aria-label="다시 듣기">${ico('volume', 's')}다시 듣기</button>`;
 const A_SHARE = (n, k) => `<button data-act="shareimg" data-n="${n}" data-k="${k}" class="y">${ico('share', 's')}공유하기</button>`;
 const A_MAP = (href = '#map', t = '지도 열기') => `<a href="${href}">${ico('map', 's')}${t}</a>`;
+const busLead = a => `<p><em>${a.r}번</em>${firstBus(a.m) ? ' 첫차가' : '이'} ${farOff(a.m) ? big(busAt(a.m), '에') : big(a.m, '분 뒤')} 와요.</p>`;
 const big = (n, unit) => `<div class="abig"><b>${n}</b><small>${unit}</small></div>`;
 const kv = rows => `<dl class="kv">${rows.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>`;
 const strip = (from, to) => {
@@ -88,14 +89,14 @@ function reply(q) {
   const myC = cityMine(), myN = myC && esc(cityFavName(myC));
   if (t === 'arrive' && myC && !place) { // 내 정류장이 기린대로 밖일 때
     const l = cityArr(myC); lookMine();
-    out = bot(card('arrive', `${l[0] ? `<p><em>${l[0].r}번</em>이 ${big(l[0].m, '분 뒤')} 와요.</p>` : `<p>${cityNone(myC)}</p>`}<div class="mini">${l.slice(0, 2).map(x => depRow(x, true)).join('')}</div>${/막차|첫차|저상|몇 분마다/.test(q) ? '<p class="cap">첫차·막차와 저상버스는 아직 기린대로 정류장만 알려 드려요.</p>' : ''}`, { src: `${myN} · ${arrivalSrc(l)}` }), A_MAP('#mystop', '정류장 보기') + A_SAY);
+    out = bot(card('arrive', `${l[0] ? busLead(l[0]) : `<p>${cityNone(myC)}</p>`}<div class="mini">${l.slice(0, 2).map(x => depRow(x, true)).join('')}</div>${/막차|첫차|저상|몇 분마다/.test(q) ? '<p class="cap">첫차·막차와 저상버스는 아직 기린대로 정류장만 알려 드려요.</p>' : ''}`, { src: `${myN} · ${arrivalSrc(l)}` }), A_MAP('#mystop', '정류장 보기') + A_SAY);
   } else if (t === 'arrive') {
     const n = place ? place.n : my.n, st = stopBy(n);
     if (/막차|첫차/.test(q)) out = bot(card('arrive', `<p>${esc(shortNear(st.near).split(' · ')[0])} 기준이에요.</p>${(f => f ? kv([['첫차', AG.say(f[0]) + '쯤'], ['막차', AG.say(f[1]) + '쯤']]) : `<p>${noBus()}</p>`)(firstLast(n))}<p class="cap mt">노선마다 조금씩 달라요.</p>`, { src: '전주시 시간표로 계산한 추정' }), A_MAP(`#stop-${n}`, '정류장 보기') + A_SAY);
     else if (/몇 분마다/.test(q)) out = bot(card('arrive', (g => g ? `<p>한옥마을 쪽 버스는 ${big(g, '분마다')} 와요.</p><p class="cap">앞으로 1시간 동안의 평균이에요.</p>` : `<p>${noBus()}</p>`)(gapNow(n)), { src: '전주시 시간표로 계산한 추정' }), A_SAY);
     else {
       const list = /저상/.test(q) ? arrivals(n).filter(x => x.low) : arrivals(n), a = list[0];
-      const lead = a ? `<p><em>${a.r}번</em>이 ${big(a.m, '분 뒤')} 와요.</p>` : `<p>${/저상/.test(q) ? '지금 오는 저상버스 소식이 없어요.' : noBus()}</p>`;
+      const lead = a ? busLead(a) : `<p>${/저상/.test(q) ? '지금 오는 저상버스 소식이 없어요.' : noBus()}</p>`;
       const gen = !place && /^버스 (언제 와|언제 오)/.test(q.trim());
       out = bot(card('arrive', `${gen ? `<p class="cap">내 정류장(${n}번) 기준이에요. 다른 곳이면 "시청 가는 버스"처럼 말씀해 주세요.</p>` : ''}${lead}<div class="mini">${list.slice(0, 2).map(x => depRow(x, true)).join('')}</div>${a ? goBox(n, a) : ''}`, { src: `${n}번 ${esc(shortNear(st.near).split(' · ')[0])} · ${arrivalSrc(list)}` }), A_MAP(`#stop-${n}`, '정류장 보기') + A_SHARE(n, 'arrive') + A_SAY);
     }
@@ -154,7 +155,7 @@ function suggest() {
 }
 pages.ask = () => {
   const sg = suggest();
-  const hello = `<div class="bot"><span class="av"><img src="brumi-front.webp" alt=""></span><div class="bb"><p><b>안녕하세요, 브루미예요.</b></p><p>평소 말하듯 물어보세요. 노란 마이크를 누르면 들어요.</p></div></div>`;
+  const hello = `<div class="bot"><span class="av"><img src="brumi-front.webp" alt=""></span><div class="bb hi1"><p><b>안녕하세요, 브루미예요.</b></p><p><span>전주 시민의 편의를 위해 태어난 버스 친구예요.</span> <span>노란 마이크를 누르고 편하게 말해 보세요.</span></p></div></div>`;
   const start = chat.length ? '' : `<section class="askstart"><div class="row"><p class="h3 grow">이렇게 물어보세요</p><span class="cap">${esc(sg.label)}</span></div>
     ${sg.top.map(([k, q]) => `<button class="qrow" data-act="askq" data-q="${esc(q)}"><span class="aic g">${ico(QCATS.find(c => c[0] === k)[2], 's')}</span><span class="grow">${esc(q)}</span>${ico('chevron-right', 's')}</button>`).join('')}</section>`;
   return `${topBar('AI 물어보기', '', `<button class="pill" data-act="sound" aria-pressed="${!!S.sound}">${ico('volume', 's')}${S.sound ? '소리 켬' : '소리 끔'}</button>`)}

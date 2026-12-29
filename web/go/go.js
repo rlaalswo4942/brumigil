@@ -28,9 +28,9 @@
   function buttons(l) { return l.map(function (n) { var i = X.places.indexOf(n); return '<button type="button" data-place="' + esc(n) + '">' + icon(i < 0 ? 'pin' : X.icons[i]) + '<span>' + esc(n) + '</span></button>'; }).join(''); }
   function choose(title, l) { document.body.className = 'choose'; $('back').hidden = false; $('quickname').textContent = title; $('quick').innerHTML = buttons(l) + '<button type="button" id="redo">' + icon('again') + '<span>' + X.redo + '</span></button>'; } // 여러 곳 가운데 고르기
   function home(kind, msg, loud) { // kind: 'to' 가는 곳 묻기, 'from' 떠나는 곳 묻기
-    S.asking = kind; S.res = null; document.body.className = ''; $('out').innerHTML = ''; $('q').value = '';
-    $('ask').textContent = kind === 'to' ? X.ask : X.askFrom; $('hint').textContent = kind === 'to' ? X.example : X.exampleFrom;
-    $('quickname').textContent = X.quick; $('quick').innerHTML = buttons(X.places.filter(function (n) { return !S.to || kind === 'to' || n !== S.to.name; })); $('back').hidden = kind === 'to'; tell(msg || ''); if (loud) speak(msg + '. ' + $('ask').textContent);
+    var from = kind === 'from'; S.asking = kind; S.res = null; document.body.className = from ? 'start' : ''; $('out').innerHTML = ''; $('q').value = '';
+    $('ask').textContent = from ? X.askFrom : X.ask; $('hint').textContent = from ? X.exampleFrom : X.example; $('dest').textContent = from ? fill(X.dest, { name: S.to.name }) : ''; $('why').textContent = from ? msg : ''; // 왜 묻는지는 질문 바로 밑에
+    $('quickname').textContent = from ? X.quickFrom : X.quick; $('quick').innerHTML = (from ? '<button type="button" id="here">' + icon('pin') + '<span>' + X.mine + '</span></button>' : '') + buttons(from ? X.places.filter(function (n) { return n !== S.to.name; }).slice(0, 5) : X.places); $('back').hidden = !from; tell(from ? '' : msg || ''); if (loud) speak(msg + '. ' + $('ask').textContent);
   }
   function mic(on) { S.listening = on; $('mic').className = on ? 'on' : ''; $('mic').setAttribute('aria-pressed', on); $('mictext').textContent = on ? X.stop : X.mic; }
   function noMic(why) { tell(why === 'denied' ? X.micDenied : X.noMic, true); document.body.classList.add('type'); log('음성인식 안 됨: ' + why); }
@@ -177,6 +177,7 @@
     if (b.id === 'mic') return listen();
     if (b.id === 'again') return V.say(talk);
     if (b.id === 'liveagain') { b.lastChild.textContent = X.liveWait; return live(S.res.list[S.pick], true); }
+    if (b.id === 'here') { V.stop(); mic(false); V.wake(); S.from = null; return go(++run); } // 위치를 허용한 뒤 다시 찾기
     if (b.id === 'redo') { run++; V.hush(); home(S.asking); return $('mic').focus(); }
     if (b.id === 'retry' || b.id === 'back') { run++; V.hush(); S.to = S.from = S.pos = null; home('to'); window.scrollTo(0, 0); return $('mic').focus(); }
     if (b.id === 'sound') { sound = !sound; try { localStorage.setItem('brumigo.sound', sound ? 'on' : 'off'); } catch (x) {} soundLabel(); return sound ? V.say(talk || X.soundOn) : V.hush(); }

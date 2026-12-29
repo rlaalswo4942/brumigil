@@ -56,12 +56,15 @@ const nearN = m => CENTRAL.reduce((a, c) => Math.abs(c.axis - m) < Math.abs(a.ax
 const byRule = async q => movedAnswer(q) || await manyAnswer(q) || (AG.parseArrive(q) ? null : askSite(q)) || await askAgent(q);
 // 물어본 말 → 답. 말을 바꿔 이해했으면 어떻게 알아들었는지 보여 줘요
 let GEM_ON = false; fetch('/api/understand').then(r => r.ok ? r.json() : {}).then(j => { GEM_ON = !!j.on; }).catch(() => {});
+// 인사, 사과, 자기소개 같은 가벼운 말은 chitchat.js에서 답해요
 async function answer(raw) {
+  const hi = smallTalk(raw); if (hi) return lastAnswer = hi;
   let q = plain(raw), a = await byRule(q), by = '';
   if (GEM_ON && !a && ['none', 'clarify'].includes(intent(q))) { // 규칙으로 모르겠을 때만 제미나이에게 말을 풀어 달라고 해요. 답은 여전히 우리 자료로
     const g = await fetch('/api/understand', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ q: raw }) }).then(r => r.json()).catch(() => ({}));
     if (g.q && plain(g.q) !== q) { q = plain(g.q); a = await byRule(q); by = ' (제미나이가 풀었어요)'; }
   }
-  const out = a || reply(q); if (a) lastAnswer = a;
+  let out = a || reply(q); if (a) lastAnswer = a;
+  const sorry = sorryLine(q, out); if (sorry) out = sayFirst(sorry, out);
   return q === raw.replace(/\s+/g, ' ').trim() ? out : out.replace(/<div class="bb">/, m => `${m}<p class="cap heard">"${esc(q)}"라고 알아들었어요${by}</p>`);
 }

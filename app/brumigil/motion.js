@@ -31,9 +31,10 @@ function segSlide(main, was) {
   if (!calm.matches) l.forEach(([r, o]) => { if (!r || !o) return; const [t, p] = r; if (o.x === p.x && o.y === p.y) return; const a = { transform: `translate(${o.x - p.x}px,${o.y - p.y}px)` }, b = { transform: 'none' }; if (Math.abs(o.w - p.w) > 1) { a.width = o.w + 'px'; b.width = p.w + 'px'; } t.animate([a, b], { duration: 220, easing: EASE }); });
 }
 function motionAfter(main, keep, was) {
-  rideWatch(main); seen.disconnect(); later.disconnect(); bgNear.disconnect(); main.querySelectorAll('[data-bg]').forEach(e => bgNear.observe(e)); main.querySelectorAll('.hero,.cpic,.c3,.th3,.gm').forEach(e => seen.observe(e));
+  rideWatch(main); seen.disconnect(); later.disconnect(); bgNear.disconnect(); main.querySelectorAll('[data-bg]').forEach(e => bgNear.observe(e)); main.querySelectorAll('.hero,.cpic,.c3,.th3,.gm,.trv').forEach(e => seen.observe(e));
   segSlide(main, keep && was);
   if (calm.matches || LITE) return;
+  growWatch(main, keep);
   if (keep) {
     if (was.hasStar) main.querySelectorAll('.star[aria-pressed=true]').forEach(b => { if (!was.star.has(starKey(b))) b.querySelector('.ic')?.animate([{ transform: 'scale(.4) rotate(-40deg)' }, { transform: 'scale(1.35) rotate(8deg)', offset: .6 }, { transform: 'none' }], { duration: 420, easing: 'ease-out' }); }); // 별이 톡 튀어요
     main.querySelectorAll('[role=switch]').forEach(b => { const v = b.getAttribute('aria-checked'), o = was.sw.get(swKey(b)); const w = b.querySelector('.sw'); if (o && o !== v && w) { const on = v === 'true', move = getComputedStyle(w, ':after').transform !== 'none' || b.classList.contains('arow') ? [{ transform: `translateX(${on ? 0 : 20}px)` }, { transform: `translateX(${on ? 20 : 0}px)` }] : [{ left: on ? '3px' : '23px' }, { left: on ? '23px' : '3px' }]; w.animate(move, { duration: 240, easing: EASE, pseudoElement: '::after' }); } });
@@ -45,12 +46,33 @@ function motionAfter(main, keep, was) {
   all.forEach((e, i) => { if (!top[i]) later.observe(e); });
   navDir = 0;
 }
+// 나무 이사의 막대·나무·숫자: 내려가서 보일 때 한 번만 자라요. 다시 그려도 이미 본 것은 되풀이하지 않아요
+const grown = new Set(), growing = new IntersectionObserver(l => l.forEach(e => { if (!e.isIntersecting) return; growing.unobserve(e.target); grow(e.target); }), { threshold: .4 });
+function growWatch(main, keep) { growing.disconnect(); if (!keep) grown.clear(); main.querySelectorAll('[data-grow]').forEach(e => { if (grown.has(e.dataset.grow)) return; e.classList.add('wait'); growing.observe(e); }); }
+function countUp(e, delay, ms = 800) {
+  const n = +e.textContent, t0 = performance.now() + delay; if (!n) return; e.textContent = 0;
+  const step = t => { const p = Math.min(1, Math.max(0, (t - t0) / ms)); e.textContent = Math.round(n * (1 - (1 - p) ** 3)); if (p < 1 && e.isConnected) requestAnimationFrame(step); };
+  requestAnimationFrame(step); setTimeout(() => { e.textContent = n; }, delay + ms + 200); // 화면이 멈춰 있었어도 끝에는 꼭 맞는 숫자
+}
+function grow(e) {
+  const k = e.dataset.grow, go = (x, frames, duration, delay = 0) => x.animate(frames, { duration, delay, easing: EASE, fill: 'backwards' }); grown.add(k); e.classList.remove('wait');
+  e.querySelectorAll('em').forEach((x, i) => countUp(x, i * 180));
+  if (k === 'to') e.querySelectorAll('u').forEach((u, i) => { go(u, [{ transform: 'translateX(-100%)' }, { transform: 'none' }], 900, i * 180); go(u.firstChild, [{ transform: 'rotate(-300deg)' }, { transform: 'none', offset: .8 }, { transform: 'scale(1.3)', offset: .9 }, { transform: 'none' }], 1100, i * 180); }); // 나무가 굴러가며 막대를 채워요
+  if (k === 'move') { // 새 자리에 가까운 나무부터 떠서, 넘어가서, 심어요
+    const mv = [...e.querySelectorAll('.mv')], pit = e.querySelectorAll('.pit'), mnd = e.querySelectorAll('.mnd');
+    mv.forEach((m, i) => { const at = 500 + (2 - i) * 1000, p = (x, y) => `translate(${x}px,${y}px)`;
+      go(m, [{ transform: p(-188, 0) }, { transform: p(-188, -24), offset: .25 }, { transform: p(-94, -42), offset: .55 }, { transform: p(0, -24), offset: .82 }, { transform: p(0, 0) }], 1500, at);
+      go(m.firstChild, [{ transform: 'none' }, { transform: 'scale(1.1,.86)', offset: .35 }, { transform: 'scale(.97,1.05)', offset: .7 }, { transform: 'none' }], 460, at + 1440);
+      go(pit[i], [{ opacity: 0 }, { opacity: 1 }], 260, at + 160); go(mnd[i], [{ transform: 'scale(0)' }, { transform: 'scale(1.3)', offset: .6 }, { transform: 'none' }], 420, at + 1400); });
+  }
+  if (k === 'care') e.querySelectorAll('span').forEach((s, i) => { go(s, [{ opacity: 0, transform: 'scale(.5)' }, { opacity: 1, transform: 'none' }], 380, i * 200); go(s.firstChild, [['none', 'translateY(5px)', 'translateY(-4px)', 'none'], ['none', 'rotate(-22deg)', 'rotate(14deg)', 'none'], ['none', 'scale(1.25)', 'scale(.95)', 'none']][i].map(transform => ({ transform })), 700, 300 + i * 200); });
+}
 // 카드가 차례로 떠올라요
 function rise(list, dx = 0) { list.slice(0, 7).forEach((e, i) => e.animate([{ opacity: 0, transform: `translate(${dx}px,${dx ? 0 : 12}px)` }, { opacity: 1, transform: 'none' }], { duration: 320, delay: i * 35, easing: EASE, fill: 'backwards' })); }
 addEventListener('resize', () => document.querySelectorAll('.seg').forEach(placeThumb));
 
 // 홈의 브루미: 걷다가 누르면 멈춰 서서 손을 흔들고 다시 걸어요. 화면을 다시 그려도 걸음이 처음으로 돌아가지 않게 장면을 그대로 옮겨요
-const HEY = ['안녕하세요!', '반가워요!', '오늘도 조심히 다녀오세요!']; let heyN = 0, heyT = 0;
+const HEY = ['안녕하세요!', '전주 시민과 함께하는 브루미예요!', '오늘도 조심히 다녀오세요!']; let heyN = 0, heyT = 0;
 function keepWalking(main, scn, hey) {
   const run = [...scn.getAnimations({ subtree: true }), ...hey.getAnimations({ subtree: true })].map(a => [a, a.currentTime]), had = document.activeElement === hey;
   const hi = heyT && main.heyText;
