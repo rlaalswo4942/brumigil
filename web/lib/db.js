@@ -8,7 +8,8 @@ export async function client(who) {
   if (!conf.url || !conf.key) return null;
   await loadLib(); return made[who] ??= window.supabase.createClient(conf.url, conf.key, { auth: { storageKey: 'brumigil.sb.' + who, storage: who === 'staff' ? sessionStorage : localStorage, detectSessionInUrl: false } });
 }
-export const session = async sb => (await sb.auth.getSession()).data.session;
+// 잠깐 끊긴 것을 '처음 온 사람'으로 보면 옛 채팅을 잃어요. 그래서 문제가 있으면 멈춰요
+export const session = async sb => must(await sb.auth.getSession()).session;
 // 시민은 가입 없이 써요. 처음 보낼 때만 이름 없는 손님 표를 받아요
 let joining; export async function join(sb) { if (await session(sb)) return; joining ??= sb.auth.signInAnonymously().finally(() => { joining = null; }); must(await joining); }
 export function must({ data, error }) { if (error) throw error; return data; }

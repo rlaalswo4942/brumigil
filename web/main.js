@@ -34,7 +34,7 @@ export async function render(keep = false) {
 }
 
 on('menu', b => { const o = b.getAttribute('aria-expanded') !== 'true'; b.setAttribute('aria-expanded', o); $('#nav').classList.toggle('open', o); });
-on('big', () => { S.big = !S.big; saveMe(); render(true).then(() => $('[data-act=big]').focus({ preventScroll: true })); });
+on('big', () => { S.big = !S.big; saveMe(); document.documentElement.classList.toggle('big', S.big); $('[data-act=big]').setAttribute('aria-pressed', S.big); }); // 다시 그리지 않아요. 쓰던 글이 지워지니까요
 on('wipe', () => { localStorage.removeItem('brumigil.edits'); location.reload(); });
 on('log', openLog); on('edit', startEdit);
 $('.skip').addEventListener('click', e => { e.preventDefault(); $('#main').focus(); });
