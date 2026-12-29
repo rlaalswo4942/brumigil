@@ -1,0 +1,17 @@
+{
+  "title": "담당자 화면",
+  "loginTitle": "담당자로 들어가기",
+  "loginHelp": "슈퍼베이스에 등록한 담당자 계정을 넣어 주세요.",
+  "email": "이메일",
+  "password": "비밀번호",
+  "loginBtn": "들어가기",
+  "logout": "나가기",
+  "reportsTitle": "민원 채팅",
+  "empty": "들어온 제보가 없어요.",
+  "noticeTitle": "공지 쓰기",
+  "noticeHelp": "이 기기에서 먼저 보여요. 모두에게 보이려면 아래에서 수정 파일을 받아 넣어 주세요.",
+  "noticeBtn": "공지 올리기",
+  "toolsTitle": "고치기와 점검",
+  "editBtn": "화면 고치기",
+  "logBtn": "오류 기록 보기"
+}
