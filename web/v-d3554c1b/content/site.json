@@ -31,7 +31,7 @@
     {"id":"report","text":"불편 제보","icon":"flag"}
   ],
   "pages": {
-    "home": ["minimap","newstop","board","roadline","changes","city"],
+    "home": ["newstop","minimap","board","roadline","changes","city"],
     "news": ["newslist","worknews"],
     "article": ["article"],
     "work": ["workhead","roadline","sections","steps","worknews"],
@@ -82,6 +82,8 @@
     "future": "다음 BRT",
     "reporthelp": "자주 묻는 불편"
   },
+  "appNav": "버스 타기 앱",
+  "appShort": "버스 앱",
   "strip": {"text": "시연판이에요. 전주시 공식 누리집은 아니에요.", "link": "전주시 BRT 누리집"},
   "footer": {
     "about": "전주 기린대로 BRT를 쉬운 말로 알려 주는 시민 안내 시연판이에요.",
