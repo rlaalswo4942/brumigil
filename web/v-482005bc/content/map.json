@@ -8,6 +8,7 @@
   "layers": [
     {"id":"work","text":"공사 구간","icon":"traffic-cone","on":true},
     {"id":"central","text":"새 정류장","icon":"bus-stop","on":true},
+    {"id":"city","text":"전체 정류장","icon":"bus","on":true},
     {"id":"now","text":"지금 정류장","icon":"map-pin","on":false},
     {"id":"cross","text":"횡단보도","icon":"walk","on":false},
     {"id":"plan","text":"예정 노선","icon":"route","on":false}
@@ -28,7 +29,11 @@
     "yes": "이번에 쓰기",
     "no": "안 쓸래요"
   },
+  "cityNote": "시간표로 계산한 추정이에요. 실시간은 앱에서 볼 수 있어요.",
+  "cityEnd": "오늘은 더 오는 버스가 없어요.",
+  "cityOff": "여기는 버스가 끝나는 곳이라 내리기만 해요.",
   "legend": {
+    "city": "다른 정류장 (누르면 오는 버스)",
     "cross": "신호등 있는 횡단보도",
     "crossNo": "신호등 없는 횡단보도 (2021년 자료)",
     "plan": "다음 BRT 계획"

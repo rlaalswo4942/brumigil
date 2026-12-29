@@ -46,6 +46,23 @@
     return out;
   }
 
+  // 이름이 다른 가까운 정류장 n곳. 버스가 끝나서 내리기만 하는 쪽은 빼요
+  function close(D, lat, lng, n) {
+    var seen = {}, go = {}, l; D.routes.forEach(function (r) { for (var i = 0; i < r[5].length - 2; i += 2) go[r[5][i]] = true; });
+    l = D.stops.map(function (s, i) { return { id: i, name: s[0], m: dist(lat, lng, s[1], s[2]) }; }).filter(function (x) { return go[x.id]; }).sort(function (a, b) { return a.m - b.m; });
+    return l.filter(function (x) { return !seen[x.name] && (seen[x.name] = true); }).slice(0, n);
+  }
+  // 이름에 말이 든 정류장 n곳. 앞에서부터 맞는 것, 짧은 것 먼저. 이름이 같아도 1km 넘게 떨어져 있으면 따로 보여 줘요
+  function seek(D, text, n) {
+    var q = squash(text), l = [], o = []; if (q.length < 2) return o;
+    D.stops.forEach(function (s, i) { var k = squash(s[0]).indexOf(q); if (k >= 0) l.push({ id: i, name: s[0], k: k ? 1 : 0 }); });
+    l.sort(function (a, b) { return a.k - b.k || a.name.length - b.name.length || a.id - b.id; });
+    l.forEach(function (x) { var p = D.stops[x.id]; if (o.length < n && !o.some(function (y) { var q = D.stops[y.id]; return y.name === x.name && dist(p[1], p[2], q[1], q[2]) < 1000; })) o.push(x); });
+    return o;
+  }
+  // 길 건너편처럼 이름이 같은 가까운 정류장들
+  function mates(D, id) { var p = D.stops[id], l = []; D.stops.forEach(function (s, i) { if (i !== id && s[0] === p[0] && dist(p[1], p[2], s[1], s[2]) < 500) l.push(i); }); return l; }
+
   // ---------- 길 찾기 ----------
   function far(D) { // 자료의 '앞 정류장에서 온 거리(10m)'를 '처음부터 걸리는 시간(분)'으로 한 번만 바꿔요
     if (D.ready) return; D.routes.forEach(function (r) { for (var i = 1, m = 0; i < r[5].length; i += 2) r[5][i] = m += i > 1 ? Math.max(HOP, r[5][i] / 100 / FAST * 60) : 0; }); D.ready = true;
@@ -89,6 +106,13 @@
     l.forEach(function (x) { x.straight = x.legs.length === 1; x.fast = x.get === min; x.min = Math.max(1, Math.round(x.get - (tomorrow ? x.legs[0].at - x.walk : now))); x.wait = tomorrow ? null : Math.floor(x.legs[0].at - now); });
     return { list: l, more: p.more, tomorrow: tomorrow };
   }
+  // 정류장에 오는 버스: 번호와 방향마다 하나씩, 빠른 순서로. at은 다음 버스(오늘 끝났으면 null), late는 아직 첫 정류장을 떠나지 않은 버스가 오는 시각
+  function board(D, id, date) {
+    var now = date.getHours() * 60 + date.getMinutes(), by = {}, k;
+    ready(D, dayType(date)).forEach(function (r) { for (var i = 0; i < r.n - 1; i++) { if (r.s[i * 2] !== id) continue; var x = { id: r.id, no: r.no, to: r.to, at: next(r, i, now), late: due({ r: r, i: i }, now, 0) }, o = by[k = r.no + '|' + r.to]; if (!o) { by[k] = x; continue; }
+      ['at', 'late'].forEach(function (f) { if (x[f] != null && (o[f] == null || x[f] < o[f])) o[f] = x[f]; }); } });
+    return Object.keys(by).map(function (q) { return by[q]; }).sort(function (a, b) { return (a.at == null ? 9999 : a.at) - (b.at == null ? 9999 : b.at); });
+  }
   // on 정류장에서 ends로 한 번에 가는 노선들. ride는 타고 있는 시간, last는 내려서 걷는 시간(분)
   function rides(D, on, ends, date) {
     var endAt = {}, l = []; ends.forEach(function (e) { endAt[e.id] = e.walk; });
@@ -103,5 +127,5 @@
     if (b) { t = next(b.r, b.i, at + c.ride + b.walk + SWAP); if (t == null) return false; b.get += t - b.at; b.at = t; } else o.last = c.last;
     o.legs[0] = { r: c.r, on: a.on, walk: a.walk, at: at, off: c.off, get: at + c.ride, i: c.i, j: c.j }; o.get = (b || o.legs[0]).get + o.last; o.min = Math.max(1, Math.round(o.get - now)); return true;
   }
-  root.BrumiGo = { rides: rides, due: due, shift: shift, find: find, plan: plan, trip: trip, placeIn: placeIn, similar: similar, near: near, around: around, clock: clock, dayType: dayType, dist: dist };
+  root.BrumiGo = { close: close, seek: seek, mates: mates, board: board, rides: rides, due: due, shift: shift, find: find, plan: plan, trip: trip, placeIn: placeIn, similar: similar, near: near, around: around, clock: clock, dayType: dayType, dist: dist };
 })(typeof window === 'undefined' ? globalThis : window);
