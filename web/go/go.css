@@ -38,6 +38,12 @@ form { display: flex; margin: .8rem 0 0; }
 .big { font-size: 1.7rem; font-weight: 800; margin: 0 0 .4rem; line-height: 1.25; }
 .sub { margin: 0 0 .4rem; font-size: .95rem; color: #3b4c45; }
 .warn { background: #fff0cc; border-radius: .5rem; padding: .5rem .6rem; margin: 0 0 .5rem; font-weight: 700; }
+/* 실시간 */
+.live { background: #0a5540; color: #fff; border-radius: .7rem; padding: .7rem; margin: .5rem 0 .7rem; }
+.live p { margin: 0 0 .3rem; font-size: .98rem; }
+.live em { display: inline-block; font-style: normal; font-weight: 700; font-size: .85rem; background: #fff; color: #0a5540; border-radius: .4rem; padding: .05rem .45rem; margin-bottom: .2rem; }
+.live b { display: block; font-size: 1.45rem; line-height: 1.3; }
+.live button { width: 100%; background: transparent; border-color: #fff; min-height: 2.8rem; margin-top: .3rem; font-size: 1rem; }
 ol { list-style: none; margin: .5rem 0 .8rem; padding: 0; }
 li { display: flex; padding: .55rem 0; border-top: .06rem solid #dfe8e3; }
 li i { flex: none; font-style: normal; font-weight: 800; width: 1.8rem; height: 1.8rem; line-height: 1.8rem; text-align: center; border-radius: 50%; background: #0a5540; color: #fff; margin-right: .6rem; font-size: 1rem; }

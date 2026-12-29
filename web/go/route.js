@@ -52,7 +52,7 @@
   }
   function ready(D, type) { // 요일에 맞는 시각만 남긴 노선
     far(D);
-    return D.routes.map(function (r) { var off = type === 'wd' ? '' : ' ' + r[type === 'sat' ? 2 : 3].trim().split(/\s+/).map(function (t) { return t.length === 4 ? '0' + t : t; }).join(' ') + ' '; return { no: r[0], to: r[1], s: r[5], n: r[5].length / 2, deps: r[4].split(' ').filter(function (t) { return t && off.indexOf(' ' + t + ' ') < 0; }).map(toMin).sort(function (a, b) { return a - b; }) }; });
+    return D.routes.map(function (r, x) { var off = type === 'wd' ? '' : ' ' + r[type === 'sat' ? 2 : 3].trim().split(/\s+/).map(function (t) { return t.length === 4 ? '0' + t : t; }).join(' ') + ' '; return { id: x, no: r[0], to: r[1], s: r[5], n: r[5].length / 2, deps: r[4].split(' ').filter(function (t) { return t && off.indexOf(' ' + t + ' ') < 0; }).map(toMin).sort(function (a, b) { return a - b; }) }; });
   }
   function next(r, i, from) { var o = r.s[i * 2 + 1], k; for (k = 0; k < r.deps.length; k++) if (r.deps[k] + o >= from) return r.deps[k] + o; return null; }
   function better(a, b) { return !b || a.get < b.get - .5 || (Math.abs(a.get - b.get) <= .5 && a.foot < b.foot); }
@@ -89,5 +89,19 @@
     l.forEach(function (x) { x.straight = x.legs.length === 1; x.fast = x.get === min; x.min = Math.max(1, Math.round(x.get - (tomorrow ? x.legs[0].at - x.walk : now))); x.wait = tomorrow ? null : Math.floor(x.legs[0].at - now); });
     return { list: l, more: p.more, tomorrow: tomorrow };
   }
-  root.BrumiGo = { find: find, plan: plan, trip: trip, placeIn: placeIn, similar: similar, near: near, around: around, clock: clock, dayType: dayType, dist: dist };
+  // on 정류장에서 ends로 한 번에 가는 노선들. ride는 타고 있는 시간, last는 내려서 걷는 시간(분)
+  function rides(D, on, ends, date) {
+    var endAt = {}, l = []; ends.forEach(function (e) { endAt[e.id] = e.walk; });
+    ready(D, dayType(date)).forEach(function (r) { var c = null, i, j, x; for (i = 0; i < r.n; i++) if (r.s[i * 2] === on) for (j = i + 1; j < r.n; j++) if (endAt[r.s[j * 2]] != null) { x = { r: r, i: i, j: j, off: r.s[j * 2], ride: r.s[j * 2 + 1] - r.s[i * 2 + 1], last: endAt[r.s[j * 2]] }; if (!c || x.ride + x.last < c.ride + c.last) c = x; } if (c) l.push(c); });
+    return l;
+  }
+  // 아직 첫 정류장을 떠날 때가 안 된 버스가 오는 시각. 이미 떠났어야 하는 버스는 실시간에 보일 테니 여기서 빼요
+  function due(c, now, walk) { return next(c.r, c.i, now + Math.max(walk, c.r.s[c.i * 2 + 1])); }
+  // 첫 버스를 노선 c와 오는 시각 at으로 바꾸고 뒤의 시각도 옮겨요. 이어서 탈 버스가 없으면 false
+  function shift(o, now, c, at) {
+    var a = o.legs[0], b = o.legs[1], t; if (at == null) return false;
+    if (b) { t = next(b.r, b.i, at + c.ride + b.walk + SWAP); if (t == null) return false; b.get += t - b.at; b.at = t; } else o.last = c.last;
+    o.legs[0] = { r: c.r, on: a.on, walk: a.walk, at: at, off: c.off, get: at + c.ride, i: c.i, j: c.j }; o.get = (b || o.legs[0]).get + o.last; o.min = Math.max(1, Math.round(o.get - now)); return true;
+  }
+  root.BrumiGo = { rides: rides, due: due, shift: shift, find: find, plan: plan, trip: trip, placeIn: placeIn, similar: similar, near: near, around: around, clock: clock, dayType: dayType, dist: dist };
 })(typeof window === 'undefined' ? globalThis : window);

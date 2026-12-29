@@ -6,6 +6,7 @@ window.GO_TEXT = {
   soundOn: '소리 켜짐', soundOff: '소리 꺼짐', again: '다시 듣기', retry: '다른 곳 찾기', kakaoMap: '카카오맵으로 크게 보기', fromHere: '지금 계신 곳에서 출발해요', guess: '시간표로 계산한 시각이라 실제와 다를 수 있어요.', back: '처음으로',
   locating: '계신 곳을 찾고 있어요. 물어보는 창이 뜨면 ‘허용’을 눌러 주세요.', loading: '버스 자료를 가져오고 있어요.',
   direct: '갈아타지 않아요', fast: '가장 빨라요', change: '한 번 갈아타요', total: '지금부터 약 {n}분', totalNext: '타면 약 {n}분',
+  live: '실시간', liveWait: '버스가 어디쯤 오는지 보고 있어요.', liveIn: '{no}번 버스가 {n}분 뒤에 와요', liveSoon: '{no}번 버스가 곧 와요', liveSub: '버스가 정류장 {k}개 전에 있어요 · {time}에 확인', liveSub0: '{time}에 확인', liveEarly: '{n}분 뒤에 오는 버스는 걸어가면 놓칠 수 있어요.', liveNone: '오는 {no}번 버스가 아직 안 보여요.', liveNext: '시간표로는 {time}쯤 와요.', liveNoSwap: '갈아탈 버스가 끊길 수 있어요. 전화로 물어보세요.', liveFail: '실시간은 지금 볼 수 없어요. 시간표 시각이에요.', liveAgain: '지금 다시 보기', liveLate: '실시간으로 다시 보니,', after: '{n}분 뒤', soon: '곧', guessLive: '타는 버스만 실시간이에요. 내리는 시각은 계산한 것이라 다를 수 있어요.',
   walk: '{stop} 정류장으로 걸어요', walkMin: '약 {n}분', here: '{stop} 정류장에서 기다려요', ride: '{no}번 버스를 타요', rideSub: '{time}쯤 와요 · {to} 방향', off: '{stop}에서 내려요', offSub: '{time}쯤 도착', rideNext: '{no}번 버스로 갈아타요', last: '{name}까지 걸어요',
   mapTitle: '지도로 보기', mapAll: '전체 길', mapOn: '타는 곳', mapSwap: '갈아타는 곳', mapOff: '내리는 곳', mapTo: '가는 곳', mapMe: '나', mapAlt: '길 지도', mapWait: '지도를 가져오고 있어요.', mapFail: '지도를 못 가져왔어요. 위의 글대로 가시면 돼요.', mapFoot: '점선은 걸어갈 쪽이에요. 길을 따라 걸으세요.', mapBy: '도로 모양 © OpenStreetMap 기여자',
   other: '다른 방법으로 가기', others: '이 버스도 가요', tomorrow: '오늘은 갈 수 있는 버스가 끝났어요. 내일 첫 버스예요.',
@@ -15,5 +16,5 @@ window.GO_TEXT = {
   posDenied: '계신 곳을 볼 수 없어요. 말로 알려 주세요.', posFail: '계신 곳을 못 찾았어요. 말로 알려 주세요.', posRough: '계신 곳이 정확하지 않아요. 말로 알려 주세요.', posFar: '가까운 정류장이 없어요. 떠나는 곳을 알려 주세요.',
   heard: '“{q}”', noSpeech: '잘 못 들었어요. 단추를 다시 누르고 말해 주세요.', micDenied: '마이크가 막혀 있어요. 아래 칸을 누르고, 키보드의 마이크를 눌러 말해 주세요.', noMic: '여기서는 이 단추로 들을 수 없어요. 아래 칸을 누르고, 키보드의 마이크를 눌러 말해 주세요.', network: '인터넷이 약해서 못 들었어요. 다시 누르거나 아래에서 골라 주세요.',
   kakao: '카카오톡 안에서는 말하기가 안 될 수 있어요. 메뉴에서 ‘다른 브라우저로 열기’를 누르면 더 잘 돼요.',
-  privacy: '계신 곳은 이 전화기 안에서만 써요. 말소리는 브라우저 회사가 글로 바꿔 줘요.', log: '오류 기록 복사', logDone: '복사했어요', web: '소식 보기', app: '버스 타기 앱'
+  privacy: '계신 곳은 이 전화기 안에서만 써요. 버스가 언제 오는지 물을 때는 타는 정류장 번호만 보내요. 말소리는 브라우저 회사가 글로 바꿔 줘요.', log: '오류 기록 복사', logDone: '복사했어요', web: '소식 보기', app: '버스 타기 앱'
 };

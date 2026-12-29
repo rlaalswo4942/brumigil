@@ -1,6 +1,6 @@
 // 말로 길 찾기 화면. 오래된 폰에서도 돌도록 새 문법과 바깥 파일을 쓰지 않아요
 (function () {
-  var X = window.GO_TEXT, G = window.BrumiGo, V = window.BrumiVoice, D = null, ver = (document.currentScript.src.split('?')[1] || '');
+  var X = window.GO_TEXT, G = window.BrumiGo, V = window.BrumiVoice, R = window.BrumiLive, D = null, ver = (document.currentScript.src.split('?')[1] || '');
   var S = { from: null, to: null, asking: 'to', pick: 0, view: 'all', res: null, listening: false, pos: null }, talk = '', run = 0, sound = true;
   try { sound = localStorage.getItem('brumigo.sound') !== 'off'; } catch (e) {}
   function $(id) { return document.getElementById(id); }
@@ -74,7 +74,7 @@
   }
 
   function result(starts, ends, away) {
-    V.hush(); document.body.className = 'done'; $('msg').textContent = ''; S.view = 'all';
+    S.ends = ends; V.hush(); document.body.className = 'done'; $('msg').textContent = ''; S.view = 'all';
     if (S.from) away = Math.min.apply(null, starts.filter(function (s) { return S.to.ids.indexOf(s.id) >= 0; }).map(function (s) { return s.walk * 50 / 1.3; }).concat(1e9)); else if (away == null) away = 1e9;
     var foot = Math.max(1, Math.ceil(away * 1.3 / 50)); // 걸어서 10분 안이면 버스를 권하지 않아요
     if (foot <= 10) { S.res = null; var w = fill(X.walkOnly, { n: foot }); $('out').innerHTML = card('<h2>' + esc(S.to.name) + '</h2><p class="big">' + w + '</p><p>' + X.walkOnlySub + '</p>') + mapCard() + foots(); speak(S.to.name + '. ' + w + ' ' + X.walkOnlySub); map(); return top(); }
@@ -111,14 +111,43 @@
     return l;
   }
   function sound2(o) { // 소리로는 꼭 필요한 것만 짧게
-    return (S.res.tomorrow ? X.tomorrow + ' ' : '') + S.to.name + (o.straight ? ', ' + X.direct + '. ' : ', ' + X.change + '. ') + steps(o).map(function (s) { return s[0] + (s[1] ? ', ' + s[1].split(' · ')[0] : ''); }).join('. ') + '.';
+    return (S.res.tomorrow ? X.tomorrow + ' ' : '') + S.to.name + (o.straight ? ', ' + X.direct + '. ' : ', ' + X.change + '. ') + (o.said ? o.said + ' ' : '') + steps(o).map(function (s) { return s[0] + (s[1] ? ', ' + s[1].split(' · ')[0] : ''); }).join('. ') + '.';
   }
   function draw() {
-    var r = S.res, o = r.list[S.pick], more = r.more.map(function (x) { return x.legs[0].r.no + '번 ' + G.clock(x.legs[0].at); });
-    $('out').innerHTML = card('<h2>' + (S.from ? esc(S.from.name) + ' → ' : '') + esc(S.to.name) + '</h2>' + (S.from ? '' : '<p class="sub">' + X.fromHere + '</p>') + (r.tomorrow ? '<p class="warn">' + X.tomorrow + '</p>' : '') + '<p class="tags">' + tags(o) + '</p><p class="big">' + fill(r.tomorrow ? X.totalNext : X.total, { n: o.min }) + '</p><p class="sub">' + X.guess + '</p><ol>' + steps(o).map(function (s, i) { return step(i + 1, s[0], s[1]); }).join('') + '</ol><div class="row"><button type="button" class="btn" id="again">' + X.again + '</button></div>') + mapCard()
+    var r = S.res, o = r.list[S.pick];
+    $('out').innerHTML = card('<h2>' + (S.from ? esc(S.from.name) + ' → ' : '') + esc(S.to.name) + '</h2>' + (S.from ? '' : '<p class="sub">' + X.fromHere + '</p>') + (r.tomorrow ? '<p class="warn">' + X.tomorrow + '</p>' : '') + '<div id="live" class="live" hidden></div><div id="plan">' + planCard(o) + '</div><div class="row"><button type="button" class="btn" id="again">' + X.again + '</button></div>') + mapCard()
       + r.list.map(function (x, i) { return i === S.pick ? '' : '<button type="button" class="card other" data-pick="' + i + '"><small>' + X.other + '</small><span class="tags">' + tags(x) + '</span><b>' + x.legs.map(function (l) { return l.r.no + '번'; }).join(' → ') + ' · ' + fill(r.tomorrow ? X.totalNext : X.total, { n: x.min }) + '</b></button>'; }).join('')
-      + (more.length ? '<p class="more">' + X.others + ': ' + esc(more.join(', ')) + '</p>' : '') + foots();
-    speak(sound2(o)); map();
+      + '<p class="more" id="more"></p>' + foots();
+    more(r.more.map(function (x) { return [x.legs[0].r.no, G.clock(x.legs[0].at)]; })); map(); live(o, true);
+  }
+  function more(l) { // [[번호, 언제]]: 같이 탈 수 있는 다른 버스
+    var no = S.res.list[S.pick].legs[0].r.no, seen = [no], t = l.filter(function (x) { return seen.indexOf(x[0]) < 0 && seen.push(x[0]); }).slice(0, 3).map(function (x) { return x[0] + '번 ' + x[1]; }); $('more').textContent = t.length ? X.others + ': ' + t.join(', ') : ''; $('more').hidden = !t.length;
+  }
+  function planCard(o) { return '<p class="tags">' + tags(o) + '</p><p class="big">' + fill(S.res.tomorrow ? X.totalNext : X.total, { n: o.min }) + '</p><p class="sub">' + (o.real ? X.guessLive : X.guess) + '</p><ol>' + steps(o).map(function (s, i) { return step(i + 1, s[0], s[1]); }).join('') + '</ol>'; }
+  // 실시간: 글과 시간표를 먼저 보여 주고, 답이 오면 바꿔요. 소리는 3초까지 기다렸다가 읽고, 그 뒤에 답이 오면 바뀐 버스를 다시 말해요
+  function live(o, loud) {
+    var me = live.run = (live.run || 0) + 1, a = o.legs[0], box = $('live'), spoken = !loud, on = function () { return me === live.run && $('live') === box; };
+    function mins(x) { return Math.max(1, Math.floor(x.left / 60)); }
+    function say(late) { if (!on()) return; talk = sound2(o); if (!spoken) { spoken = true; speak(talk); } else if (late && loud && sound) V.say(X.liveLate + ' ' + o.said); }
+    if (S.res.tomorrow || o.wait > 90) return say();
+    talk = sound2(o); box.hidden = false; if (!box.firstChild) box.innerHTML = '<p>' + X.liveWait + '</p>'; setTimeout(function () { say(); }, 3000);
+    R.ask(a.on, ver).then(function (d) {
+      if (!on()) return; var t = new Date(), now = t.getHours() * 60 + t.getMinutes(), was = a.r.id, two = o.legs.length > 1, foot = o.walk > 1 ? o.walk : 0, c, h, e, no, big, sub = [], ok;
+      // 이 정류장에서 갈 수 있는 버스를 모두 견줘요: 진짜로 오고 있는 버스(hits)와 아직 떠날 때가 안 된 버스(plan)
+      var all = G.rides(D, a.on, two ? [{ id: a.off, walk: 0 }] : S.ends, t), hits, plan;
+      all.forEach(function (x) { var p = R.pick(d, x.r.id, foot, t.getTime()); x.hit = p.hit; x.early = p.early; x.at = x.hit ? now + Math.max(0, Math.floor(x.hit.left / 60)) : G.due(x, now, foot); x.get = x.at == null ? 1e9 : x.at + x.ride + x.last; });
+      all.sort(function (x, y) { return x.get - y.get; }); hits = all.filter(function (x) { return x.hit; }); plan = all.filter(function (x) { return !x.hit; })[0];
+      c = hits[0]; hits.forEach(function (x) { if (x.get <= hits[0].get + 3 && x.last < c.last) c = x; }); // 3분 차이면 덜 걷는 쪽
+      if (plan && (!c || plan.get + 15 < c.get)) c = plan; // 시간표의 버스는 훨씬 빠를 때만 골라요
+      h = c.hit; e = c.early; no = { no: c.r.no }; ok = G.shift(o, now, c, c.at); o.real = !!(h && ok);
+      big = !h ? fill(X.liveNone, no) : h.left < 60 ? fill(X.liveSoon, no) : fill(X.liveIn, { no: c.r.no, n: mins(h) });
+      if (e) sub.push(fill(X.liveEarly, { n: mins(e) })); if (!h && ok) sub.push(fill(X.liveNext, { time: G.clock(o.legs[0].at) })); if (!ok) sub.push(X.liveNoSwap);
+      o.said = big + '. ' + sub.join(' '); sub.push(fill(h && h.stops ? X.liveSub : X.liveSub0, { k: h && h.stops, time: G.clock(now) }));
+      S.res.list.forEach(function (x) { x.fast = x.get === Math.min.apply(null, S.res.list.map(function (y) { return y.get; })); });
+      box.innerHTML = '<p><em>' + X.live + '</em><b>' + esc(big) + '</b></p>' + sub.map(function (s) { return '<p>' + esc(s) + '</p>'; }).join('') + '<button type="button" id="liveagain">' + X.liveAgain + '</button>'; $('plan').innerHTML = planCard(o); live.at = Date.now();
+      if (!two) more(hits.filter(function (x) { return x !== c && x.get < c.get + 15; }).map(function (x) { return [x.r.no, x.hit.left < 60 ? X.soon : fill(X.after, { n: mins(x.hit) })]; }));
+      if (o.legs[0].r.id !== was) map(); say(true);
+    }).then(null, function (e) { log('실시간을 못 받음: ' + e.message); if (!on()) return; o.real = false; o.said = ''; box.innerHTML = '<p>' + X.liveFail + '</p><button type="button" id="liveagain">' + X.liveAgain + '</button>'; $('plan').innerHTML = planCard(o); live.at = Date.now(); say(); });
   }
   function foots() { return '<button type="button" class="btn wide" id="retry">' + X.retry + '</button><p class="more">' + X.note + (S.pos && !S.from && S.pos.m >= 50 ? ' ' + fill(X.off100, { n: S.pos.m }) : '') + '</p>'; }
 
@@ -128,6 +157,7 @@
     var b = e.target; while (b && b !== document && b.tagName !== 'BUTTON') b = b.parentNode; if (!b || b === document) return;
     if (b.id === 'mic') return listen();
     if (b.id === 'again') return V.say(talk);
+    if (b.id === 'liveagain') { b.textContent = X.liveWait; return live(S.res.list[S.pick], true); }
     if (b.id === 'retry' || b.id === 'back') { run++; V.hush(); S.to = S.from = S.pos = null; home('to'); window.scrollTo(0, 0); return $('mic').focus(); }
     if (b.id === 'sound') { sound = !sound; try { localStorage.setItem('brumigo.sound', sound ? 'on' : 'off'); } catch (x) {} soundLabel(); return sound ? V.say(talk || X.soundOn) : V.hush(); }
     if (b.id === 'log' && window.BrumiLog) return BrumiLog.text().then(function (t) { return navigator.clipboard.writeText(t); }).then(function () { b.textContent = X.logDone; }, function () {});
@@ -136,6 +166,7 @@
     if (b.getAttribute('data-view')) { S.view = b.getAttribute('data-view') === 'all' ? 'all' : +b.getAttribute('data-view'); map(); }
   });
   $('form').addEventListener('submit', function (e) { e.preventDefault(); V.wake(); $('q').blur(); start($('q').value); });
+  document.addEventListener('visibilitychange', function () { if (!document.hidden && S.res && S.res.list.length && $('live') && Date.now() - live.at > 60000) live(S.res.list[S.pick], false); }); // 폰을 껐다 다시 켜면 새로 봐요
   window.addEventListener('pagehide', function () { V.stop(); V.hush(); });
 
   ['title', 'find', 'privacy', 'web', 'app', 'log', 'back'].forEach(function (k) { $(k).textContent = X[k]; }); $('q').placeholder = X.input; $('q').setAttribute('aria-label', X.input); $('log').hidden = !window.BrumiLog;
