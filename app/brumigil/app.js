@@ -34,8 +34,8 @@ const checked = SRC.checked.slice(5).replace('-', '.');
 const walkMin = () => AG.rules.walkMin; // 메뉴 > 브루미 설정에서 바꿔요
 
 // ---------- 공통 조각 ----------
-function depRow(a, small = false) {
-  return `<div class="dep"><span class="rb${a.low === false ? ' l' : ''}">${a.r}</span><div class="grow"><b>${a.d}</b><span class="cap">${lowText(a)}</span></div><div class="t"><b>${a.m < 1 ? '<span class="soon">곧 도착</span>' : `${a.m}<small>분 뒤</small>`}</b>${small ? '' : `<span class="cap" style="justify-content:flex-end">${clock(a.m)}쯤</span>`}</div></div>`;
+function depRow(a, small = false, plain = false) { // plain: 위에 이미 "시간표 추정"이라고 적혀 있으면 줄마다 또 적지 않아요
+  return `<div class="dep"><span class="rb${a.low === false ? ' l' : ''}">${a.r}</span><div class="grow"><b>${a.d}</b><span class="cap">${plain && a.low == null ? '' : lowText(a)}</span></div><div class="t"><b>${a.m < 1 ? '<span class="soon">곧 도착</span>' : `${a.m}<small>분 뒤</small>`}</b>${small ? '' : `<span class="cap" style="justify-content:flex-end">${clock(a.m)}쯤</span>`}</div></div>`;
 }
 const lowText = a => a.low ? ico('wheelchair', 's') + '저상버스' : a.low === false ? '일반버스' : a.live ? '실시간' : '시간표 기준';
 function clock(min) {
@@ -79,7 +79,7 @@ const pages = {};
 pages.home = () => {
   const c = stopBy(S.stop), my = cityMine(), a = my ? cityArr(my) : arrivals(c.n), f = a[0], own = favOwn(); // my: 기린대로 밖의 내 정류장
   const can = a.find(x => x.m >= walkMin(c.n)) || f, two = can && can !== f ? can : a[1]; // 걸어가서 탈 수 있는 버스를 둘째 줄에
-  const pct = workPct();
+  const pct = workPct(), allT = !a.some(x => x.live); // allT: 모두 시간표로 낸 추정
   const notices = [
     ['alert-triangle', '1월 10일 밤 금암광장 차로 통제', '밤 10시 ~ 새벽 5시 · 우회해 주세요', '30915', true, 'brumi-map.webp', '#notice-road'],
     ['bus-stop', '임시 개통 2027년 2월 목표', `전주시 12월 8일 발표 · ${dday()}일 남았어요`, '31083', false, 'brumi-wave.webp', SRC.open],
@@ -93,17 +93,17 @@ pages.home = () => {
   </section>
   <section class="card next" aria-labelledby="h-next">
     <div class="hd">${own ? '<span class="tag y">내 정류장</span>' : '<a class="tag y" href="#stops">정류장 정하기</a>'}<span id="h-next">${my ? esc(cityFavName(my)) : `<i class="no">${c.n}번 · </i>${esc(nameParts(c.near)[0])}`}</span><button class="live" data-act="relook" aria-label="${a.some(x => x.live) ? '실시간' : '시간표 추정'}, 다시 확인">${a.some(x => x.live) ? '실시간' : '시간표 추정'}${ico('refresh', 's')}</button></div>
-    ${f ? `<div class="main"><span class="rb">${f.r}</span><div class="grow"><b>${f.d}</b><br><span class="cap">${lowText(f)}</span></div><span class="n${f.m < 1 ? " now" : ""}">${f.m < 1 ? "곧 도착" : `${f.m}<small>분 뒤</small>`}</span></div>
+    ${f ? `<div class="main"><span class="rb">${f.r}</span><div class="grow"><b>${f.d}</b><br><span class="cap">${allT && f.low == null ? '' : lowText(f)}</span></div><span class="n${f.m < 1 ? " now" : ""}">${f.m < 1 ? "곧 도착" : `${f.m}<small>분 뒤</small>`}</span></div>
     ${f.live && f.stops ? `<div class="way" role="img" aria-label="${f.stops}정거장 전"><p><i class="bs">${ico('bus', 's')}</i>${'<i></i>'.repeat(Math.min(f.stops - 1, 5))}<i class="me2"></i></p><span>${f.stops}정거장 전</span><span>내 정류장</span></div>` : ''}` : `<p class="sub mt">${my ? cityNone(my) : noBus()}</p>`}
-    ${two ? depRow(two, true) : ''}
+    ${two ? depRow(two, true, allT) : ''}
     ${my && !can ? '' : goBox(c.n, can)}
-    <p class="cap src1">지금 길가 정류장 기준 · ${arrivalSrc(a).replace(/\s*\(공공데이터포털\)/, '')}</p>
+    <p class="cap src1">지금 길가 정류장 기준이에요</p>
   </section>
   <div class="wrap mt">
     <div class="sec first"><h2>공지사항</h2><a href="#notice">전체 보기</a></div>
     <div class="hsw"><div class="hs" tabindex="0" role="group" aria-label="공지사항, 옆으로 넘겨 보세요">${notices.map(([i, t, d, k, ex, im, h], n) => `<a class="ban" ${linkTo(h)}><span class="art pic" ${bgPic(`ban-${k}.webp`)}><span class="chip">${ico(i)}</span><img src="${im}" alt="" loading="lazy"></span><b>${t}</b><small>${d}${ex ? ' · 예시' : /^http/.test(h) ? ' · 기사 보기' : ''}</small></a>`).join('')}</div><div class="fvd" aria-hidden="true">${notices.map((_, i) => `<i${i ? '' : ' class="on"'}></i>`).join('')}</div></div>
     <div class="sec"><h2>무엇을 도와드릴까요?</h2></div>
-    <div class="hs quad" aria-label="자주 쓰는 것, 옆으로 넘겨 보세요">
+    <div class="quad">
       <a class="q4 a" href="#trip"><b>어디로 갈까?</b><small>막힘 보고 길 찾기</small><img src="brumi-map.webp" alt=""></a>
       ${my ? '' : `<button class="q4 b" data-act="gochange" ${bgPic((D && shotOf(sideOf(c.n))?.src) || 'ban-30992.webp')}><b>내 정류장</b><small>이렇게 바뀌어요</small></button>`}
       <a class="q4 c" href="#first"><b>BRT 타는 법</b><small>영상으로 쉽게</small><img src="brumi-smile.webp" alt=""></a>
@@ -113,8 +113,7 @@ pages.home = () => {
     ${S.agent ? restyleHtml(agentCard()) : ''}
     <div class="sec"><h2>공사 진행 상황</h2><a href="#map">지도에서 보기</a></div>
     ${wkCard()}
-    <div class="sec"><h2>전주 BRT 인스타그램</h2><a href="${SRC.insta}" target="_blank" rel="noopener">@jbrt_2026</a></div>
-    <div class="hs">${[['31085', 'barrier-block', '이번 주 야간 차로 통제'], ['30992', 'bus-stop', '정류장 소식 모아 보기'], ['31142', 'walk', '횡단보도로 건너요']].map(([bg, i, t]) => `<a class="ins" href="${SRC.insta}" target="_blank" rel="noopener"><span class="art pic" ${bgPic(`ban-${bg}.webp`)}>${ico(i, 'l')}</span><b>${t}</b><small>게시물 예시 · 새 창</small></a>`).join('')}</div>
+    <section class="card list"><a class="li" href="${SRC.insta}" target="_blank" rel="noopener"><span class="ii">${ico('brand-instagram')}</span><span class="grow"><b>전주 BRT 인스타그램</b><small>공사 소식을 사진으로 봐요</small></span>${ico('external-link', 's')}</a></section>
   </div>`;
 };
 
@@ -127,7 +126,7 @@ pages.mystop = () => {
     ${D ? `<div class="msf">${findBox()}${nearBtn(true)}</div>` : ''}
     ${my ? favTabs() + cityStop(my) : favBox(c, `<div class="msb">${sideSeg(c.n)}
       <div class="msh"><h2 class="h2">오는 버스</h2><button class="live" data-act="relook" aria-label="${t}, 다시 확인">${t}${ico('refresh', 's')}</button><button class="msl" role="switch" aria-checked="${!!S.low}" data-act="low">${ico(S.low ? 'check' : 'wheelchair', 's')}저상버스만</button></div>
-      ${a.length ? a.map(busRow).join('') : `<p class="sub mt">${noBus()}</p>`}
+      ${a.length ? a.map(busRow).join('') : `<p class="sub mt">${id && arrivals(c.n).length ? '이쪽 방향은 지금 오는 버스가 없어요' : noBus()}</p>`}
       ${a.length ? goBox(c.n, a.find(x => x.m >= walkMin(c.n)) || a[0]) : ''}
       ${j ? `<p class="msj">${ico('barrier-block', 's')}근처 공사: ${esc(j[2])}</p>` : ''}
       <p class="cap">${arrivalSrc(a)}</p></div>`)}
@@ -159,8 +158,8 @@ pages.stops = arg => {
   return `${topBar('정류장 고르기', helloOn ? '#hello-5' : '#mystop')}${helloOn ? '<div class="pickbar"><a class="btn p" href="#hello-5">다 골랐어요</a></div>' : ''}
   <div class="wrap">
     <div class="msf"><label class="sr" for="filter">정류장 이름으로 찾기</label><input class="field" type="text" id="filter" data-act="filter" placeholder="정류장 이름으로 찾기">${D ? nearBtn(true) : ''}</div>
-    <p class="sub favn">별표를 누르면 내 정류장이 돼요 · <b>${favCount()} / 5곳</b><br>앞 번호는 개통 뒤 길 가운데 정류장 번호예요</p>
-    <section class="card list" id="stoplist">${CENTRAL.map(c => `<div class="lis" data-name="${esc(c.near)}"><a class="li" href="#stop-${c.n}"><span class="ii${isFav(c.n) ? ' y' : ''}">${c.n}</span><span class="grow"><b>${esc(shortNear(c.near))}${sideHint(c) ? ` <i class="sdh">${esc(sideHint(c))}</i>` : ''}</b><small>${esc(c.dong)}${jamAt(c.axis) ? ' · <em class="wk">근처 공사 중</em>' : ''}</small></span></a>${starBtn(c.n)}</div>`).join('')}</section>
+    <p class="sub favn">별을 누르면 내 정류장이 돼요 <b>${favCount()}/5곳</b><br>앞 번호는 개통 뒤 번호예요</p>
+    <section class="card list" id="stoplist">${CENTRAL.map(c => `<div class="lis" data-name="${esc(c.near)}"><a class="li" href="#stop-${c.n}"><span class="ii${isFav(c.n) ? ' y' : ''}">${c.n}</span><span class="grow"><b>${esc(shortNear(c.near))}${sideHint(c) ? ` <i class="sdh">${esc(sideHint(c))}</i>` : ''}</b><small>${esc(c.dong)}${jamAt(c.axis) ? ' · <em class="wk">근처 공사</em>' : ''}</small></span></a>${starBtn(c.n)}</div>`).join('')}</section>
     <section class="card list" id="stop-city" hidden></section>
     <section class="card list" id="stop-near" hidden><div class="row" style="padding-top:12px"><img src="brumi-map.webp" alt="" style="width:72px"><p class="h2">혹시 이곳인가요?</p></div><div id="near-list"></div><p class="cap" style="padding:8px 0 12px">여기 없으면 이름을 조금 다르게 적어 주세요.</p></section>
     <p class="cap">호남제일문 쪽에서 한옥마을 쪽 순서 · 중앙정류장 ${CENTRAL.length}곳</p>
@@ -324,16 +323,30 @@ pages.alerts = () => `${topBar('알림', '#home')}
       ['barrier-block', 'r', '오늘 밤 금암광장 차로 통제', '밤 10시 ~ 새벽 5시', false],
       ['arrows-exchange', '', '내 버스 타는 곳이 바뀌어요', `2월부터 길 가운데 ${S.stop}번에서 타요`, false],
       ['speakerphone', 'gy', '임시 개통 2027년 2월 목표', '전주시 12월 8일 발표', false]].map(([i, k, t, d, n]) => `<div class="li"><span class="ii ${k}">${ico(i)}</span><span class="grow"><b>${t}</b><small>${d}</small></span>${n ? '<span class="dotn"></span>' : ''}</div>`).join('')}</section>
-    <p class="cap">아래쪽 알림 내용은 예시예요.</p>
   </div>`;
 
 // 제보: 사진·말 → AI가 종류·위치·내용 정리 → 확인 → 보내기
 const KINDS = [['work', '공사·길막힘', 'barrier-block'], ['move', '정류장 임시 이동', 'bus-stop'], ['slip', '미끄러워요', 'alert-triangle'], ['sign', '안내판이 헷갈려요', 'info-circle'], ['etc', '기타', 'message-report']];
 const kindOf = k => KINDS.find(x => x[0] === k) || KINDS[4];
-function guess(text) {
+// 제보 칸: "위치: …" 줄과 "불편한 점: …" 줄. 이 모양이 아니면 적은 글 전체를 불편한 점으로 봐요
+const REP_BAD = ['인도가 막혔어요', '정류장이 옮겨졌어요', '길이 미끄러워요', '안내판이 헷갈려요'];
+const repLoc = () => CENTRAL.filter(c => isFav(c.n)).slice(0, 3).map(c => nameParts(c.near)[0]);
+function repRead(v) {
+  const loc = v.match(/^위치:[ \t]*(.*)$/m), bad = v.match(/불편한 점:\s*([\s\S]*)$/);
+  return { loc: loc ? loc[1].trim() : '', bad: (bad ? bad[1] : v.replace(/^위치:.*$/m, '')).trim() };
+}
+function repFill(k, v) {
+  const ta = $('#rep-text'), r = repRead(ta.value);
+  if (k === 'loc') r.loc = r.loc === v ? '' : v; else r.bad = r.bad === v ? '' : !r.bad || REP_BAD.includes(r.bad) ? v : r.bad.includes(v) ? r.bad : r.bad + ' ' + v; // 직접 적은 글은 지우지 않고 뒤에 붙여요
+  ta.value = r.loc || r.bad ? `위치: ${r.loc}\n불편한 점: ${r.bad}` : ''; repMark();
+}
+document.addEventListener('input', e => { if (e.target.id === 'rep-text') repMark(); });
+const repMark = () => { const r = repRead($('#rep-text').value); document.querySelectorAll('[data-act=repex]').forEach(b => b.setAttribute('aria-pressed', r[b.dataset.k] === b.dataset.v)); };
+function guess(text, loc = '') {
+  const own = loc && CENTRAL.find(c => isFav(c.n) && nameParts(c.near)[0] === loc);
   const kind = /공사|막|펜스|통제|공사장/.test(text) ? 'work' : /옮|이동|없어졌|임시/.test(text) ? 'move' : /미끄|얼|눈|빙판|물/.test(text) ? 'slip' : /안내|표지|방향|헷갈/.test(text) ? 'sign' : 'etc';
-  const words = text.split(/\s+/).map(w => w.replace(/(에서|으로|로|에|앞|은|는|이|가|을|를)$/, '')).filter(w => w.length > 1);
-  const hit = CENTRAL.find(c => c.near.split(/[.\s]/).map(w => w.replace('기린대로', '')).some(n => n.length > 1 && words.some(w => n.includes(w) || w.includes(n))));
+  const words = (loc || text).split(/\s+/).map(w => w.replace(/(에서|으로|로|에|앞|은|는|이|가|을|를)$/, '')).filter(w => w.length > 1);
+  const hit = own || CENTRAL.find(c => c.near.split(/[.\s]/).map(w => w.replace('기린대로', '')).some(n => n.length > 1 && words.some(w => n.includes(w) || w.includes(n))));
   return { kind, stop: hit ? hit.n : S.stop, found: !!hit };
 }
 pages.report = arg => {
@@ -361,18 +374,19 @@ pages.report = arg => {
   return `${topBar('불편한 곳 제보', '#home')}
   <div class="wrap">
     <div class="flow"><span class="c">1 알려 주기</span>${ico('chevron-right', 's')}<span>2 확인</span>${ico('chevron-right', 's')}<span>3 보내기</span></div>
-    <p class="big">사진이나 말로<br>알려 주세요</p><p class="sub">종류와 위치는 AI가 채워요. 시연판이라 전주시에 보내지지 않아요.</p>
+    <p class="big">사진이나 말로<br>알려 주세요</p><p class="sub">시연판이라 전주시에 보내지지 않아요.</p>
     <form class="card" data-act="report">
       <div class="pick2">
         <label style="background:var(--brand);color:#fff"><span class="o" style="background:var(--mine);color:var(--brand)">${ico('camera', 'l')}</span><span id="ph-l">사진 찍기</span><input type="file" id="rep-photo" name="photo" accept="image/*" capture="environment" hidden data-act="photo"></label>
         <span class="pick-voice"><button type="button" class="mic big" data-act="repvoice" aria-pressed="false" aria-label="말로 하기">${ico('microphone', 'l')}</button><span id="rv-l">말로 하기</span></span>
       </div>
       <label for="rep-text" class="sub" style="display:block;margin-top:16px">무엇이 불편했나요?</label>
-      <textarea id="rep-text" name="text" rows="3" required placeholder="예: 시청 앞 인도가 공사 펜스로 막혀서 차도로 돌아가요" style="margin-top:6px"></textarea>
+      <textarea id="rep-text" name="text" rows="4" required placeholder="예) 위치: 시청 앞 정류장&#10;불편한 점: 공사 펜스가 인도를 막아요" style="margin-top:6px"></textarea>
+      ${[['loc', '위치', repLoc()], ['bad', '불편한 점', REP_BAD]].filter(x => x[2].length).map(([k, t, l]) => `<div class="repx" role="group" aria-label="${t} 눌러서 넣기"><span>${t}</span><div>${l.map(v => `<button type="button" class="chip" data-act="repex" data-k="${k}" data-v="${esc(v)}" aria-pressed="false">${esc(v)}</button>`).join('')}</div></div>`).join('')}
       <p role="status" id="rep-status" class="cap" style="margin-top:6px"></p>
       <button class="btn p mt">${ico('sparkles', 's')}AI에게 정리 맡기기</button>
     </form>
-    <section class="card"><h2 class="h2">제보는 이렇게 처리돼요</h2>${steps([['받기', '사진·글·전화로 받아요.'], ['AI 정리', '종류를 나누고 같은 곳 제보는 묶어요.'], ['담당 확인', '안전 문제는 바로, 나머지는 하루 두 번 확인해요.'], ['결과 알리기', '처리 결과를 알려 드려요.']])}</section>
+    <section class="card brf">${treeMore('rep', '보내면 어떻게 되나요?', `${steps([['받기', '사진·글·전화로 받아요.'], ['AI 정리', '종류를 나누고 같은 곳 제보는 묶어요.'], ['담당 확인', '안전 문제는 바로, 나머지는 하루 두 번 확인해요.'], ['결과 알리기', '처리 결과를 알려 드려요.']])}`)}</section>
     <a class="btn g" href="tel:063-222-1000">${ico('phone', 's')}전화로 알리기 063-222-1000</a>
   </div>`;
 };
@@ -502,7 +516,8 @@ document.addEventListener('click', e => {
   if (a === 'famcopy') { const m = famMsg(+t.dataset.n || S.stop), no = () => toast('복사하지 못했어요. 그림을 저장해 보내 주세요'); navigator.clipboard ? navigator.clipboard.writeText(m).then(() => toast('글을 복사했어요'), no) : no(); }
   if (a === 'say') speak(t.closest('.bot'));
   if (a === 'voice') listen(txt => { $('#q').value = txt; ask(txt); }, $('#ask-status'), t);
-  if (a === 'repvoice') listen(txt => { const ta = $('#rep-text'); ta.value = (ta.value ? ta.value + ' ' : '') + txt; }, $('#rep-status'), t);
+  if (a === 'repvoice') listen(txt => { const ta = $('#rep-text'); ta.value = (ta.value ? ta.value + ' ' : '') + txt; repMark(); }, $('#rep-status'), t);
+  if (a === 'repex') repFill(t.dataset.k, t.dataset.v);
   if (a === 'sendrep' && draft) { S.reports = S.reports.slice(-29); S.reports.push({ kind: draft.kind, stop: draft.stop, text: draft.text, t: new Date().toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) }); draft = null; save(); location.hash = '#report-done'; }
 });
 document.addEventListener('change', e => {
@@ -532,7 +547,7 @@ document.addEventListener('input', e => {
 document.addEventListener('submit', e => {
   const f = e.target, a = f.dataset.act; if (!a) return; e.preventDefault();
   if (a === 'ask') { const q = $('#q').value; $('#q').value = ''; ask(q); }
-  if (a === 'report') { const text = $('#rep-text').value.trim(); if (!text) return; draft = Object.assign({ text, photo }, guess(text)); photo = ''; location.hash = '#report-confirm'; }
+  if (a === 'report') { const { loc, bad } = repRead($('#rep-text').value); if (!bad) { $('#rep-status').textContent = '불편한 점을 적거나 위에서 골라 주세요.'; return; } draft = Object.assign({ text: loc ? `${loc} · ${bad}` : bad, photo }, guess(bad, loc)); photo = ''; location.hash = '#report-confirm'; }
   if (a === 'notice') { $('#notice-status').textContent = '공지를 올렸어요 (시연: 이 화면에서만 보여요).'; f.reset(); }
 });
 document.documentElement.classList.toggle('large', !!S.big);
