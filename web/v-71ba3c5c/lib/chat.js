@@ -1,0 +1,33 @@
+// 브루미 챗봇. 자료에서 찾은 답을 먼저 보여 주고, 피아가 풀어 쓴 말은 뒤에 붙여요
+import { $, on, esc, icon, T, api, toast } from './ui.js';
+import { pop } from './motion.js';
+import { C, S, loadGeo, D } from './store.js';
+import { makeAsk } from './ask.js';
+let log = [], open = false, local, rec, group = 0, noServer = false; // GitHub 호스팅에는 AI 서버가 없어서 한 번 확인한 뒤로는 화면에서 바로 찾아요
+const localAsk = async q => { if (!local) { await loadGeo(); const [a, d] = await Promise.all(['aliases', 'dialect_ko_jeonbuk'].map(f => fetch(`../rag/${f}.json`).then(r => r.json()))); local = makeAsk({ docs: D.docs, aliases: a.aliases, dialect: d.map, content: { work: C.work, trees: C.trees, brt: C.brt, stops: C.stops, faq: C.faq } }); } return local(q); };
+const TRIP = /가는|가려|갈라|갈려|가고 ?싶|가야|어떻게 가|데려다|까지/; // 길을 묻는 말이면 '말로 길 찾기'(go/)로 이어 줘요
+const answer = m => (m.r && TRIP.test(m.q) ? `<a class="btn" href="go/?q=${encodeURIComponent(m.q)}">${icon('map-pin', 18)}${T('chat.trip')}</a>` : '') + said(m);
+const said = m => { const r = m.r; if (!r) return `<p class="dim">${T('chat.wait')}</p>`; if (r.kind === 'unknown') return `<b>${T('chat.unknown')}</b><p>${T('chat.unknownHelp')}</p>`;
+  return `<b>${esc(r.big)}</b>${m.say ? `<p>${esc(m.say)}</p>` : ''}<dl>${r.lines.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>${r.go ? `<a class="btn soft" href="#${esc(r.go)}" data-act="chat-go">${icon('arrow-right', 18)}화면에서 보기</a>` : ''}
+    ${r.sources?.length ? `<details><summary>${T('chat.src')} ${r.sources.length}개</summary><ul>${r.sources.slice(0, 4).map(s => `<li>${esc(s.text)}</li>`).join('')}</ul></details>` : ''}<small>${T(m.say ? 'chat.by.pia' : 'chat.by.search')}</small>`; };
+const qs = () => C.chat.groups[group].ask.map((q, i) => `<button class="chip" data-act="quick" data-q="${esc(q)}">${T(`chat.groups.${group}.ask.${i}`)}</button>`).join('');
+function draw() {
+  const el = $('#chat'); el.className = open ? 'open' : '';
+  if (!open) { el.innerHTML = `<button class="brumi" data-act="chat" aria-label="${esc(C.chat.bubble)}, ${esc(C.chat.open)}"><span class="bub">${esc(C.chat.bubble)}</span><img src="img/brumi-wave.webp" alt="" width="84" height="80"></button>`; return; }
+  el.innerHTML = `<div class="chatbox" role="dialog" aria-label="${esc(C.chat.name)}"><div class="chead"><img src="img/brumi-smile.webp" alt="" width="40" height="40"><b>${T('chat.name')}</b><button class="x" data-act="chat" aria-label="닫기">${icon('x')}</button></div>
+    <div class="clog" aria-live="polite"><div class="msg">${T('chat.hello')}</div>${log.map(m => `<div class="msg me">${esc(m.q)}</div><div class="msg">${answer(m)}</div>`).join('')}</div>
+    <div class="qtabs" role="group" aria-label="질문 종류">${C.chat.groups.map((g, i) => `<button data-act="qgroup" data-n="${i}" aria-pressed="${i === group}">${T(`chat.groups.${i}.name`)}</button>`).join('')}</div><div class="quick">${qs()}</div>
+    <form class="cform"><button type="button" class="btn soft mic" data-act="mic" aria-label="말로 묻기" title="말한 소리는 브라우저 회사의 받아쓰기를 거쳐요">${icon('microphone')}</button><input aria-label="질문" maxlength="200" autocomplete="off" placeholder="${esc(C.chat.placeholder)}"><button class="btn" aria-label="보내기">${icon('send')}</button></form></div>`;
+  $('form', el).onsubmit = e => { e.preventDefault(); ask($('input', el).value); }; const l = $('.clog', el), last = l.querySelectorAll('.msg.me'); if (last.length) l.scrollTop = last[last.length - 1].offsetTop - 8;
+}
+export async function ask(q) {
+  q = q.trim(); if (!q) return; const m = { q }; log = [...log.slice(-19), m]; open = true; draw(); let server = true;
+  try { if (noServer) throw new Error('서버 없음'); m.r = await api('ask', { q }, { ms: 5000 }); } catch (e) { server = false; noServer ||= e.code === 404 || e.code === 405; console.warn('AI 서버 대신 화면에서 찾음: ' + e.message); try { m.r = await localAsk(q); } catch (x) { console.error('답을 못 찾음: ' + x.message); m.r = { kind: 'unknown', lines: [] }; } }
+  draw(); if (innerWidth > 720) $('#chat input')?.focus();
+  if (server && m.r.kind !== 'unknown') api('say', { q }, { ms: 22000 }).then(s => { if (s.say) { m.say = s.say; const el = open && document.querySelectorAll('.clog .msg:not(.me)')[log.indexOf(m) + 1]; if (el && log.includes(m)) { const was = $('details', el)?.open; el.innerHTML = answer(m); if (was) $('details', el).open = true; } } }).catch(e => console.warn('피아 말 못 받음: ' + e.message));
+}
+export function initChat() { draw(); document.addEventListener('rerender', draw);
+  // 휴대폰에서 아래로 읽는 동안에는 단추를 숨겨 글을 가리지 않아요 (chat.css의 .reading)
+  let y = scrollY; addEventListener('scroll', () => { const now = Math.max(0, scrollY), end = now + innerHeight >= document.documentElement.scrollHeight - 80; if (Math.abs(now - y) < 8 && !end) return; document.body.classList.toggle('reading', now > y && now > 80 && !end); y = now; }, { passive: true }); }
+on('chat', () => { open = !open; draw(); pop(open ? $('.chatbox') : $('.brumi'), '100% 100%'); (open ? $('#chat input') : $('.brumi')).focus(); }); on('quick', b => ask(b.dataset.q)); on('qgroup', b => { group = +b.dataset.n; document.querySelectorAll('.qtabs button').forEach(x => x.setAttribute('aria-pressed', x === b)); const q = $('.quick'); q.innerHTML = qs(); q.scrollLeft = q.scrollTop = 0; }); on('chat-go', () => { if (innerWidth <= 720) { open = false; draw(); } }); on('ask-stop', b => ask(b.dataset.q));
+on('mic', b => { const R = window.SpeechRecognition || window.webkitSpeechRecognition; if (!R) return toast(C.chat.noVoice); if (rec) return rec.stop(); rec = new R(); rec.lang = 'ko-KR'; b.classList.add('on'); toast(C.chat.listening); rec.onresult = e => ask(e.results[0][0].transcript); rec.onerror = e => toast(e.error === 'not-allowed' ? '마이크를 허락해 주세요' : '잘 못 들었어요. 다시 해 주세요'); rec.onend = () => { rec = null; $('#chat .mic')?.classList.remove('on'); }; rec.start(); });

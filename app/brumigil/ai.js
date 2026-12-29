@@ -27,7 +27,7 @@ const AC = {
   arrive: ['clock', '도착 시간', 'g'], dest: ['map-pin', '가는 정류장', 'g'], change: ['bus-stop', '정류장 바뀜', 'y'],
   walk: ['walk', '타는 법', 'g'], work: ['barrier-block', '공사·통제', 'o'], open: ['calendar', '개통 일정', 'g'],
   access: ['wheelchair', '저상버스·편의', 'b'], fare: ['credit-card', '요금·갈아타기', 'g'], alert: ['bell', '알림', 'y'],
-  family: ['users', '가족에게', 'y'], report: ['camera', '불편 알리기', 'o'], clarify: ['help-circle', '한 가지만 여쭤볼게요', 'gy'],
+  family: ['share', '공유하기', 'y'], report: ['camera', '불편 알리기', 'o'], clarify: ['help-circle', '한 가지만 여쭤볼게요', 'gy'],
   again: ['arrow-back-up', '다시 알려 드려요', 'gy'], none: ['sparkles', '이걸 찾으셨을까요?', 'gy']};
 const SRC_JB = `전주시 BRT 누리집 ${checked} 확인`;
 function card(type, body, { src = '', ex = false } = {}) {
@@ -35,7 +35,7 @@ function card(type, body, { src = '', ex = false } = {}) {
   return `<div class="ac" data-type="${type}"><div class="ah"><span class="aic ${tone}">${ico(i, 's')}</span><b>${label}</b>${ex ? EX : ''}</div>${body}${src ? `<p class="src">${ico('info-circle', 's')}${src}</p>` : ''}</div>`;
 }
 const A_SAY = `<button data-act="say" class="g" aria-label="다시 듣기">${ico('volume', 's')}다시 듣기</button>`;
-const A_SHARE = (n, k) => `<button data-act="shareimg" data-n="${n}" data-k="${k}" class="y">${ico('share', 's')}가족에게 보내기</button>`;
+const A_SHARE = (n, k) => `<button data-act="shareimg" data-n="${n}" data-k="${k}" class="y">${ico('share', 's')}공유하기</button>`;
 const A_MAP = (href = '#map', t = '지도 열기') => `<a href="${href}">${ico('map', 's')}${t}</a>`;
 const big = (n, unit) => `<div class="abig"><b>${n}</b><small>${unit}</small></div>`;
 const kv = rows => `<dl class="kv">${rows.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>`;
@@ -109,7 +109,7 @@ function reply(q) {
   }
   if (t === 'work') {
     const night = /밤|통제|언제야/.test(q);
-    out = bot(card('work', `${night ? `<div class="notice-row">${ico('alert-triangle', 's')}<div><b>1월 10일 밤 금암광장 차로 통제</b><small>밤 10시 ~ 새벽 5시 · 우회해 주세요</small></div></div>` : ''}<p>지금 공사·혼잡 구간은 <em>${JAM.length}곳</em>이에요. 전체 공정률은 약 ${workPct()}%예요 (추정).</p><div class="segs">${WORK_SEC.slice(0, 3).map(w => `<div><span class="grow">${esc(w.n)}</span><span class="sbar"><i style="width:${w.pct}%"></i></span><b>${Math.round(w.pct)}%</b></div>`).join('')}</div>${/언제 끝|얼마나/.test(q) ? '<p class="cap mt">공사는 2027년 2월 임시 개통을 목표로 해요.</p>' : ''}`, { src: night ? '통제 공지는 예시예요' : SRC_JB, ex: night }), A_MAP('#map', '공사 지도 보기') + A_SAY);
+    out = bot(card('work', `${night ? `<div class="notice-row">${ico('alert-triangle', 's')}<div><b>1월 10일 밤 금암광장 차로 통제</b><small>밤 10시 ~ 새벽 5시 · 우회해 주세요</small></div></div>` : ''}<p>지금 공사·혼잡 구간은 <em>${JAM.length}곳</em>이에요. 전체 공정률은 약 ${workPct()}%예요.${est('work')}</p><div class="segs">${WORK_SEC.slice(0, 3).map(w => `<div><span class="grow">${esc(w.n)}</span><span class="sbar"><i style="width:${w.pct}%"></i></span><b>${Math.round(w.pct)}%</b></div>`).join('')}</div>${/언제 끝|얼마나/.test(q) ? '<p class="cap mt">공사는 2027년 2월 임시 개통을 목표로 해요.</p>' : ''}`, { src: night ? '통제 공지는 예시예요' : SRC_JB, ex: night }), A_MAP('#map', '공사 지도 보기') + A_SAY);
   }
   if (t === 'open') {
     if (/BRT가 뭐|좋아져|빨라져/.test(q)) out = bot(card('open', `<p>BRT는 <b>버스만 다니는 길 가운데 차로</b>예요. 버스가 막히지 않고 제때 와요.</p>${kv([['정류장', '길 가운데 45곳'], ['횡단보도', '58곳 → 77곳'], ['버스 시간', '약 5분 줄어요 (전주시 예상)']])}`, { src: SRC_JB }), `<a href="#brt">${ico('info-circle', 's')}BRT 알아보기</a>` + A_SAY);
@@ -126,7 +126,7 @@ function reply(q) {
     const what = /5분|분 전/.test(q) ? '버스 오기 5분 전' : /내릴 때/.test(q) ? '내릴 정류장 한 정거장 전' : /정류장 바뀌/.test(q) ? '내 정류장이 바뀔 때' : /공사/.test(q) ? '공사·통제 소식' : '꼭 필요한 알림만';
     out = bot(card('alert', `<p>${/줄여/.test(q) ? '알림을 꼭 필요한 것만 남길게요.' : `<b>${what}</b> 알려 드릴까요?`}</p><button class="arow" data-act="alerton" data-k="${what}" role="switch" aria-checked="false"><span class="grow"><b>${what}</b><small>${mine}</small></span><span class="sw"></span></button>`, { src: '시연판이라 실제 알림은 가지 않아요' }), `<a href="#alerts">${ico('bell', 's')}알림 모두 보기</a>` + A_SAY);
   }
-  if (t === 'family') out = bot(card('family', `<p>이미지 한 장으로 보내 드릴게요. 정류장·버스·건너는 길이 담겨요.</p><div class="shprev" data-act="shareimg" data-n="${my.n}" data-k="family" role="button" aria-label="공유 이미지 미리 보기"><img src="brumi-front.png" alt=""><div><b>${mine} 중앙정류장</b><small>횡단보도 건너 길 가운데</small></div><span>${ico('chevron-right', 's')}</span></div>`, { src: '받는 분 폰에서 바로 볼 수 있어요' }), A_SHARE(my.n, 'family') + `<a href="#family">${ico('users', 's')}가족 도움 모드</a>`);
+  if (t === 'family') out = bot(card('family', `<p><b>개통 시 변경사항</b>을 카드 한 장으로 공유할 수 있어요.</p><div class="shprev" data-act="shareimg" data-n="${my.n}" data-k="family" role="button" aria-label="공유할 그림 미리 보기"><img src="brumi-front.webp" alt=""><div><b>${esc(stopWho(my.n)[0])} · 길 가운데 ${my.n}번</b><small>${esc(stopAddr(my.n))} (추정)</small></div><span>${ico('chevron-right', 's')}</span></div>`), A_SHARE(my.n, 'family') + `<a href="#family">${ico('users', 's')}가족 도움 모드</a>`);
   if (t === 'report') {
     if (/내가 말한|어떻게 됐/.test(q)) { const r = S.reports.at(-1); out = bot(card('report', r ? `<p><b>${esc(kindOf(r.kind)[1])} · ${r.stop}번</b></p>${steps([['접수', r.t], ['담당 확인', '안전 문제는 바로'], ['결과 알림', '']], 1)}` : '<p>아직 보내신 제보가 없어요.</p>', { src: '이 기기에 저장된 제보' }), `<a href="#report-mine">${ico('list-details', 's')}내 제보 보기</a>` + A_SAY); }
     else { const g = guess(q); out = bot(card('report', `<p>이렇게 정리했어요. 맞으면 보내 주세요.</p>${kv([['종류', esc(kindOf(g.kind)[1])], ['위치', `${g.stop}번 ${esc(shortNear(stopBy(g.stop).near).split(' · ')[0])}`], ['내용', esc(q)]])}`, { src: '사진을 더하면 더 빨리 처리돼요' }), `<button data-act="repfrom" data-q="${esc(q)}" class="p">${ico('send', 's')}이대로 제보하기</button><a href="#report">${ico('camera', 's')}사진 더하기</a>`); }
@@ -145,20 +145,19 @@ function suggest() {
   const h = new Date().getHours(), my = stopBy(S.stop);
   const timeQ = h < 5 ? ['막차가 몇 시야?', '밤'] : h < 10 ? ['병원 가는 버스 지금 나가면 탈 수 있어?', '아침'] : h < 17 ? ['시청 가는 버스 언제 와?', '낮'] : ['막차가 몇 시야?', '저녁'];
   timeQ[0] = h >= 5 && h < 10 ? '9시까지 전북대 가야 해' : timeQ[0];
-  return { label: `${timeQ[1]} · ${my.n}번 ${shortNear(my.near).split(' · ')[0]} 기준`, list: ['시청에서 전북대 가는데 막혀?', '차로 한옥마을 가는데 우회로 있어?', timeQ[0], '우리 정류장에 지금 오는 버스 뭐 있어?', '내 정류장 어디로 바뀌어?', '오늘 막힌 길 있어?', '병원 앞에서 내리려면 어디서 타?'] };
+  return { label: `${timeQ[1]} · ${my.n}번 ${shortNear(my.near).split(' · ')[0]} 기준`, top: [[/전북대/.test(timeQ[0]) ? 'alert' : 'arrive', timeQ[0]], ['road', '시청에서 전북대 가는데 막혀?'], ['change', '내 정류장 어디로 바뀌어?'], ['walk', '길 가운데 정류장 어떻게 가?'], ['open', '언제 개통해?']] };
 }
 pages.ask = () => {
   const sg = suggest();
-  const hello = `<div class="bot"><span class="av"><img src="brumi-front.png" alt=""></span><div class="bb"><p><b>안녕하세요, 브루미예요.</b></p><p>평소 말하듯 물어보세요. 노란 마이크를 누르면 들어요.</p></div></div>`;
+  const hello = `<div class="bot"><span class="av"><img src="brumi-front.webp" alt=""></span><div class="bb"><p><b>안녕하세요, 브루미예요.</b></p><p>평소 말하듯 물어보세요. 노란 마이크를 누르면 들어요.</p></div></div>`;
   const start = chat.length ? '' : `<section class="askstart"><div class="row"><p class="h3 grow">이렇게 물어보세요</p><span class="cap">${esc(sg.label)}</span></div>
-    <div class="qcats">${QCATS.slice(0, 8).map(([k, t, i]) => `<button data-act="qsheet" data-k="${k}"><span class="aic g">${ico(i, 's')}</span><b>${t}</b></button>`).join('')}</div>
-    <button class="morebtn" data-act="qsheet" data-k="">${ico('list-search', 's')}예시 질문 ${QLIST.length}개 모두 보기</button></section>`;
+    ${sg.top.map(([k, q]) => `<button class="qrow" data-act="askq" data-q="${esc(q)}"><span class="aic g">${ico(QCATS.find(c => c[0] === k)[2], 's')}</span><span class="grow">${esc(q)}</span>${ico('chevron-right', 's')}</button>`).join('')}</section>`;
   return `${topBar('AI 물어보기', '', `<button class="pill" data-act="sound" aria-pressed="${!!S.sound}">${ico('volume', 's')}${S.sound ? '소리 켬' : '소리 끔'}</button>`)}
   <div class="chat" id="chat" aria-live="polite">${hello}${start}${chat.join('')}</div>
   ${GEM_ON ? '<p class="cap gemn">못 알아들은 말은 구글 제미나이에 보내 풀어요. 이름이나 전화번호는 적지 마세요.</p>' : ''}
   <div style="height:200px"></div>
   <div class="dock">
-    <div class="chips">${(chat.length ? ['아까 그거 다시', '내 정류장 어디로 바뀌어?', '오늘 막힌 길 있어?'] : sg.list).map(q => `<button class="chip" data-act="askq" data-q="${esc(q)}">${esc(q)}</button>`).join('')}</div>
+    ${chat.length ? `<div class="chips">${['아까 그거 다시', '내 정류장 어디로 바뀌어?', '오늘 막힌 길 있어?'].map(q => `<button class="chip" data-act="askq" data-q="${esc(q)}">${esc(q)}</button>`).join('')}</div>` : ''}
     <form data-act="ask"><label class="sr" for="q">질문</label><input id="q" placeholder="글로 적어도 돼요" maxlength="200" autocomplete="off"><button class="mic" type="button" data-act="voice" aria-pressed="false" aria-label="말로 묻기">${ico('microphone')}</button></form>
     <p role="status" id="ask-status" class="cap ask-st"></p>
   </div>`;
@@ -168,9 +167,9 @@ pages.ask = () => {
 function ask(q) {
   q = q.trim(); if (!q) return;
   if (location.hash !== '#ask') { pending = q; location.hash = '#ask'; return; }
-  chat.push(`<div class="me">${esc(q)}</div>`, `<div class="bot thinking"><span class="av"><img src="brumi-front.png" alt=""></span><div class="bb">${thinker()}</div></div>`);
+  chat.push(`<div class="me">${esc(q)}</div>`, `<div class="bot thinking"><span class="av"><img src="brumi-front.webp" alt=""></span><div class="bb">${thinker()}</div></div>`);
   render(true);
-  const st = $('#ask-status'); if (st) st.textContent = '브루미가 생각 중이에요';
+  const st = $('#ask-status'); if (st) st.textContent = '';
   setTimeout(async () => {
     let a; try { a = await answer(q); } catch (e) { console.error(e); }
     chat.pop(); chat.push(restyleHtml(a || reply(q)));
@@ -198,80 +197,79 @@ function sheet(title, html) {
   requestAnimationFrame(() => document.querySelector('.sheet')?.classList.add('on'));
   document.querySelector('.sheet [data-act=closesheet]')?.focus();
 }
+// 닫을 때도 아래로 미끄러져 내려가요
+function byeSheet() { if (LITE || calm.matches) return closeSheet(); const l = [...document.querySelectorAll('.sheet,.sheet-bg')]; l.forEach(e => { e.classList.remove('on'); e.classList.add('bye'); e.inert = true; }); setTimeout(() => l.forEach(e => e.remove()), 300); }
 function closeSheet() { document.querySelectorAll('.sheet,.sheet-bg').forEach(e => e.remove()); }
+let toastT = [];
+let toastAt = 0;
 function toast(msg) {
-  document.querySelector('.toast')?.remove();
+  toastAt = Date.now();
+  document.querySelector('.toast')?.remove(); toastT.forEach(clearTimeout);
   document.body.insertAdjacentHTML('beforeend', `<div class="toast" role="status">${ico('circle-check', 's')}${esc(msg)}</div>`);
-  setTimeout(() => document.querySelector('.toast')?.classList.add('out'), 2200);
-  setTimeout(() => document.querySelector('.toast.out')?.remove(), 2600);
-}
-function qSheet(k) {
-  const cats = k ? QCATS.filter(c => c[0] === k) : QCATS;
-  sheet(k ? QCATS.find(c => c[0] === k)[1] : `예시 질문 ${QLIST.length}개`, `${k ? '' : '<p class="cap" style="margin-bottom:8px">누르면 바로 물어봐요. 말투 그대로 말씀하셔도 돼요.</p>'}${cats.map(([ck, ct, ci]) => `<section class="qgrp"><p class="qh"><span class="aic g">${ico(ci, 's')}</span>${ct}</p>${QLIST.filter(x => x[0] === ck).map(x => `<button class="qrow" data-act="askq" data-q="${esc(x[2])}"><span class="grow">${esc(x[2])}</span>${ico('chevron-right', 's')}</button>`).join('')}</section>`).join('')}`);
+  const el = document.body.lastElementChild, ms = Math.max(2200, msg.length * 90); // 긴 안내는 더 오래 보여 줘요
+  toastT = [setTimeout(() => el.classList.add('out'), ms), setTimeout(() => el.remove(), ms + 400)];
 }
 
-// ---------- 가족에게 보내기: 이미지 카드 만들기 ----------
-const famLead = k => ({ arrive: '버스가 오고 있어요', dest: '여기서 내리세요', change: '정류장이 바뀌어요', walk: '이렇게 건너서 타세요', family: '버스는 여기서 타세요' }[k] || '버스는 여기서 타세요');
-async function makeShareImage(n, k) {
-  const st = stopBy(n), W = 1080, H = 1350, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
-  const g = cv.getContext('2d'), F = (w, s) => `${w} ${s}px Pretendard, "Pretendard Variable", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif`;
-  try { await document.fonts?.ready; } catch {}
-  const img = await new Promise(r => { const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = 'brumi-front.png'; });
-  const rr = (x, y, w, h, r, fill) => { g.beginPath(); g.roundRect(x, y, w, h, r); g.fillStyle = fill; g.fill(); };
-  g.fillStyle = '#F2F4F6'; g.fillRect(0, 0, W, H);
-  rr(0, 0, W, 430, 0, '#0A5540');
-  g.fillStyle = '#FFCF4D'; g.font = F(800, 40); g.fillText('브루미길', 72, 104);
-  const who = k === 'family' && famWho !== '다른 사람' ? `${famWho},` : '';
-  if (img) g.drawImage(img, W - 330, 60, 260, 260 * img.height / img.width);
-  g.fillStyle = '#fff'; g.font = F(800, 72);
-  if (who) { g.fillText(who, 72, 200); g.fillText(famLead(k), 72, 290); } else g.fillText(famLead(k), 72, 230);
-  g.font = F(600, 34); g.fillStyle = 'rgba(255,255,255,.8)'; g.fillText('전주 기린대로 BRT 안내', 72, who ? 346 : 300);
-  rr(56, 390, W - 112, 510, 44, '#fff');
-  rr(96, 430, 150, 150, 40, '#FFCF4D'); g.fillStyle = '#191F28'; g.font = F(900, 72); g.textAlign = 'center'; g.fillText(String(n), 171, 532); g.textAlign = 'left';
-  g.font = F(800, 58); g.fillText(shortNear(st.near).split(' · ')[0].slice(0, 12), 282, 500);
-  g.font = F(600, 38); g.fillStyle = '#4E5968'; g.fillText('중앙정류장 · 길 가운데', 282, 560);
-  // 건너는 길 조각: 길가 → 횡단보도 → 길 가운데 정류장
-  rr(96, 630, W - 192, 150, 28, '#F2F4F6');
-  g.fillStyle = '#6B7684'; g.fillRect(140, 700, W - 280, 10);
-  for (let x = 380; x < 700; x += 44) { g.fillStyle = '#fff'; g.fillRect(x, 660, 26, 90); }
-  g.beginPath(); g.arc(170, 705, 22, 0, 7); g.fillStyle = '#0A5540'; g.fill();
-  g.beginPath(); g.arc(W - 170, 705, 30, 0, 7); g.fillStyle = '#FFCF4D'; g.fill(); g.lineWidth = 8; g.strokeStyle = '#191F28'; g.stroke();
-  g.font = F(700, 30); g.fillStyle = '#191F28'; g.fillText('지금 여기', 120, 770); g.fillText('횡단보도', 470, 650); g.textAlign = 'right'; g.fillText('정류장', W - 130, 770); g.textAlign = 'left';
-  g.font = F(700, 38); g.fillStyle = '#0A5540'; g.fillText('횡단보도로 건너서 타세요. 차도로 건너지 마세요.', 96, 850);
-  // 버스
-  const list = arrivals(n).slice(0, 2);
-  list.forEach((a, i) => { const y = 950 + i * 130; rr(56, y, W - 112, 110, 32, '#fff'); rr(90, y + 25, 130, 60, 18, a.low ? '#0A5540' : '#E6F4EC'); g.fillStyle = a.low ? '#fff' : '#0A5540'; g.font = F(800, 36); g.textAlign = 'center'; g.fillText(a.r, 155, y + 68); g.textAlign = 'left'; g.fillStyle = '#191F28'; g.font = F(700, 40); g.fillText(a.d, 250, y + 70); g.textAlign = 'right'; g.font = F(800, 48); g.fillText(`${a.m}분 뒤`, W - 96, y + 72); g.textAlign = 'left'; });
-  g.font = F(600, 28); g.fillStyle = '#6B7684'; g.fillText(`브루미길 · ${clock(0)} 기준 · ${list.some(x => x.live) ? '전주시 실시간 정보' : '시간표로 계산한 추정'}`, 72, H - 60);
+// ---------- 공유하기: 개통 시 변경사항 카드 한 장 (지금 → 개통 뒤, 가는 법·거리·위치) ----------
+const loadImg = u => new Promise(r => { const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = u; });
+// 새 정류장은 아직 정식 주소가 없어서, 위치도로 추정한 자리의 동네와 길 이름만 적어요
+const stopAddr = n => { const c = stopBy(n); return `전주시 ${c.gu} ${c.dong} 기린대로 근처`; };
+const stopWho = n => { const c = stopBy(n), h = sideHint(c); return [nameParts(c.near)[0], h ? h.replace(/ 쪽$/, '') + (h === '가운데' ? ' 정류장' : ' 쪽') : nameParts(c.near)[1] || '']; };
+// 지금 타는 길가 정류장에서 새 정류장까지 옮겨지는 거리 (고른 방향 기준, 추정)
+const stopMove = n => { const id = sideOf(n); return id ? Math.round(Math.abs(axisOf[id] - stopBy(n).axis) / 10) * 10 : 0; };
+const shareTitle = () => Date.now() < OPEN ? '개통 시 변경사항' : '개통으로 바뀐 점';
+async function makeShareImage(n) {
+  const W = 1080, H = 1350, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const g = cv.getContext('2d'), F = (w, s) => `${w} ${s}px "Pretendard Variable", Pretendard, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif`;
+  try { await Promise.all([800, 700, 600].map(w => document.fonts.load(`${w} 40px "Pretendard Variable"`, '가'))); } catch {}
+  const brumi = await loadImg('brumi-wave.webp'), [name, sub] = stopWho(n), m = stopMove(n), way = roadside(n).length > 1 ? (+sideAt(n) ? '호남제일문 쪽' : '한옥마을 쪽') + ' 버스 기준' : '';
+  const text = (t, x, y, w, size, color, max = 860) => { do g.font = F(w, size); while (g.measureText(t).width > max && --size > 24); g.fillStyle = color; g.fillText(t, x, y); };
+  const box = (x, y, w, h, r, c) => { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); g.fillStyle = c; g.fill(); }; // roundRect는 오래된 폰에 없어요
+  box(0, 0, W, H, 0, '#0A5540');
+  text('전주 기린대로 BRT', 72, 118, 700, 40, '#BFE8CF'); text(shareTitle(), 72, 214, 800, 84, '#fff', 680);
+  if (brumi) g.drawImage(brumi, W - 296, 34, 246, 246 * brumi.height / brumi.width);
+  box(48, 276, W - 96, 956, 56, '#fff');
+  text(name, 104, 392, 800, 92, '#191F28', 872); text([sub, way].filter(Boolean).join(' · '), 106, 450, 600, 36, '#5B6672', 868);
+  // 지금 | 개통 뒤
+  const col = (x, bg, head, hc, big, small, c) => { box(x, 494, 408, 300, 40, bg); text(head, x + 36, 556, 700, 38, hc); text(big, x + 34, 650, 800, 70, c, 340); text(small, x + 36, 728, 700, 40, c, 340); };
+  col(96, '#EEF1EF', '지금', '#5B6672', '길가', '인도에서 타요', '#191F28'); col(576, '#0A5540', Date.now() < OPEN ? '개통 뒤' : '이제', '#FFCF4D', '길 가운데', `${n}번 정류장`, '#fff');
+  g.beginPath(); g.arc(540, 644, 44, 0, 7); g.fillStyle = '#FFCF4D'; g.fill(); g.lineWidth = 8; g.strokeStyle = '#fff'; g.stroke();
+  g.beginPath(); g.moveTo(522, 644); g.lineTo(558, 644); g.moveTo(544, 628); g.lineTo(560, 644); g.lineTo(544, 660); g.lineWidth = 8; g.lineCap = g.lineJoin = 'round'; g.strokeStyle = '#191F28'; g.stroke();
+  // 바뀌는 점 세 줄
+  [['가는 법', '횡단보도로 길 가운데까지 건너요'], ['옮기는 거리', m ? `지금보다 약 ${m}m (추정)` : '거의 같은 자리 (추정)'], ['새 위치', stopAddr(n) + ' (추정)']].forEach(([k, v], i) => {
+    const y = 888 + i * 124; if (i) { g.fillStyle = '#E3E8E5'; g.fillRect(104, y - 78, W - 208, 3); }
+    text(k, 106, y, 700, 36, '#5B6672'); text(v, 330, y, 800, 42, '#191F28', 648);
+  });
+  text(Date.now() < OPEN ? '2027년 2월 임시 개통 목표' : '전주 기린대로 BRT', 72, 1302, 700, 38, '#fff'); g.textAlign = 'right'; text('브루미길', W - 72, 1302, 800, 38, '#BFE8CF'); g.textAlign = 'left';
   return new Promise(r => cv.toBlob(b => r(b), 'image/png'));
 }
-let shareBlob = null, shareName = '';
-async function openShare(n, k) {
-  sheet('가족에게 보내기', `<div class="shimg"><span class="dots"><i></i><i></i><i></i></span><small>이미지를 만들고 있어요</small></div>`);
-  shareBlob = await makeShareImage(n, k); shareName = `브루미길-${n}번-정류장.png`;
-  const url = URL.createObjectURL(shareBlob), f = new File([shareBlob], shareName, { type: 'image/png' });
-  const can = !!navigator.canShare?.({ files: [f] });
-  const body = document.querySelector('.sheet .sbody'); if (!body) return;
-  body.innerHTML = `<img class="shimg-out" src="${url}" alt="${n}번 정류장 안내 이미지: 정류장 이름, 건너는 길, 오는 버스"><p class="cap" style="margin:10px 0">받는 분은 사진처럼 바로 볼 수 있어요.</p>
-    ${can ? `<button class="btn p" data-act="sharego">${ico('share', 's')}카톡·문자로 보내기</button>` : ''}
-    <a class="btn ${can ? 'g' : 'p'} mt" href="${url}" download="${shareName}">${ico('download', 's')}이미지 저장하기</a>
-    ${can ? '' : '<p class="cap mt">이 브라우저는 바로 보내기를 지원하지 않아요. 저장한 뒤 카톡에서 사진으로 보내 주세요.</p>'}`;
+let shareBlob = null, shareName = '', shareUrl = '';
+const shareWait = '<div class="shimg"><span class="dots"><i></i><i></i><i></i></span><small>그림을 만들고 있어요</small></div>';
+// 그림과 단추를 el 안에 채워요 (공유하기 화면과 아래에서 올라오는 창이 같이 써요)
+async function fillShare(el, n) {
+  const b = await makeShareImage(n).catch(() => null); if (!el?.isConnected) return;
+  if (!b) { el.innerHTML = '<p class="warn">그림을 만들지 못했어요. 글로 복사해 보내 주세요.</p>'; return; }
+  if (shareUrl) URL.revokeObjectURL(shareUrl);
+  shareBlob = b; shareName = `브루미길-${n}번-정류장.png`; shareUrl = URL.createObjectURL(b);
+  const can = !!navigator.canShare?.({ files: [new File([b], shareName, { type: 'image/png' })] }), save = c => `<a class="btn ${c}" href="${shareUrl}" download="${shareName}">${ico('download', 's')}${can ? '저장' : '그림 저장하기'}</a>`;
+  el.innerHTML = `<img class="shimg-out" src="${shareUrl}" alt="${esc(famMsg(n))}"><div class="shb">${can ? `<button class="btn p" data-act="sharego">${ico('share', 's')}공유하기</button>${save('g')}` : save('p')}<button class="btn g" data-act="famcopy" data-n="${n}">${ico('copy', 's')}글 복사</button></div>`;
 }
+function openShare(n) { sheet('공유하기', `<div id="shin">${shareWait}</div>`); fillShare($('#shin'), n); }
 
 // ---------- 새 버튼 ----------
 document.addEventListener('click', e => {
   const t = e.target.closest('[data-act]'); if (!t) return;
   const a = t.dataset.act;
-  if (a === 'qsheet') qSheet(t.dataset.k);
-  if (a === 'closesheet') closeSheet();
+  if (a === 'closesheet') byeSheet();
   if (a === 'askq' && t.closest('.sheet')) closeSheet();
-  if (a === 'shareimg') openShare(+t.dataset.n || S.stop, t.dataset.k || 'family');
-  if (a === 'famimg') openShare(S.stop, 'family');
-  if (a === 'sharego' && shareBlob) navigator.share({ files: [new File([shareBlob], shareName, { type: 'image/png' })], title: '브루미길 정류장 안내' }).then(() => { closeSheet(); toast('보냈어요'); }).catch(() => {});
+  if (a === 'shareimg') openShare(+t.dataset.n || S.stop);
+  if (a === 'sharego' && shareBlob) navigator.share({ files: [new File([shareBlob], shareName, { type: 'image/png' })], title: '브루미길' }).then(() => { closeSheet(); toast('보냈어요'); }).catch(() => {});
   if (a === 'stopsay') { speechSynthesis?.cancel(); t.closest('.bot')?.classList.remove('reading'); t.remove(); }
   if (a === 'alerton') { const on = t.getAttribute('aria-checked') !== 'true'; if (t.hasAttribute('aria-checked')) t.setAttribute('aria-checked', on); toast(on ? `${t.dataset.k} 알림을 켰어요 (시연)` : '알림을 껐어요'); }
   if (a === 'repfrom') { const q = t.dataset.q; draft = Object.assign({ text: q, photo: '' }, guess(q)); location.hash = '#report-confirm'; }
 });
 addEventListener('keydown', e => { if (e.key === 'Escape') closeSheet(); });
 addEventListener('hashchange', closeSheet);
+addEventListener('hashchange', () => { if (Date.now() - toastAt > 400) document.querySelectorAll('.toast').forEach(t => t.remove()); }); // 앞 화면의 알림이 다음 화면 제목을 가리지 않게
 
 

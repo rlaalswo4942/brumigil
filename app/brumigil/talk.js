@@ -6,7 +6,7 @@ const DIALECT = [
   [/(근디|그런디)/g, '그런데'], [/긍게/g, '그러니까'], [/([가-힣])당게(요)?/g, '$1다니까$2'], [/([가-힣])당가(요)?/g, (m, a) => { const c = a.charCodeAt(0) - 0xAC00; return (c % 28 === 4 ? String.fromCharCode(0xAC00 + c - 4) : a) + '나요'; }], [/([가-힣])는가(잉)?(?=[\s?]|$)/g, '$1나요'],
   [/허(는|고|면|지|게|니까|려고)/g, '하$1'], [/(^|\s)혀(요|야)?(?=[\s,?.!]|$)/g, '$1해$2'], [/(타야|가야|내려야|건너야|해야)\s?쓰(까|겄어|겄는데|겄네)(잉|요)?/g, '$1 해요'],
   [/가[ㄹ]?라(믄|면)/g, '가려면'], [/갈라(믄|면)|갈려면/g, '가려면'], [/갈라(고|는데)/g, '가려고 하는데'], [/탈라(믄|면)/g, '타려면'], [/내릴라(믄|면)/g, '내리려면'],
-  [/(^|\s)인자(?=\s)/g, '$1이제'], [/거시기(가|는|를|로)?\s?/g, ''], [/(?<=[가-힣])잉(?=[\s,?.!]|$)/g, ''], [/(^|\s)마이\s/g, '$1많이 '], [/(^|\s)질(이|을|로|은|에)?(?=\s)/g, '$1길$2'],
+  [/(^|\s)인자(?=\s)/g, '$1이제'], [/거시기(가|는|를|로)?\s?/g, ''], [/([가-힣])잉(?=[\s,?.!]|$)/g, '$1'], [/(^|\s)마이\s/g, '$1많이 '], [/(^|\s)질(이|을|로|은|에)?(?=\s)/g, '$1길$2'],
   [/(징허게|겁나게?|허벌나게)\s?/g, '아주 '], [/(언능|싸게싸게)/g, '빨리'], [/([오가되])는?\s?겨(?=[\s?]|$)/g, '$1는 거예요'], [/(뭐시|머시)/g, '뭐'], [/막혔?어라우?/g, '막혀요'], [/막히(남|냐)/g, '막혀'], [/([가-힣])라우(?=[\s?]|$)/g, '$1요']];
 const HOURS = ['한', '두', '세', '네', '다섯', '여섯', '일곱', '여덟', '아홉', '열', '열한', '열두'];
 DIALECT.push([/(열두|열한|열|한|두|세|네|다섯|여섯|일곱|여덟|아홉)\s?시(?=\s?(까지|반|에|쯤|\d))/g, (m, h) => HOURS.indexOf(h) + 1 + '시']);
@@ -26,7 +26,7 @@ async function manyAnswer(q) {
   if (ab) return (t ? agAsk(t) : '') + await tripCard2(...ab, need, q);
   if (t) return null;
   // "공사는 얼마나 됐고 나무는 어디로 갔어?"처럼 다른 이야기 둘
-  const parts = q.split(/(?:\?|,|그리고|(?<=[됐했갔왔었았마있되하])고(?=\s))\s*/).map(x => x.trim()).filter(x => x.length > 3); if (parts.length < 2) return null;
+  const parts = q.replace(/([됐했갔왔었았마있되하])고(?=\s)/g, '$1,').split(/(?:\?|,|그리고)\s*/).map(x => x.trim()).filter(x => x.length > 3); if (parts.length < 2) return null;
   const seen = new Set(), out = [];
   for (const x of parts.slice(0, 3)) { const a = askSite(x) || (['none', 'clarify', 'again', 'report'].includes(intent(x)) ? null : (await askAgent(x)) || reply(x)), k = /data-type="(\w+)"/.exec(a || '')?.[1]; if (k && !['none', 'clarify'].includes(k) && !seen.has(k)) { seen.add(k); out.push(a); } }
   return out.length > 1 ? out.join('') : null;
@@ -36,7 +36,7 @@ async function tripCard2(A, B, need, q) {
   const r = await lookTrip(A, B), car = need.includes('detour') && !need.includes('bus') && !need.includes('low'), ad = AG.roadAdvice(r.secs, true), rows = [], used = ['시간표'];
   if (need.includes('low') && A.mine) await lookArrivals(S.stop);
   T = { from: A.mine ? '' : A.name, to: B.name, as: car ? 'car' : 'bus', busy: 0, res: r, err: '' }; MV = null; mapMode = 'now';
-  if (!car && !need.includes('low')) rows.push(['타는 버스', r.bus ? `<b>${esc(nameOf(r.bus.id))}</b>에서 <em>${esc(r.bus.no)}번</em><br>${say(r.bus.at)}쯤 오고 ${say(r.bus.get)}쯤 도착 (추정)` : esc(talk('nobus'))]);
+  if (!car && !need.includes('low')) rows.push(['타는 버스', r.bus ? `<b>${esc(nameOf(r.bus.id))}</b>에서 <em>${esc(r.bus.no)}번</em><br>${say(r.bus.at)}쯤 오고 ${say(r.bus.get)}쯤 도착${est('time')}` : esc(talk('nobus'))]);
   if (need.includes('low')) {
     const nos = new Set(A.ids.flatMap(id => AG.direct(D, id, B.ids).map(w => w.r.no))), live = A.mine ? roadside(S.stop).flatMap(id => (LV[id]?.list || []).filter(x => x.low && nos.has(x.no)).map(x => [x.no, Math.round((x.sec - (Date.now() - LV[id].t) / 1000) / 60)])).filter(x => x[1] >= 0).sort((a, b) => a[1] - b[1])[0] : null, l = [...nos].filter(hasLow).slice(0, 4);
     rows.push(['저상버스', live ? `<b>${esc(A.name)}</b>에서 <em>${esc(live[0])}번</em><br>${live[1] < 1 ? '곧 도착해요' : live[1] + '분 뒤 와요'} (실시간)` : l.length ? `${esc(l.join('·'))}번에 저상버스가 있어요<br><small class="sub">지금 오는 차가 저상인지는 확인 안 됨</small>` : '이 길에는 저상버스 노선을 못 찾았어요']); used.push('저상버스 현황');

@@ -1,19 +1,19 @@
-// 실제 데이터 연결: 시간표(data.json) + 전주시 실시간 운행정보(/api/arrivals)
+// 실제 데이터 연결: 시간표(data-lite.json) + 전주시 실시간 운행정보(/api/arrivals)
 // 중앙정류장은 아직 개통 전이라, 가장 가까운 지금의 길가 정류장(양방향)을 대신 봐요.
 let D = null, BM = null, PLAN = null, DET = null;
 const AG = globalThis.BrumiAgent;
-const HOLIDAYS = new Set(['2026-12-25', '2027-01-01', '2027-02-06', '2027-02-07', '2027-02-08', '2027-02-09', '2027-03-01', '2027-05-05', '2027-05-13', '2027-06-06', '2027-08-15', '2027-08-16', '2027-09-14', '2027-09-15', '2027-09-16', '2027-10-03', '2027-10-04', '2027-10-09', '2027-10-11', '2027-12-25', '2027-12-27']);
-const today = () => new Date().toLocaleDateString('sv-SE');
-function dayType(d = new Date()) { if (HOLIDAYS.has(d.toLocaleDateString('sv-SE')) || d.getDay() === 0) return 'holi'; return d.getDay() === 6 ? 'sat' : 'wd'; }
+const HOLIDAYS = new Set(['2026-12-25', '2027-01-01', '2027-02-06', '2027-02-07', '2027-02-08', '2027-02-09', '2027-03-01', '2027-05-01', '2027-05-03', '2027-05-05', '2027-05-13', '2027-06-06', '2027-07-17', '2027-07-19', '2027-08-15', '2027-08-16', '2027-09-14', '2027-09-15', '2027-09-16', '2027-10-03', '2027-10-04', '2027-10-09', '2027-10-11', '2027-12-25', '2027-12-27']);
+const ymd = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`, today = () => ymd(new Date());
+function dayType(d = new Date()) { if (HOLIDAYS.has(ymd(d)) || d.getDay() === 0) return 'holi'; return d.getDay() === 6 ? 'sat' : 'wd'; }
 function depsFor(r) { const cut = dayType() === 'wd' ? null : r[dayType()]; if (!cut) return r.departures; const x = new Set(cut.trim().split(/\s+/).map(v => v.padStart(5, '0'))); return r.departures.filter(d => !x.has(d)); }
 const nowMin = () => { const d = new Date(); return d.getHours() * 60 + d.getMinutes(); };
-const nameOf = id => String(D.stops[id]?.[0] || id).split(/[.·(]/)[0].replace(/^기린대로\s?/, '').trim();
+const nameOf = id => nameParts(D.stops[id]?.[0] || id)[0].split(/[·(]/)[0].trim();
 
 let axisOf = {}, dirOf = {}, routesAt = {};
 function indexData() {
   for (const a of D.axis) axisOf[a[4]] = a[0];
   for (const [std, r] of Object.entries(D.routes)) {
-    r.std = std; if (!r.main) continue;
+    r.std = std; // 중간에서 출발하거나 길이 조금 다른 버스도 모두 넣어요 (막차가 여기에 많아요)
     r.stops.forEach(([id], i) => (routesAt[id] ??= []).push({ r, i }));
     const on = r.stops.filter(s => axisOf[s[0]] != null);
     on.forEach((s, i) => { const d = axisOf[(on[i + 1] || s)[0]] - axisOf[(on[i - 1] || s)[0]]; if (Math.abs(d) > 30) dirOf[s[0]] = (dirOf[s[0]] || 0) + Math.sign(d); });
@@ -39,6 +39,7 @@ async function lookArrivals(n, force) {
   if (!old.length || liveBusy) return;
   liveBusy = true;
   await Promise.all(old.map(async id => { LV[id] = { t: Date.now(), list: await lookStop(id) }; }));
+  while (Date.now() - favMove < 250) await new Promise(r => setTimeout(r, 120)); // 정류장을 미는 중이면 끝난 뒤에 그려요
   liveBusy = false; render(true);
 }
 // 곧 오는 버스 3대. live면 실시간, 아니면 시간표로 계산한 추정
@@ -47,7 +48,7 @@ function arrivals(n, only) {
   const out = [], now = nowMin();
   for (const id of roadside(n).filter(id => !only || id === only)) {
     const l = LV[id], ago = l ? (Date.now() - l.t) / 1000 : 1e9, has = new Set();
-    if (l?.list && ago < 600) for (const x of l.list) { const s = x.sec - ago; if (s < 0) continue; has.add(x.std); out.push({ r: x.no, d: (D.routes[x.std]?.to || x.to) + ' 방향', low: x.low, m: Math.round(s / 60), stops: x.stops, live: true, id }); }
+    if (l?.list && ago < 600) for (const x of l.list) { const s = x.sec - ago; if (s < 0) continue; has.add(x.std); out.push({ r: x.no, d: (D.routes[x.std]?.to || x.to) + ' 방향', low: x.low, m: Math.round(s / 60), stops: x.stops, live: true, by: x.by, id }); }
     const best = {};
     for (const { r, m } of passes(id)) if (m >= now && !has.has(r.std) && !(best[r.no + r.to]?.m <= m)) best[r.no + r.to] = { r: r.no, d: r.to + ' 방향', low: null, m: Math.round(m - now), live: false, id };
     out.push(...Object.values(best));
@@ -56,7 +57,7 @@ function arrivals(n, only) {
   return (S.low ? out.filter(x => x.low) : out).slice(0, 3);
 }
 const liveTag = a => a.some(x => x.live) ? '<span class="tag g">실시간</span>' : '<span class="tag">시간표 추정</span>';
-const arrivalSrc = a => a.some(x => x.live) ? '전주시 실시간 운행정보 (공공데이터포털)' : '전주시 노선정보 시간표로 계산한 추정';
+const arrivalSrc = a => a.some(x => x.live) ? (a.some(x => x.by === 'tago') ? '국토교통부 버스도착정보 (공공데이터포털)' : '전주시 실시간 운행정보 (공공데이터포털)') : '전주시 노선정보 시간표로 계산한 추정';
 const noBus = () => !D ? '버스 정보를 불러오고 있어요.' : S.low ? '지금은 저상버스 소식이 없어요. 스위치를 끄면 다른 버스도 보여요.' : '오늘은 더 오는 버스가 없어요.';
 // 첫차·막차, 배차 간격 (시간표로 계산)
 function firstLast(n) { const m = roadside(n).flatMap(id => passes(id).map(x => x.m)); return m.length ? [Math.min(...m), Math.max(...m)] : null; }
@@ -65,9 +66,15 @@ function lowRoutes(n) { const has = new Set(D.lowfloor.filter(x => +x[3] > 0).ma
 const directNos = (from, to) => [...new Set(roadside(from).flatMap(id => AG.direct(D, id, to).map(w => w.r.no)))];
 
 const loadJson = f => fetch('../' + f).then(r => r.ok ? r.json() : null).catch(() => null);
+let baseAsk = null;
+const needBase = () => baseAsk ||= loadJson('basemap.json').then(b => { if (!b) { setTimeout(() => { baseAsk = null; }, 15000); return; } BM = b; ROAD = null; lineMemo.clear(); paintMap(); setTimeout(() => { if (D) roadLine80(); }, 200); }); // 길 모양은 미리 계산해 둬서 지도가 바로 열려요
 async function boot() {
   render(); // 자료가 오기 전에도 첫 화면은 보여요
-  [D, BM, PLAN, DET] = await Promise.all(['data.json', 'basemap.json', 'planned.json', 'detours.json'].map(loadJson));
-  if (!D) return;
-  D.axis.sort((a, b) => a[0] - b[0]); indexData(); render(); agTick();
+  const got = ['data-lite.json', 'planned.json', 'detours.json'].map(loadJson);
+  // 자료가 먼저 와도 첫 화면부터 보여 주고 계산해요 (가려진 탭은 그림을 안 그리니 기다리지 않아요)
+  if (!document.hidden) await new Promise(ok => { requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(ok))); setTimeout(ok, 1500); });
+  [D, PLAN, DET] = await Promise.all(got);
+  requestAnimationFrame(() => setTimeout(needFont)); if (!D) return;
+  D.axis.sort((a, b) => a[0] - b[0]); indexData(); render(0); agTick(); // 0: 새로 그리되 걷는 장면은 이어 써요
+  if (!LITE) setTimeout(() => { needBase(); needCity(); }, 4000); // 지도 바탕은 첫 화면이 다 뜬 뒤에 미리 받아 둬요 (느린 기기는 지도를 열 때)
 }
