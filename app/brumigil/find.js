@@ -80,7 +80,7 @@ function nearAt({ latitude: lat, longitude: lng, accuracy }) {
     const list = nearStops(lat, lng);
     if (list[0].m > NEAR_MAX) return toast(`가까운 정류장이 없어요. ${list[0].n}까지 약 ${mText(list[0].m)}예요`);
     if (accuracy > 500) return toast('위치가 정확하지 않아요. 밖에서 다시 하거나 이름으로 찾아 주세요');
-    document.querySelector('.toast')?.remove(); NEAR = { lat, lng, list: list.filter(x => x.m <= NEAR_MAX) }; T = { ...T, res: null, err: '' }; mapMode = 'now'; MV = null; sheetUp = false;
+    document.querySelector('.toast')?.remove(); NEAR = { lat, lng, list: list.filter(x => x.m <= NEAR_MAX) }; T = { ...T, res: null, err: '' }; mapMode = 'now'; MV = null; sheetUp = sheetLow = false;
     if (location.hash === '#map') render(true); else location.hash = '#map';
 }
 // 한 곳: 지도 번호 · 이름과 거리 · 곧 오는 버스 두 대(시간표 추정)

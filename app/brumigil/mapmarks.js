@@ -21,6 +21,13 @@ function tagAt(p, spots, w, h, must) {
   const all = spots.map(fix), at = all.find(q => !hit(q)) || (must ? all[0] : null);
   if (at) boxes.push([at[0] - W / 2 - 3 * u, at[1] - H / 2 - 3 * u, W + 6 * u, H + 6 * u]); return at;
 }
+// 정류장 이름: 표시와 다른 글자를 피해 오른쪽, 왼쪽, 아래, 위 가운데 빈 곳에 놓아요. 화면 끝에서 잘리거나 오른쪽 단추, 아래 창에 가리는 자리도 피해요. gap은 표시의 반지름보다 크게. 자리가 없으면 안 그려요 (must는 꼭 그려요)
+function nameAt(p, x, y, name, gap, must, key) { // key를 주면 이름을 눌러도 그 표시가 골라져요
+  const { u, k, boxes, vx, vw, side, topY } = p, low = p.vy + p.vh - p.low * u, w = txtW(name, 13) * k * u, h = 18 * k * u, g = gap * u, all = [[x + g, y - h / 2], [x - g - w, y - h / 2], [x - w / 2, y + g], [x - w / 2, y - g - h]];
+  const at = all.find(([a, b]) => a > vx + 4 * u && a + w < vx + vw - 4 * u - (b < topY + 200 * u ? side : 0) && b > topY && b + h < low && !boxes.some(([c, d, e, f]) => a < c + e && a + w > c && b < d + f && b + h > d)) || (must ? all[0] : null); if (!at) return '';
+  boxes.push([...at, w, h]);
+  return `<text x="${at[0]}" y="${at[1] + h / 2 + 4.6 * k * u}" font-size="${13 * k * u}" font-weight="700" fill="#333D4B" paint-order="stroke" stroke="#fff" stroke-width="${3.5 * u}" ${key ? `class="slb" data-act="mpick" data-k="${esc(key)}" aria-hidden="true"` : 'pointer-events="none"'}>${esc(name)}</text>`;
+}
 const pill = (x, y, w, h, u, bg, line, on, inner) => `<g transform="translate(${x - w / 2 * u} ${y - h / 2 * u}) scale(${u})">${on ? `<rect x="-5" y="-5" width="${w + 10}" height="${h + 10}" rx="${h / 2 + 5}" fill="#FFCF4D" stroke="#fff" stroke-width="2"/>` : ''}<rect width="${w}" height="${h}" rx="${h / 2}" fill="${bg}" stroke="${line}" stroke-width="2.500"/>${inner}</g>`;
 // 버스가 가는 쪽을 길 위의 화살촉으로 (미국 RTS 버스 지도처럼)
 const arrow = (m, dir, u, k) => { const [x, y, nx, ny] = roadAt(m), t = Math.atan2(-nx, ny) * 180 / Math.PI + (dir === 'down' ? 0 : 180); return `<g transform="translate(${x} ${y}) rotate(${t}) scale(${u * k})"><path d="M11 0L-7-9.500L-3 0L-7 9.500Z" fill="#0A5540" stroke="#fff" stroke-width="2.500" stroke-linejoin="round"/></g>`; };
@@ -31,7 +38,8 @@ function secMarks(p) {
   const speed = i => { const v = (o.dir ? [o.dir] : ['down', 'up']).map(d => secSpeed(i, d)).filter(Boolean); return v.length ? Math.min(...v) : 999; };
   for (const [i, s] of [...DET.sections.entries()].sort(([a], [b]) => (mapSel === 'sec:' + b) - (mapSel === 'sec:' + a) || speed(a) - speed(b))) { // 자리가 좁으면 더 막히는 곳부터
     const a = Math.max(s.m0, o.trip ? o.trip[0] : 0), b = Math.min(s.m1, o.trip ? o.trip[1] : D.axis.at(-1)[0]); if (b - a < 200) continue;
-    const v = (o.dir ? [o.dir] : ['down', 'up']).map(d => secSpeed(i, d)).filter(Boolean), kmh = v.length ? Math.min(...v) : null, lv = kmh ? AG.level(kmh) : 'none', t = kmh ? LVN[lv] : RD.busy ? '재는 중' : '확인 안 됨';
+    const v = (o.dir ? [o.dir] : ['down', 'up']).map(d => secSpeed(i, d)).filter(Boolean), kmh = v.length ? Math.min(...v) : null; if (!kmh) continue; // 모르는 곳은 아무것도 안 적어요
+    const lv = AG.level(kmh), t = LVN[lv];
     const key = 'sec:' + i, [lx, ly] = roadAt((a + b) / 2); if (!p.inV(lx, ly)) continue;
     const [gw, g] = LVG[lv], w = 26 * k + (gw ? (gw + 6) * k : 0) + txtW(t, 15 * k), h = 34 * k, fg = lv === 'slow' ? '#191F28' : '#fff';
     const at = tagAt(p, [[78, -40], [92, -12], [60, -74], [-84, 44], [110, -70], [-96, 12], [-104, 66], [64, 52], [-70, 84], [-100, -30]].map(([dx, dy]) => [lx + dx * k * u, ly + dy * k * u]), w, h, key === mapSel); if (!at) continue;
@@ -59,6 +67,11 @@ function busMarks(p) {
     out.push(mark(key, at, say, { name: one ? `${t}번 버스` : `버스 ${t}`, bus: [...g], pts: g.map(b => roadAt(b.m).slice(0, 2)), pad: one ? 0 : 420 }, stem([rx, ry], at, '#0A5540', u) + (g.key ? '' : arrow(m, g[0].dir, u, k)) + pill(...at, w, h, u, '#fff', '#0A5540', sel, `<g transform="translate(${11 * k} ${9.500 * k}) scale(${k})">${BUSG}</g><text x="${w - 11 * k}" y="${25 * k}" text-anchor="end" font-size="${17 * k}" font-weight="800" fill="#191F28">${esc(t)}</text>`), p));
   }
   return out;
+}
+// 길을 찾은 지도에서 탈 버스가 지금 있는 곳 (city.js의 tripBus)
+function busHere(p, b) {
+  const { u, k } = p, q = px(b.lat, b.lng), w = 44 * k + txtW(b.no, 17 * k), h = 38 * k, at = tagAt(p, [[0, -46], [0, 46], [70, -30], [-70, -30], [70, 34], [-70, 34], [0, -84], [0, 84]].map(([dx, dy]) => [q[0] + dx * k * u, q[1] + dy * k * u]), w, h, true);
+  return `<g pointer-events="none" data-bus="${esc(b.no)}">${stem(q, at, '#0A5540', u)}${pill(...at, w, h, u, '#fff', '#0A5540', false, `<g transform="translate(${11 * k} ${9.500 * k}) scale(${k})">${BUSG}</g><text x="${w - 11 * k}" y="${25 * k}" text-anchor="end" font-size="${17 * k}" font-weight="800" fill="#191F28">${esc(b.no)}</text>`)}</g>`;
 }
 // 지금 있는 횡단보도: 정류장 근처까지 확대했을 때만 작게 (전북 횡단보도 자료, 2021.9)
 function crossMarks(p) {

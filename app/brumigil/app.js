@@ -183,9 +183,9 @@ pages.ask = () => {
 // 지도: 고른 것 하나만 보여 줘요 (지금 도로 → 막힘, 공사·혼잡 → 공사, 예정 노선 → 계획)
 // 지도 안내 창: [접어도 보이는 것, 올리면 보이는 것]
 const mapInfo = {
-  now: () => { if (!DET) return ['<p class="lead2">지도를 불러오고 있어요</p>', '']; const secs = DET.sections.map((_, i) => secInfo(i));
-    return [`${asSeg()}<div class="row"><p class="lead2 grow">${esc(RD.busy && !RD.t ? '버스 속도를 재고 있어요' : AG.roadAdvice(secs, T.as === 'car').text)}</p><button class="ref" data-act="relook" aria-label="다시 확인">${ico('refresh', 's')}</button></div>${secStrip(secs)}`,
-      `<h3 class="h3">${T.as === 'car' ? '어디로 운전하세요?' : '버스로 어디 가세요?'}</h3><div class="chips">${QUICK.map(q => `<button class="chip" data-act="mapgo" data-q="${q}">${q}</button>`).join('')}</div><p class="cap">버스 속도로 본 추정${RD.t ? ' · ' + clockOf(RD.t) : ''}<br>작은 회색 점은 다른 정류장이에요. 크게 보고 누르면 오는 버스가 나와요.</p>`]; },
+  now: () => { if (!DET) return ['<p class="lead2">지도를 불러오고 있어요</p>', '']; const secs = DET.sections.map((_, i) => secInfo(i)), know = secs.some(s => s.kmh), ask = T.as === 'car' ? '어디로 운전하세요?' : '버스로 어디 가세요?'; // 막힘을 모르면 모른다고 적지 않고 어디 가는지부터 물어요
+    return [`${asSeg()}<div class="row"><p class="lead2 grow">${esc(know ? AG.roadAdvice(secs, T.as === 'car').text : ask)}</p><button class="ref" data-act="relook" aria-label="다시 확인">${ico('refresh', 's')}</button></div>${secStrip(secs)}`,
+      `${know ? `<h3 class="h3">${ask}</h3>` : ''}<div class="chips">${QUICK.map(q => `<button class="chip" data-act="mapgo" data-q="${q}">${q}</button>`).join('')}</div><p class="cap">${know ? `버스 속도로 본 추정${RD.t ? ' · ' + clockOf(RD.t) : ''}<br>` : ''}작은 회색 점은 다른 정류장이에요. 크게 보고 누르면 오는 버스가 나와요.</p>`]; },
   work: () => [`<div class="row"><p class="lead2 grow">정류장 공사 중이에요</p><span class="cap">${checked} 확인</span></div>
       <div class="sbar5" role="img" aria-label="5단계 중 3단계 정류장 공사 진행 중">${STAGE.map((_, i) => `<i class="${i < NOW ? 'd' : i === NOW ? 'n' : ''}"></i>`).join('')}</div>
       <div class="slab5">${STAGE.map(([t], i) => `<span class="${i < NOW ? 'd' : i === NOW ? 'n' : ''}">${t}</span>`).join('')}</div>`,
@@ -197,10 +197,10 @@ const mapInfo = {
 const MODES = [['now', '지금 막힘', 'road'], ['chg', '바뀌는 정류장', 'bus-stop'], ['work', '공사', 'traffic-cone'], ['plan', '예정 노선', 'route']];
 pages.map = () => {
   const trip = T.res && mapMode === 'now', near = NEAR && !trip && mapMode === 'now', [pk, more] = T.busy ? [thinker('길을 살펴보고 있어요'), ''] : near ? nearParts() : trip ? tripParts(T.res, T.as).map(restyleHtml) : mapInfo[mapMode]();
-  return `<h1 class="sr">지도</h1><div class="mapp${sheetUp && more ? ' up' : ''}">
+  return `<h1 class="sr">지도</h1><div class="mapp${sheetUp && more ? ' up' : sheetLow ? ' low' : ''}" style="--sh:${sheetPx}px">
     ${trip && !T.busy ? mapBox(tripMap(T.res)) : mapBox(near ? { near: NEAR } : {})}
     <div class="mtop">${mapSearch()}${mapMode === 'now' && (trip || T.busy) ? tripModes() : `<div class="mchips" role="group" aria-label="지도에 볼 것">${MODES.map(([k, l, i]) => `<button data-act="mapmode" data-k="${k}" aria-pressed="${mapMode === k}">${ico(i, 's')}${l}</button>`).join('')}</div>`}</div>
-    <section class="msheet" aria-label="지도 안내"><div class="mpk" data-grab>${more ? `<button class="mh" data-act="sheettoggle" aria-expanded="${!!sheetUp}" aria-label="${sheetUp ? '안내 접기' : '안내 더 보기'}"><i></i></button>` : ''}${pk}</div>${more ? `<div class="mmore"${sheetUp ? '' : ' inert'}>${more}</div>` : ''}</section></div>`;
+    <section class="msheet" aria-label="지도 안내"><div class="mpk" data-grab>${T.busy ? '' : `<button class="mh" data-act="sheettoggle" aria-expanded="${!!sheetUp}" aria-label="${sheetSay(!!more)}"><i></i></button>`}${pk}</div>${more ? `<div class="mmore"${sheetUp ? '' : ' inert'}>${more}</div>` : ''}</section></div>`;
 };
 pages.work = pages.map;
 

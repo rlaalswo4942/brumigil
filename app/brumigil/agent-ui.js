@@ -105,10 +105,10 @@ function lastTime(o, r) {
   const g = r && S.trips?.[dayKey(1)]?.[tripKey(r)]; return Number.isFinite(g) ? `어제 찾았을 땐 ${hs(g)} 도착 예정` : '';
 }
 function rideMain(o, r) {
-  const ld = lastTime(o, r);
+  const ld = lastTime(o, r), day = r.tomorrow ? '내일 ' : '';
   const said = o.no2 ? trText({ tr: o }) : talk('board', { stop: nameOf(o.id) + (o.near ? '(옆 정류장)' : ''), bus: o.no });
   return `${r.tomorrow ? '<p class="sub">오늘 버스는 끝났어요. <b>내일 첫차</b>예요.</p>' : ''}<div class="ride"><p class="sr">${esc(said)}. ${say(o.get)}쯤 도착해요.</p><div aria-hidden="true">
-    <div class="rr">${o.no2 ? ride(o.no, nameOf(o.id), `${hs(o.at)} 타기`, optMin(o)) : ride(o.no, nameOf(o.id), rideLine(o), optMin(o))}</div>
+    <div class="rr">${o.no2 ? ride(o.no, nameOf(o.id), `${day}${hs(o.at)} 타기`, optMin(o)) : ride(o.no, nameOf(o.id), day + rideLine(o), optMin(o))}</div>
     ${o.no2 ? `<div class="rr nx">${ride(o.no2, nameOf(o.via), `${hs(o.at2)} 갈아타고 ${hs(o.get)} 도착`)}</div>` : ''}</div>
     ${o.walk ? `<div class="go">${ico('walk')}<b>${hs(o.at - o.walk)}에 나가세요</b><small>걸어서 ${span(o.at - o.walk, o.at)}분</small>${est('time')}</div>` : ''}${ld ? `<p class="yd">${ico('clock', 's')}<span>${ld}</span></p>` : ''}</div>`;
 }
@@ -118,17 +118,17 @@ function busMore(r) {
 }
 const arrivalsLive = b => LV[b.id]?.list?.some(x => x.std === b.std && Date.now() - LV[b.id].t < 300000);
 // 구간 막힘을 색 띠 하나로: 이름은 띠 아래 끝점에 한 번씩만
-const secStrip = secs => `<div class="jams" role="group" aria-label="구간별 막힘. 누르면 자세히 나와요"><div class="jsg">${secs.map(s => `<button type="button" data-act="secinfo" data-i="${s.i}" class="l-${AG.level(s.kmh)}" aria-label="${esc(s.name)} ${LVT[AG.level(s.kmh)][0]}, 자세히">${LVT[AG.level(s.kmh)][0]}</button>`).join('')}</div><div class="jsn">${[...secs.map(s => s.name.split(' ~ ')[0]), secs.at(-1).name.split(' ~ ')[1]].map(n => `<span>${esc(n)}</span>`).join('')}</div></div>`;
+const secStrip = secs => !secs.some(s => s.kmh) ? '' : `<div class="jams" role="group" aria-label="구간별 막힘. 누르면 자세히 나와요"><div class="jsg">${secs.map(s => `<button type="button" data-act="secinfo" data-i="${s.i}" class="l-${AG.level(s.kmh)}"${s.kmh ? '' : ' disabled aria-hidden="true"'} aria-label="${esc(s.name)} ${LVT[AG.level(s.kmh)][0]}, 자세히">${s.kmh ? LVT[AG.level(s.kmh)][0] : ''}</button>`).join('')}</div><div class="jsn">${[...secs.map(s => s.name.split(' ~ ')[0]), secs.at(-1).name.split(' ~ ')[1]].map(n => `<span>${esc(n)}</span>`).join('')}</div></div>`;
 const ROAD_SRC = '버스 속도로 본 추정';
 // [먼저 보이는 것, 더 보기]
 function tripParts(r, as) {
   const via = as === 'car' ? viaOf(r) : null, link = (c, u, t) => `<a class="btn ${c}" href="${u}" target="_blank" rel="noopener">${t} ${ico('external-link', 's')}<span class="sr">(카카오맵, 새 창)</span></a>`;
   const go = via ? `<div class="via">${link('p', kakao(r.A, r.B, 'car', via), `${esc(via.name)} 지나가기`)}${link('g', kakao(r.A, r.B), '카카오맵 추천 길')}</div>` : link('p', kakao(r.A, r.B), '카카오맵으로 길 안내 받기');
   const more = l => `<details class="why"><summary>자세히</summary>${l.filter(Boolean).map(t => `<p class="cap">${t}</p>`).join('')}</details>`, seg = location.hash === '#map' ? '' : asSeg();
-  const seen = r.onRoad ? `막힘은 버스 속도로 본 추정이에요 (${clockOf(r.t)})` : '', out = r.city ? '버스 시각은 전주시 시간표로 계산한 추정이에요. 길이 막히는지는 기린대로만 알 수 있어요' : r.part ? '기린대로 밖 길은 확인하지 못했어요' : '', strip = r.onRoad ? `<h3 class="h3">지금 도로</h3>${secStrip(r.secs)}` : '';
+  const seen = r.onRoad ? `막힘은 버스 속도로 본 추정이에요 (${clockOf(r.t)})` : '', out = r.city ? '버스 시각은 전주시 시간표로 계산한 추정이에요. 길이 막히는지는 기린대로만 알 수 있어요' : r.part ? '기린대로 밖 길은 확인하지 못했어요' : '', strip = r.onRoad && secStrip(r.secs) ? `<h3 class="h3">지금 도로</h3>${secStrip(r.secs)}` : '';
   if (as === 'car') {
     const s = r.onRoad && AG.roadAdvice(r.secs, true).sec, lv = s && AG.level(s.kmh);
-    return [`${seg}${s ? `<div class="cr"><p class="lead2">${esc(talk('detour', { road: s.roads[0] || '다른 길' }))}</p><p class="cl"><span class="lv l-${lv}">${LVT[lv][0]}</span>${esc(s.name)}</p></div>` : `<p class="lead2">${esc(r.onRoad ? AG.roadAdvice(r.secs, true).text : roadLine(r))}</p>`}${go}`,
+    return [`${seg}${s ? `<div class="cr"><p class="lead2">${esc(talk('detour', { road: s.roads[0] || '다른 길' }))}</p><p class="cl"><span class="lv l-${lv}">${LVT[lv][0]}</span>${esc(s.name)}</p></div>` : r.secs.some(x => x.kmh) ? `<p class="lead2">${esc(AG.roadAdvice(r.secs, true).text)}</p>` : ''}${go}`,
       strip + more([seen, s ? '돌아가는 길은 후보예요. ' + (via ? '카카오맵에서 두 길의 시간을 견줘 보세요' : '카카오맵은 다른 길을 알려 줄 수도 있어요') : '', out])];
   }
   const o = r.opts[r.sel], n = r.opts.length - 1;
@@ -151,7 +151,7 @@ pages.trip = () => {
       <button class="btn p mt"${T.busy ? ' disabled' : ''}>${ico('sparkles', 's')}브루미가 살펴보기</button>
     </form>
     ${T.busy ? `<section class="card" aria-live="polite">${thinker('브루미가 생각 중이에요')}${steps(LOOK, T.busy - 1)}</section>` : ''}
-    ${T.res && !T.busy ? restyleHtml(tripResult(T.res, T.as)) + (T.res.trip ? `${mapBox(tripMap(T.res))}${mapLegend()}` : '') : ''}
+    ${T.res && !T.busy ? restyleHtml(tripResult(T.res, T.as)) + (T.res.trip ? `${mapBox(tripMap(T.res))}${T.as === 'car' ? mapLegend() : ''}` : '') : ''}
     ${!T.res && !T.busy ? `<section class="card"><h2 class="h2">이렇게 살펴봐요</h2>${steps(LOOK)}</section>` : ''}
   </div>`;
 };
@@ -171,10 +171,10 @@ async function runTrip() {
 // "효자광장에서 한옥마을 가는 버스"처럼 출발과 도착을 함께 말했는지
 function fromTo(q) { const m = String(q).match(/^\s*(.{2,14}?)에서\s*(.{2,14}?)(?:까지|으로|로|에)?\s*(?:가는|가려|가고|갈|가$|버스|어떻게|어케|몇 ?번|$)/); if (!m || /타던|내리|타는/.test(m[2])) return null; const A = placeOf(m[1]), B = placeOf(m[2]); return A && B && A.name !== B.name ? [A, B] : null; }
 // 지도 화면: 장소를 찾으면 고른 출발지에서 그곳까지 바로 살펴봐요
-const tripMap = r => ({ trip: r.trip, dir: r.trip ? r.dir : null, path: r.city ? r.opts[r.sel]?.path : null, pins: [{ ...r.A, label: r.A.mine ? '내 정류장' : r.A.name.slice(0, 8) }, { ...r.B, label: r.B.mine ? '내 정류장' : r.B.name.slice(0, 8), kind: 'to' }] });
+const tripMap = r => ({ ...(p => ({ trip: p ? null : r.trip, path: p }))(T.as === 'car' && !r.city ? null : busPath(r)), dir: r.trip ? r.dir : null, pins: [{ ...r.A, label: r.A.mine ? '내 정류장' : r.A.name.slice(0, 8) }, { ...r.B, label: r.B.mine ? '내 정류장' : r.B.name.slice(0, 8), kind: 'to' }] });
 const mapSearch = () => `<form class="msearch" data-act="mapfind" role="search"><span class="mfr"><label for="mf" class="mfl">출발</label><input id="mf" data-act="tripin" data-k="from" value="${esc(T.from || '내 정류장')}" placeholder="내 정류장" autocomplete="off" enterkeyhint="search"><button type="button" class="mx" data-act="tripswap" aria-label="출발과 도착 바꾸기">${ico('arrows-exchange', 's')}</button></span><label for="mq" class="mfl b">도착</label><input id="mq" data-act="tripin" data-k="to" value="${esc(T.to)}" placeholder="어디로 가세요?" autocomplete="off" enterkeyhint="search">${T.res || T.to ? `<button type="button" class="mx" data-act="tripclear" aria-label="지우기">${ico('x', 's')}</button>` : ''}<button class="mgo${T.pick || T.res ? ' sr' : ''}">찾기</button></form>${T.err ? `<p class="warn" role="alert">${ico('alert-triangle', 's')}${esc(T.err)}</p>` : ''}`;
 const asSeg = () => `<div class="seg seg2" role="group" aria-label="무엇으로 가세요?">${[['bus', '버스 타요', 'bus'], ['car', '운전해요', 'road']].map(([k, l, i]) => `<button type="button" data-act="tripas" data-k="${k}" aria-pressed="${T.as === k}"><span class="row" style="justify-content:center;gap:6px">${ico(i, 's')}${l}</span></button>`).join('')}</div>`;
-const mapLegend = () => `<div class="legend">${({ now: [['#1DB45A', '안 막힘'], ['#F6A11B', '조금 막힘'], ['#E5483D', '많이 막힘'], ['#8B95A1', '모름']], chg: [['#4E5968', '지금 길가'], ['#0A5540', '개통 뒤 가운데'], ['#2F7DD1', '지금 횡단보도']], work: [['#0A5540', 'BRT 노선'], ['#F6A11B', '공사·혼잡']], plan: [['#0A5540', '기린대로 BRT'], ['#3182F6', '2단계 계획'], ['#7B3FB5', '3단계 계획']] })[mapMode].map(([c, t]) => `<span><i style="background:${c}"></i>${t}</span>`).join('')}</div>`;
+const mapLegend = () => `<div class="legend">${({ now: [['#1DB45A', '안 막힘'], ['#F6A11B', '조금 막힘'], ['#E5483D', '많이 막힘']], chg: [['#4E5968', '지금 길가'], ['#0A5540', '개통 뒤 가운데'], ['#2F7DD1', '지금 횡단보도']], work: [['#0A5540', 'BRT 노선'], ['#F6A11B', '공사·혼잡']], plan: [['#0A5540', '기린대로 BRT'], ['#3182F6', '2단계 계획'], ['#7B3FB5', '3단계 계획']] })[mapMode].map(([c, t]) => `<span><i style="background:${c}"></i>${t}</span>`).join('')}</div>`;
 
 // ---------- 말로 묻기 ----------
 const ROAD_Q = /막혀|막히|막힐|정체|밀려|밀리|도로 상황|교통 상황|운전|자동차|승용차|자가용|차로 (가|갈)|우회(도로|로|길)/;
@@ -298,10 +298,10 @@ Object.assign(TABS, { trip: '#map', agent: '#menu' }); Object.assign(TITLES, { t
 AC.road = ['route', '지금 도로', 'o'];
 document.addEventListener('click', e => {
   const t = e.target.closest('[data-act]'), a = t?.dataset.act; if (!a || ['INPUT', 'FORM'].includes(t.tagName)) return;
-  if (a === 'optsel' && T.res) { optPick(T.res, +t.dataset.i); if (location.hash === '#map') sheetUp = false; render(true); }
+  if (a === 'optsel' && T.res) { optPick(T.res, +t.dataset.i); if (MV === fitV) MV = null; if (location.hash === '#map') sheetUp = false; render(true); }
   if (a === 'secinfo') $('.mapp') && marks.has('sec:' + t.dataset.i) ? markPick('sec:' + t.dataset.i) : secSheet(+t.dataset.i); // 지도에서는 먼저 확대
-  if (a === 'secgo') { byeSheet(); T.as = 'car'; T.res = null; T.to = ''; T.pick = 0; mapMode = 'now'; MV = null; sheetUp = true; if (location.hash === '#map') render(true); else location.hash = '#map'; }
-  if (a === 'tripas') { T.as = t.dataset.k; render(true); }
+  if (a === 'secgo') { byeSheet(); T.as = 'car'; T.res = null; T.to = ''; T.pick = 0; mapMode = 'now'; MV = null; sheetUp = true; sheetLow = false; if (location.hash === '#map') render(true); else location.hash = '#map'; }
+  if (a === 'tripas') { if (MV === fitV) MV = null; T.as = t.dataset.k; render(true); }
   if (a === 'tripswap' && !T.to.trim() && !(T.from || '').trim()) toast('도착지를 먼저 적어 주세요'); else if (a === 'tripswap') { [T.from, T.to] = [T.to || '내 정류장', T.from || '내 정류장']; T.from = T.from === '내 정류장' ? '' : T.from; T.res = null; if (location.hash === '#map' && T.to.trim()) runTrip(); else render(true); }
   if (a === 'tripto') { T.to = t.dataset.q; if (location.hash !== '#trip') location.hash = '#trip'; setTimeout(runTrip); }
   if (a === 'mapgo') { T = { ...T, to: t.dataset.q }; sheetUp = false; runTrip(); }

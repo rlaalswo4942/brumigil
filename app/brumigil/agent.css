@@ -438,3 +438,5 @@ html.large .osm{font-size:13px}
 .tbl thead th,.tbl thead td{padding:0 6px 8px;border-top:0;font-size:var(--t-small);font-weight:700;color:var(--sub);text-align:left}.tbl thead th:last-child{color:var(--brand)}.tbl:has(thead) td{width:38%;vertical-align:top}.tbl:has(thead) thead td{width:auto}
 .msl[aria-checked=false]{background:#fff;color:var(--ink);box-shadow:inset 0 0 0 1.5px #C4CDD0}
 @media (max-width:379px){html.large .msh .msl .ic{display:none}}
+/* 아래 창을 끝까지 내리면 버스 한 줄(길을 안 찾았으면 첫 줄)만 보여요 */
+.mapp.low .mpk{padding-bottom:12px}.mapp.low .mpk:has(>.ride)>:not(.mh):not(.ride),.mapp.low .ride>:not(div:first-of-type):not(.sr),.mapp.low .ride .rr~.rr,.mapp.low .mpk:not(:has(>.ride))>:not(.mh)~*{display:none}
