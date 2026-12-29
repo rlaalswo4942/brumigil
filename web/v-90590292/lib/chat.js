@@ -4,7 +4,9 @@ import { C, S, loadGeo, D } from './store.js';
 import { makeAsk } from './ask.js';
 let log = [], open = false, local, rec, group = 0, noServer = false; // GitHub 호스팅에는 AI 서버가 없어서 한 번 확인한 뒤로는 화면에서 바로 찾아요
 const localAsk = async q => { if (!local) { await loadGeo(); const [a, d] = await Promise.all(['aliases', 'dialect_ko_jeonbuk'].map(f => fetch(`../rag/${f}.json`).then(r => r.json()))); local = makeAsk({ docs: D.docs, aliases: a.aliases, dialect: d.map, content: { work: C.work, trees: C.trees, brt: C.brt, stops: C.stops, faq: C.faq } }); } return local(q); };
-const answer = m => { const r = m.r; if (!r) return `<p class="dim">${T('chat.wait')}</p>`; if (r.kind === 'unknown') return `<b>${T('chat.unknown')}</b><p>${T('chat.unknownHelp')}</p>`;
+const TRIP = /가는|가려|갈라|갈려|가고 ?싶|가야|어떻게 가|데려다|까지/; // 길을 묻는 말이면 '말로 길 찾기'(go/)로 이어 줘요
+const answer = m => (m.r && TRIP.test(m.q) ? `<a class="btn" href="go/?q=${encodeURIComponent(m.q)}">${icon('map-pin', 18)}${T('chat.trip')}</a>` : '') + said(m);
+const said = m => { const r = m.r; if (!r) return `<p class="dim">${T('chat.wait')}</p>`; if (r.kind === 'unknown') return `<b>${T('chat.unknown')}</b><p>${T('chat.unknownHelp')}</p>`;
   return `<b>${esc(r.big)}</b>${m.say ? `<p>${esc(m.say)}</p>` : ''}<dl>${r.lines.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>${r.go ? `<a class="btn soft" href="#${esc(r.go)}" data-act="chat-go">${icon('arrow-right', 18)}화면에서 보기</a>` : ''}
     ${r.sources?.length ? `<details><summary>${T('chat.src')} ${r.sources.length}개</summary><ul>${r.sources.slice(0, 4).map(s => `<li>${esc(s.text)}</li>`).join('')}</ul></details>` : ''}<small>${T(m.say ? 'chat.by.pia' : 'chat.by.search')}</small>`; };
 const qs = () => C.chat.groups[group].ask.map((q, i) => `<button class="chip" data-act="quick" data-q="${esc(q)}">${T(`chat.groups.${group}.ask.${i}`)}</button>`).join('');

@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta name="robots" content="noindex">
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'self'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0a5540">
+<title>말로 길 찾기 · 브루미길</title>
+<link rel="icon" href="../img/brumi-smile.webp">
+<link rel="stylesheet" href="go.css?v-90590292">
+</head>
+<body>
+<header><img src="../img/brumi-smile.webp" alt="" width="40" height="40"><strong id="title">말로 길 찾기</strong><button type="button" id="sound"></button></header>
+<main>
+<div id="top">
+<h1 id="ask">어디로 가세요?</h1>
+<button type="button" id="mic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5a3 3 0 0 1 6 0v5a3 3 0 0 1-6 0zM5 10a7 7 0 0 0 14 0M8 21h8M12 17v4"/></svg><span id="mictext">한 번 누르고 말하세요</span></button>
+<p id="hint"></p>
+</div>
+<p id="msg" role="status" aria-live="polite"></p>
+<div id="under">
+<p id="kakao"></p>
+<form id="form"><input id="q" maxlength="100" autocomplete="off" enterkeyhint="search"><button id="find"></button></form>
+<h2 id="quickname"></h2><div id="quick"></div>
+<button type="button" id="back" class="btn soft wide" hidden></button>
+</div>
+<div id="out" tabindex="-1"></div>
+</main>
+<footer><p id="privacy"></p><p><a id="app" href="../../?v=app"></a> <a id="web" href="../"></a> <button type="button" id="log" hidden></button></p></footer>
+<noscript>자바스크립트가 꺼져 있어요. 전주시 대표 전화 063-222-1000으로 물어보세요.</noscript>
+<script src="../v-90590292/lib/log.js?v-90590292"></script>
+<script src="text.js?v-90590292"></script>
+<script src="route.js?v-90590292"></script>
+<script src="voice.js?v-90590292"></script>
+<script src="go.js?v-90590292"></script>
+</body>
+</html>

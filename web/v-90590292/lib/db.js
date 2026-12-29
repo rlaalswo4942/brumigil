@@ -4,7 +4,7 @@ let conf, lib; const made = {};
 const loadLib = () => lib ??= window.supabase ? Promise.resolve() : new Promise((ok, no) => { const s = document.createElement('script'); s.src = SRC; s.integrity = SUM; s.crossOrigin = ''; s.onload = ok; s.onerror = () => { lib = null; s.remove(); no(new Error('채팅 도구를 못 받음')); }; document.head.append(s); });
 // 시민('me')과 담당자('staff')는 따로 들어가요. 담당자는 창을 닫으면 나가져요. 아직 주소가 없으면 null
 export async function client(who) {
-  conf ??= await fetch('v-b3b34e50/content/supabase.json').then(r => { if (!r.ok) throw new Error('supabase.json ' + r.status); return r.json(); });
+  conf ??= await fetch('v-90590292/content/supabase.json').then(r => { if (!r.ok) throw new Error('supabase.json ' + r.status); return r.json(); });
   if (!conf.url || !conf.key) return null;
   await loadLib(); return made[who] ??= window.supabase.createClient(conf.url, conf.key, { auth: { storageKey: 'brumigil.sb.' + who, storage: who === 'staff' ? sessionStorage : localStorage, detectSessionInUrl: false } });
 }
