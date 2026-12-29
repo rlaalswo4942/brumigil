@@ -71,9 +71,9 @@ pages['join-done'] = () => !S.user ? toStep('#login', 'login') : `${topBar('', '
   <div class="wrap login done jn">
     <i class="spr wave lg-char" aria-hidden="true"></i>
     <h1 class="lg-h">반가워요, ${esc(S.user?.name || '브루미 친구')}님</h1>
-    <p class="sub">${S.user?.via ? `${{ kakao: '카카오', naver: '네이버', google: 'Google' }[S.user.via]}로 가입했어요.` : '가입을 마쳤어요.'} ${S.own ? '이제 버스 오는 시각을 바로 볼 수 있어요.' : '자주 타는 정류장을 고르면 홈에서 바로 보여요.'}</p>
-    ${S.own ? `<a class="card row dstop" href="#mystop"><span class="ii y on">${ico('star')}</span><span class="grow"><b>${esc(favLabel(S.stop))}</b><small>내 정류장${S.favs.length > 1 ? ` ${S.favs.length}곳` : ''}</small></span>${ico('chevron-right')}</a>` : ''}
-    <div class="done-b">${S.own ? '<a class="btn p" href="#home">홈으로 가기</a>' : `<a class="btn p" href="#stops">${ico('star', 's')}내 정류장 고르기</a><a class="btn g mt" href="#home">나중에 고르기</a>`}</div>
+    <p class="sub">${S.user?.via ? `${{ kakao: '카카오', naver: '네이버', google: 'Google' }[S.user.via]}로 가입했어요.` : '가입을 마쳤어요.'} ${favOwn() ? '이제 버스 오는 시각을 바로 볼 수 있어요.' : '자주 타는 정류장을 고르면 홈에서 바로 보여요.'}</p>
+    ${favOwn() ? `<a class="card row dstop" href="#mystop"><span class="ii y on">${ico('star')}</span><span class="grow"><b>${esc(cityMine() ? cityFavName(cityMine()) : favLabel(S.stop))}</b><small>내 정류장${favCount() > 1 ? ` ${favCount()}곳` : ''}</small></span>${ico('chevron-right')}</a>` : ''}
+    <div class="done-b">${favOwn() ? '<a class="btn p" href="#home">홈으로 가기</a>' : `<a class="btn p" href="#stops">${ico('star', 's')}내 정류장 고르기</a><a class="btn g mt" href="#home">나중에 고르기</a>`}</div>
     <button class="hel-l" data-act="logout">로그아웃</button>
     ${demoNote}
   </div>`;

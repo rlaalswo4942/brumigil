@@ -12,7 +12,7 @@ function placeHits(q) { // 앞에서부터 맞는 이름 → 가운데가 맞는
 const favName = n => shortNear(stopBy(n).near).split(' · ')[0];
 const isFind = e => e?.matches?.('[data-act=tripin]');
 let findEl = null; // 지금 고르고 있는 칸
-const findBuses = p => [...new Set(p.ids.flatMap(id => (routesAt[id] || []).map(x => x.r.no)))];
+const findBuses = p => p.city != null ? cityNos(p.city) : [...new Set(p.ids.flatMap(id => (routesAt[id] || []).map(x => x.r.no)))];
 // 한 줄: 아이콘 · 이름과 서는 버스 · 거리
 function findRow(name, k, q, from) {
   const p = placeOf(name); if (!p) return '';
@@ -22,12 +22,12 @@ function findRow(name, k, q, from) {
 // 지도에서는 검색칸 아래를 가득 채우고, 길 살펴보기에서는 칸 바로 아래에 붙어요
 function findShow(el) {
   if (!D) return; const map = el.closest('.mapp'), to = el.dataset.k === 'to', v = el.value.trim(), q = v === '내 정류장' ? '' : v; findHide(); findEl = el;
-  const from = to ? placeOf(T.from || '내 정류장') : S.own ? myPlace() : null, rows = (l, k) => [...new Set(l)].map(n => findRow(n, k, q, from)).join('');
+  const from = to ? placeOf(T.from || '내 정류장') : favOwn() ? myPlace() : null, rows = (l, k) => [...new Set(l)].map(n => findRow(n, k, q, from)).join('');
   const head = (t, on) => `<p class="ac-h"><b>${t}</b>${on && from ? `<small>${esc(from.name)}에서</small>` : ''}</p>`;
   let html = '';
   if (q) html = rows(placeHits(q), 'stop') + cityHits(q).map(x => `<li role="option" data-v="${esc(x.name)}" data-city="${x.id}"><i class="ac-i stop">${ico('bus-stop', 's')}</i><span class="ac-t"><b>${esc(cityName(x.id))}</b><span class="ac-b">${cityNos(x.id).slice(0, 3).map(n => `<em>${esc(n)}</em>`).join('')}</span></span></li>`).join('') || (q.length > 1 ? '<div class="ac-n"><img src="brumi-front.webp" alt=""><b>맞는 정류장이 없어요</b><small>이름을 짧게 적어 보세요</small></div>' : '');
   else {
-    const old = (Array.isArray(S.recent) ? S.recent : []).filter(n => typeof n === 'string').slice(0, 3), favs = S.own ? S.favs.filter(n => n !== S.stop).slice(0, 2).map(favName) : [], quick = QUICK.filter(n => !old.includes(n) && !favs.includes(n) && n !== from?.name).slice(0, old.length ? 2 : 4);
+    const old = (Array.isArray(S.recent) ? S.recent : []).filter(n => typeof n === 'string').slice(0, 3), favs = [...S.cities.filter(c => c !== cityMine()).map(c => nameParts(c.n)[0]), ...(S.own ? S.favs.filter(n => n !== S.stop || cityMine()).map(favName) : [])].slice(0, 2), quick = QUICK.filter(n => !old.includes(n) && !favs.includes(n) && n !== from?.name).slice(0, old.length ? 2 : 4);
     html = `<div class="ac-g"><button type="button" role="option" data-near="1">${ico('current-location')}<b>${to ? '내 주변에서 출발' : '내 주변 정류장'}</b></button>${to ? '' : `<button type="button" role="option" data-v="내 정류장">${ico('star')}<b>내 정류장</b></button>`}</div>`
       + (old.length ? head('최근에 찾은 곳', to) + rows(old, 'old') : '') + (favs.length ? head('별표한 정류장') + rows(favs, 'star') : '') + head('바로 고르기', to && !old.length) + rows(quick, 'stop');
   }
@@ -47,7 +47,7 @@ document.addEventListener('mousedown', e => { if (e.target.closest('.acl')) e.pr
 document.addEventListener('click', e => {
   const li = e.target.closest('.acl [role=option]'), t = e.target.closest('[data-act=nearmap],[data-act=nearfrom],[data-act=nearoff]');
   if (li?.dataset.near && findEl) { findHide(); document.activeElement?.blur(); return goNear(); }
-  if (li?.dataset.city) { findHide(); document.activeElement?.blur(); return cityShow(+li.dataset.city); }
+  if (li?.dataset.city) { const n = cityShort(+li.dataset.city); cityLast[n] = +li.dataset.city; return findPick(findEl, n); }
   if (li?.dataset.v) return findPick(findEl, li.dataset.v);
   if (e.target.closest('[data-act=acx]')) { findHide(); return document.activeElement?.blur(); }
   if (t?.dataset.act === 'nearmap') goNear();

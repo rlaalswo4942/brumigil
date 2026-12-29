@@ -28,7 +28,7 @@ const secInfo = (i, dir) => { const s = DET.sections[i]; return { i, name: s.nam
 const hav = (a, b) => { const p = px(a.lat, a.lng), q = px(b.lat, b.lng); return Math.hypot(p[0] - q[0], p[1] - q[1]); };
 function onAxis(p) { let best = [1e9, 0]; for (let m = 0; m <= D.axis.at(-1)[0]; m += 60) { const [lat, lng] = axisPoint(m), d = hav(p, { lat, lng }); if (d < best[0]) best = [d, m]; } return { ...p, off: best[0], m: best[1] }; }
 function placeCentral(n, name) { const [lat, lng] = axisPoint(stopBy(n).axis), ids = roadside(n), names = new Set(ids.map(nameOf)); return onAxis({ name, lat, lng, ids: [...new Set([...ids, ...D.axis.filter(a => names.has(nameOf(a[4]))).map(a => a[4])])] }); }
-const myPlace = () => ({ ...placeCentral(S.stop, shortNear(stopBy(S.stop).near).split(' · ')[0]), mine: true });
+const myPlace = () => cityMine() ? (i => i == null ? null : { ...cityPlace(i), mine: true })(cityId(cityMine())) : ({ ...placeCentral(S.stop, shortNear(stopBy(S.stop).near).split(' · ')[0]), mine: true });
 let stopNames = null;
 function placeByStop(name) { const ids = (stopNames ??= Object.keys(D.stops).filter(id => D.stops[id][1] != null && routesAt[id]).reduce((o, id) => { (o[nameOf(id)] ||= []).push(id); return o; }, Object.create(null)))[name]; if (!ids) return null; const f = i => ids.reduce((a, id) => a + D.stops[id][i], 0) / ids.length; return onAxis({ name, ids, lat: f(1), lng: f(2) }); }
 // 글에서 장소 하나를 찾음: 정류장 이름 그대로 → 자주 쓰는 장소 → 글 속에 든 가장 긴 정류장 이름
@@ -36,17 +36,20 @@ function placeOf(text) {
   const t = String(text || '').trim(); if (!t || !D) return null;
   if (/^(내 정류장|여기|우리 ?집|집)/.test(t)) return myPlace();
   const exact = placeByStop(t); if (exact) return exact;
+  if (cityLast[t] != null) return cityExact(t); // 지도에서 방금 고른 곳
   const p = findPlace(t); if (p && !p.transfer) return placeCentral(p.n, p.name);
+  const all = cityExact(t); if (all) return all;
   const name = Object.keys(stopNames).filter(n => n.length > 1 && t.includes(n)).sort((a, b) => b.length - a.length)[0];
   if (name) return placeByStop(name);
   const q = t.replace(/\s/g, ''), near = q.length > 1 && Object.keys(stopNames).filter(n => n.replace(/\s/g, '').startsWith(q)).sort((a, b) => a.length - b.length)[0];
-  return near ? placeByStop(near) : null;
+  return near ? placeByStop(near) : cityLike(t);
 }
 
 // ---------- 길 살펴보기 ----------
 let T = { from: '', to: '', as: 'bus', busy: 0, res: null, err: '' };
 // 출발·도착을 받아 살펴보고 판단까지. on(단계)로 진행을 알림
 async function lookTrip(A, B, on = () => {}) {
+  if (A.city != null || B.city != null) { on(2); return cityTrip(A, B); }
   const a = Math.min(A.m, B.m), b = Math.max(A.m, B.m), dir = B.m > A.m ? 'down' : 'up';
   const onRoad = b - a > 200 && Math.min(A.off, B.off) < 1500, idx = onRoad ? DET.sections.map((_, i) => i).filter(i => DET.sections[i].m1 > a + 100 && DET.sections[i].m0 < b - 100) : [];
   on(1); await roadLook((i, d) => d === dir && idx.includes(i));
@@ -64,7 +67,7 @@ async function lookTrip(A, B, on = () => {}) {
   return optPick({ A, B, dir, secs, onRoad: idx.length > 0, part: Math.max(A.off, B.off) > 1000, opts, own, slowMin, t: Date.now(), trip: idx.length ? [a, b] : null }, 0);
 }
 // 목록에서 고른 버스를 앞에 보여 줘요 (갈아타는 길은 no2가 있어요)
-function optPick(r, i) { const o = r.opts[i] || null; return Object.assign(r, { sel: i, bus: o && !o.no2 ? o : null, tr: o?.no2 ? o : null }); }
+function optPick(r, i) { const o = r.opts[i] || null; return Object.assign(r, { sel: i, bus: o && !o.no2 && !r.city ? o : null, tr: o?.no2 ? o : null }); }
 const span = (a, b) => Math.max(1, Math.floor(b) - Math.floor(a)); // 화면에 보이는 시각끼리 뺀 값
 const optMin = o => span(o.at - (o.walk || 0), o.get);
 const optList = r => r.opts.length < 2 ? '' : `<h3 class="h3">다른 버스</h3><div class="opts">${r.opts.map((o, i) => i === r.sel ? '' : `<button type="button" class="rr" data-act="optsel" data-i="${i}">${ride(o.no, nameOf(o.id), rideLine(o), optMin(o))}</button>`).join('')}</div>`;
@@ -95,7 +98,7 @@ const dayKey = (d = 0) => { const t = new Date(); t.setDate(t.getDate() - d); re
 const tripKey = r => r.A.name + '>' + r.B.name;
 function keepTrip(r) { // 이틀치만 이 기기에 남겨요
   if (!r.B.mine) { S.recent = [r.B.name, ...(Array.isArray(S.recent) ? S.recent : []).filter(n => n !== r.B.name)].slice(0, 5); save(); }
-  const o = r.opts[0]; if (!o) return; const l = S.trips && typeof S.trips === 'object' ? S.trips : {}, t = dayKey(), y = dayKey(1); S.trips = { ...(l[y] ? { [y]: l[y] } : {}), [t]: { ...l[t], [tripKey(r)]: Math.floor(o.get) } }; save();
+  const o = r.opts[0]; if (!o || r.tomorrow) return; const l = S.trips && typeof S.trips === 'object' ? S.trips : {}, t = dayKey(), y = dayKey(1); S.trips = { ...(l[y] ? { [y]: l[y] } : {}), [t]: { ...l[t], [tripKey(r)]: Math.floor(o.get) } }; save();
 }
 function lastTime(o, r) {
   const run = !o.no2 && YD?.day === dayKey(1) && D.routes[o.std] && AG.lastRide(D.routes[o.std], YD.runs[o.std], o); if (run) return `어제는 ${hs(run.get)}쯤 도착했어요`;
@@ -104,7 +107,7 @@ function lastTime(o, r) {
 function rideMain(o, r) {
   const ld = lastTime(o, r);
   const said = o.no2 ? trText({ tr: o }) : talk('board', { stop: nameOf(o.id) + (o.near ? '(옆 정류장)' : ''), bus: o.no });
-  return `<div class="ride"><p class="sr">${esc(said)}. ${say(o.get)}쯤 도착해요.</p><div aria-hidden="true">
+  return `${r.tomorrow ? '<p class="sub">오늘 버스는 끝났어요. <b>내일 첫차</b>예요.</p>' : ''}<div class="ride"><p class="sr">${esc(said)}. ${say(o.get)}쯤 도착해요.</p><div aria-hidden="true">
     <div class="rr">${o.no2 ? ride(o.no, nameOf(o.id), `${hs(o.at)} 타기`, optMin(o)) : ride(o.no, nameOf(o.id), rideLine(o), optMin(o))}</div>
     ${o.no2 ? `<div class="rr nx">${ride(o.no2, nameOf(o.via), `${hs(o.at2)} 갈아타고 ${hs(o.get)} 도착`)}</div>` : ''}</div>
     ${o.walk ? `<div class="go">${ico('walk')}<b>${hs(o.at - o.walk)}에 나가세요</b><small>걸어서 ${span(o.at - o.walk, o.at)}분</small>${est('time')}</div>` : ''}${ld ? `<p class="yd">${ico('clock', 's')}<span>${ld}</span></p>` : ''}</div>`;
@@ -122,7 +125,7 @@ function tripParts(r, as) {
   const via = as === 'car' ? viaOf(r) : null, link = (c, u, t) => `<a class="btn ${c}" href="${u}" target="_blank" rel="noopener">${t} ${ico('external-link', 's')}<span class="sr">(카카오맵, 새 창)</span></a>`;
   const go = via ? `<div class="via">${link('p', kakao(r.A, r.B, 'car', via), `${esc(via.name)} 지나가기`)}${link('g', kakao(r.A, r.B), '카카오맵 추천 길')}</div>` : link('p', kakao(r.A, r.B), '카카오맵으로 길 안내 받기');
   const more = l => `<details class="why"><summary>자세히</summary>${l.filter(Boolean).map(t => `<p class="cap">${t}</p>`).join('')}</details>`, seg = location.hash === '#map' ? '' : asSeg();
-  const seen = r.onRoad ? `막힘은 버스 속도로 본 추정이에요 (${clockOf(r.t)})` : '', out = r.part ? '기린대로 밖 길은 확인하지 못했어요' : '', strip = r.onRoad ? `<h3 class="h3">지금 도로</h3>${secStrip(r.secs)}` : '';
+  const seen = r.onRoad ? `막힘은 버스 속도로 본 추정이에요 (${clockOf(r.t)})` : '', out = r.city ? '버스 시각은 전주시 시간표로 계산한 추정이에요. 길이 막히는지는 기린대로만 알 수 있어요' : r.part ? '기린대로 밖 길은 확인하지 못했어요' : '', strip = r.onRoad ? `<h3 class="h3">지금 도로</h3>${secStrip(r.secs)}` : '';
   if (as === 'car') {
     const s = r.onRoad && AG.roadAdvice(r.secs, true).sec, lv = s && AG.level(s.kmh);
     return [`${seg}${s ? `<div class="cr"><p class="lead2">${esc(talk('detour', { road: s.roads[0] || '다른 길' }))}</p><p class="cl"><span class="lv l-${lv}">${LVT[lv][0]}</span>${esc(s.name)}</p></div>` : `<p class="lead2">${esc(r.onRoad ? AG.roadAdvice(r.secs, true).text : roadLine(r))}</p>`}${go}`,
@@ -153,11 +156,13 @@ pages.trip = () => {
   </div>`;
 };
 async function runTrip() {
-  T.err = ''; const A = placeOf(T.from || '내 정류장'), B = placeOf(T.to);
+  T.err = ''; let A = placeOf(T.from || '내 정류장'), B = placeOf(T.to);
+  if (D && !CITY && T.to.trim() && (!A || !B)) { toast('정류장을 찾고 있어요'); await cityWait(6000); A = placeOf(T.from || '내 정류장'); B = placeOf(T.to); }
   if (!D) T.err = '버스 정보를 불러오지 못했어요. 잠시 뒤 다시 눌러 주세요';
   else if (!T.to.trim()) T.err = '어디까지 가는지 적어 주세요';
-  else if (!A || !B) T.err = `"${!A ? T.from : T.to}"을(를) 못 찾았어요. 가까운 정류장 이름으로 적어 주세요`;
+  else if (!A || !B) T.err = `"${!A ? T.from || '내 정류장' : T.to}"을(를) 못 찾았어요. 가까운 정류장 이름으로 적어 주세요`;
   else if (A.name === B.name) T.err = '출발과 도착이 같아요';
+  else if ((A.city != null || B.city != null) && farM(A.lat, A.lng, B.lat, B.lng) < 700) T.err = `가까워서 걸어가는 편이 빨라요 (약 ${mText(farM(A.lat, A.lng, B.lat, B.lng))})`;
   if (T.err) { T.res = null; return render(true); }
   T.busy = 1; T.pick = 1; T.res = null; NEAR = null; render(true);
   T.res = await lookTrip(A, B, n => { T.busy = n + 1; render(true); });
@@ -166,7 +171,7 @@ async function runTrip() {
 // "효자광장에서 한옥마을 가는 버스"처럼 출발과 도착을 함께 말했는지
 function fromTo(q) { const m = String(q).match(/^\s*(.{2,14}?)에서\s*(.{2,14}?)(?:까지|으로|로|에)?\s*(?:가는|가려|가고|갈|가$|버스|어떻게|어케|몇 ?번|$)/); if (!m || /타던|내리|타는/.test(m[2])) return null; const A = placeOf(m[1]), B = placeOf(m[2]); return A && B && A.name !== B.name ? [A, B] : null; }
 // 지도 화면: 장소를 찾으면 고른 출발지에서 그곳까지 바로 살펴봐요
-const tripMap = r => ({ trip: r.trip, dir: r.trip ? r.dir : null, pins: [{ ...r.A, label: r.A.mine ? '내 정류장' : r.A.name.slice(0, 8) }, { ...r.B, label: r.B.mine ? '내 정류장' : r.B.name.slice(0, 8), kind: 'to' }] });
+const tripMap = r => ({ trip: r.trip, dir: r.trip ? r.dir : null, path: r.city ? r.opts[r.sel]?.path : null, pins: [{ ...r.A, label: r.A.mine ? '내 정류장' : r.A.name.slice(0, 8) }, { ...r.B, label: r.B.mine ? '내 정류장' : r.B.name.slice(0, 8), kind: 'to' }] });
 const mapSearch = () => `<form class="msearch" data-act="mapfind" role="search"><span class="mfr"><label for="mf" class="mfl">출발</label><input id="mf" data-act="tripin" data-k="from" value="${esc(T.from || '내 정류장')}" placeholder="내 정류장" autocomplete="off" enterkeyhint="search"><button type="button" class="mx" data-act="tripswap" aria-label="출발과 도착 바꾸기">${ico('arrows-exchange', 's')}</button></span><label for="mq" class="mfl b">도착</label><input id="mq" data-act="tripin" data-k="to" value="${esc(T.to)}" placeholder="어디로 가세요?" autocomplete="off" enterkeyhint="search">${T.res || T.to ? `<button type="button" class="mx" data-act="tripclear" aria-label="지우기">${ico('x', 's')}</button>` : ''}<button class="mgo${T.pick || T.res ? ' sr' : ''}">찾기</button></form>${T.err ? `<p class="warn" role="alert">${ico('alert-triangle', 's')}${esc(T.err)}</p>` : ''}`;
 const asSeg = () => `<div class="seg seg2" role="group" aria-label="무엇으로 가세요?">${[['bus', '버스 타요', 'bus'], ['car', '운전해요', 'road']].map(([k, l, i]) => `<button type="button" data-act="tripas" data-k="${k}" aria-pressed="${T.as === k}"><span class="row" style="justify-content:center;gap:6px">${ico(i, 's')}${l}</span></button>`).join('')}</div>`;
 const mapLegend = () => `<div class="legend">${({ now: [['#1DB45A', '안 막힘'], ['#F6A11B', '조금 막힘'], ['#E5483D', '많이 막힘'], ['#8B95A1', '모름']], chg: [['#4E5968', '지금 길가'], ['#0A5540', '개통 뒤 가운데'], ['#2F7DD1', '지금 횡단보도']], work: [['#0A5540', 'BRT 노선'], ['#F6A11B', '공사·혼잡']], plan: [['#0A5540', '기린대로 BRT'], ['#3182F6', '2단계 계획'], ['#7B3FB5', '3단계 계획']] })[mapMode].map(([c, t]) => `<span><i style="background:${c}"></i>${t}</span>`).join('')}</div>`;
@@ -180,12 +185,12 @@ async function askAgent(q) {
   const t = AG.parseArrive(q);
   if (t) return agAsk(t);
   const ft = !ROAD_Q.test(q) && fromTo(q);
-  if (!(ROAD_Q.test(q) || ft) || intent(q) === 'report') return null;
+  if (!(ROAD_Q.test(q) || ft || (cityMine() && intent(q) === 'dest')) || intent(q) === 'report') return null; // 내 정류장이 기린대로 밖이면 '어디서 내려?'도 전주 전체에서 찾아요
   const as = CAR_Q.test(q) ? 'car' : 'bus', p = q.split('에서'), hasFrom = p.length > 1;
   const B = ft ? ft[1] : placeOf(clean(hasFrom ? p.slice(1).join(' ') : q)), A = ft ? ft[0] : hasFrom ? placeOf(p[0]) : myPlace();
   if (B && A && A.name !== B.name) {
     const r = await lookTrip(A, B); T = { from: A.mine ? '' : A.name, to: B.name, as, busy: 0, res: r, err: '' }; MV = null;
-    return bot(card('road', `<p class="cap">${esc(A.name)} → ${esc(B.name)}</p>${as === 'car' || ROAD_Q.test(q) ? `<p><b>${esc(roadLine(r))}.</b></p>` : ''}${as === 'car' ? (r.onRoad ? `${secStrip(r.secs)}${carShort(r)}` : '') : r.opts[0] ? rideMain(r.opts[0], r) : `<p>${esc(talk('nobus'))}</p>`}${r.part ? '<p class="cap mt">기린대로 밖 길은 확인하지 못했어요.</p>' : ''}`, { src: `${ROAD_SRC} · ${clockOf(r.t)}` }), `<a href="#trip">${ico('map', 's')}지도로 자세히</a>${A_SAY}`);
+    return bot(card('road', `<p class="cap">${esc(A.name)} → ${esc(B.name)}</p>${as === 'car' || ROAD_Q.test(q) ? `<p><b>${esc(roadLine(r))}.</b></p>` : ''}${as === 'car' ? (r.onRoad ? `${secStrip(r.secs)}${carShort(r)}` : '') : r.opts[0] ? rideMain(r.opts[0], r) : `<p>${esc(talk('nobus'))}</p>`}${r.part && !r.city ? '<p class="cap mt">기린대로 밖 길은 확인하지 못했어요.</p>' : ''}`, { src: `${r.city ? '전주시 시간표로 계산한 추정' : ROAD_SRC} · ${clockOf(r.t)}` }), `<a href="#trip">${ico('map', 's')}지도로 자세히</a>${A_SAY}`);
   }
   await roadLook(); const secs = DET.sections.map((_, i) => secInfo(i));
   return bot(card('road', `<p><b>${esc(AG.roadAdvice(secs, as === 'car').text)}.</b></p>${secStrip(secs)}`, { src: ROAD_SRC }), `<a href="#trip">${ico('route', 's')}출발·도착 넣기</a>${A_SAY}`);
@@ -196,6 +201,7 @@ function agAsk(t) {
   const p = t.rest.split('에서'), A = p.length > 1 ? placeOf(p[0]) : myPlace(), B = placeOf(clean(p.at(-1)) || p.at(-1));
   const no = m => bot(card('alert', `<p><b>${esc(m)}.</b></p>`), `<button data-act="agset">${ico('settings', 's')}직접 고르기</button>`);
   if (!B || !A) return no('어디로 가는지 다시 말해 주세요');
+  if (A.city != null || B.city != null) return no('출근 알림은 아직 기린대로를 지나는 버스만 돼요');
   const plan = agPlan(A, B, t.arrive), r = plan && agDecide(plan); if (!r?.ok) return no(talk('noway'));
   agStart(plan);
   return bot(card('alert', `<p><b>${esc(talk('started'))}.</b></p>${kv([['가는 길', `${esc(nameOf(plan.board))} → ${esc(plan.name)}`], ['도착', `${say(AG.toMin(plan.arrive))}까지`], ['막히지 않으면', `${say(r.pick.leave)}에 ${esc(r.pick.no)}번${est('time')}`]])}`, { src: '전주시 시간표와 실시간 버스 속도로 판단해요' }), `<a href="#home">${ico('home', 's')}홈에서 보기</a><button data-act="agdemo" class="y">${ico('bell-ringing', 's')}막히는 날 미리 보기</button>${A_SAY}`);
@@ -306,7 +312,7 @@ document.addEventListener('click', e => {
   if (a === 'cfg') { const v = t.dataset.v; S.cfg = { ...S.cfg, [t.dataset.k]: /^\d+$/.test(v) ? +v : v }; save(); applyCfg(); render(true); }
   if (a === 'cfgreset') { S.cfg = {}; save(); applyCfg(); render(true); toast('처음 설정으로 돌렸어요'); }
   if (a === 'tripclear') { NEAR = null; T = { ...T, from: '', to: '', pick: 0, res: null, err: '' }; MV = null; render(true); }
-  if (a === 'relook') { const h = location.hash; if (h === '#map') roadLook(undefined, true).then(() => render(true)); else lookArrivals(S.stop, true); toast('다시 확인하고 있어요'); }
+  if (a === 'relook') { const h = location.hash; if (h === '#map') roadLook(undefined, true).then(() => render(true)); else lookMine(true); toast('다시 확인하고 있어요'); }
 });
 document.addEventListener('input', e => { if (e.target.dataset.act === 'tripin') { if (T.res) T.pick = 1; T[e.target.dataset.k] = e.target.value; T.res = null; } });
 // 지도에서 출발지나 도착지를 바꾸면 바로 다시 찾아요

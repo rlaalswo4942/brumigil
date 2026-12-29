@@ -103,7 +103,7 @@ function paintMap() {
   if (!MV && mapMode === 'chg') { const c = chgStop(), id = sideOf(c.n), p = roadAt(c.axis), q = id ? px(D.stops[id][1], D.stops[id][2]) : p, [it, ib] = mapInset(box), z = S.big ? 1.35 : 1, room = box.clientHeight - it - ib, g = z * ((chgTight = room < 260 * z) ? 64 : 92); // 이름표가 들어갈 자리만큼 비우고 두 곳이 가장 크게 보이게
     fitMap([p.slice(0, 2), q], g * Math.max(.45, Math.abs(p[0] - q[0]) / Math.max(60, box.clientWidth - 40 - 2 * g), Math.abs(p[1] - q[1]) / Math.max(60, box.clientHeight - it - ib - 2 * g))); }
   if (!MV && o.near) fitMap([o.near, ...o.near.list].map(p => px(p.lat, p.lng)), 420);
-  if (!MV) { const pts = o.trip ? [o.trip[0], (o.trip[0] + o.trip[1]) / 2, o.trip[1]].map(m => px(...axisPoint(m))).concat((o.pins || []).map(p => px(p.lat, p.lng))) : D.axis.map(a => px(a[1], a[2])); fitMap(pts, o.trip ? 700 : 500); }
+  if (!MV) { const pts = o.trip ? [o.trip[0], (o.trip[0] + o.trip[1]) / 2, o.trip[1]].map(m => px(...axisPoint(m))).concat((o.pins || []).map(p => px(p.lat, p.lng))) : o.path ? o.path.map(p => px(...p)).concat(o.pins.map(p => px(p.lat, p.lng))) : D.axis.map(a => px(a[1], a[2])); fitMap(pts, o.trip ? 700 : 500); }
   const [vx, vy, vw, vh] = MV, u = vw / (box.clientWidth || 358), k = S.big ? 1.35 : 1, out = [], lab = [];
   if (!fly) svg.setAttribute('viewBox', MV.join(' '));
   marks = new Map(); const wide = u > (o.trip ? 14 : fullU(box) * WIDE);
@@ -116,6 +116,7 @@ function paintMap() {
   const all = axisLine(0, D.axis.at(-1)[0]);
   out.push(line(all, '#fff', 14), line(all, o.trip || mapMode === 'now' ? '#AEB8BF' : mapMode === 'chg' ? '#BFD3C8' : '#0A5540', 8));
   if (o.trip) out.push(line(axisLine(...o.trip), '#0A5540', 8));
+  if (o.path) { const q = o.path.map(p => px(...p).map(v => v.toFixed(1)).join(',')).join(' '); out.push(line(q, '#fff', 12), line(q, '#0A5540', 7)); } // 기린대로 밖 길: 서는 정류장을 이은 선
   if (mapMode === 'now' && DET && mapSel?.startsWith('sec:')) { const s = DET.sections[+mapSel.slice(4)]; out.push(line(axisLine(Math.max(s.m0, o.trip?.[0] ?? 0), Math.min(s.m1, o.trip?.[1] ?? D.axis.at(-1)[0])), '#FFCF4D', 28, 'stroke-opacity=".75"')); } // 고른 구간
   if (segOn >= 0 && !o.trip) out.push(line(axisLine(...SEC_RANGE[segOn]), '#0A5540', 30, 'stroke-opacity=".18"'));
   if (mapMode === 'now' && DET) for (const [i, s] of DET.sections.entries()) for (const d of o.dir ? [o.dir] : ['down', 'up']) { const a = Math.max(s.m0, o.trip ? o.trip[0] : 0), b = Math.min(s.m1, o.trip ? o.trip[1] : 1e9), f = o.dir ? 0 : (d === 'down' ? 4.8 : -4.8) * u; if (a < b) out.push(line(axisLine(a, b, f), '#fff', o.dir ? 13 : 11), line(axisLine(a, b, f), LVC[AG.level(secSpeed(i, d))], o.dir ? 9 : 7)); if (a < b && AG.level(secSpeed(i, d)) === 'jam') out.push(line(axisLine(a, b, f), '#fff', 2, `stroke-dasharray="${3 * u} ${9 * u}"`)); }
@@ -125,11 +126,11 @@ function paintMap() {
   }
   if (u < 2.5 && mapMode !== 'chg') for (const a of D.axis) { const [x, y] = px(a[1], a[2]); if (inV(x, y)) out.push(`<rect x="${x - 6 * u}" y="${y - 6 * u}" width="${12 * u}" height="${12 * u}" rx="${3 * u}" fill="#fff" stroke="#6B7684" stroke-width="${2.4 * u}"/>${u < 1.3 ? text(x + 11 * u, y + 4 * u, a[3].split('.')[0], 12, '#4E5968', 'start') : ''}`); }
   if (mapMode === 'chg') lab.push(changeMap(u * k, vx, vw, side, topY, chgTight));
-  const mine = mapMode === 'chg' ? chgStop() : stopBy(S.stop);
+  const mine = mapMode === 'chg' ? chgStop() : stopBy(S.stop), myC = mapMode !== 'chg' && cityMine();
   // 내 정류장은 별표로: 지금 고른 곳은 크게, 담아 둔 다른 곳은 작게
   const star = (x, y, z) => `<g transform="translate(${x - 12 * z * u} ${y - 11.5 * z * u}) scale(${z * u})" stroke-linejoin="round"><g stroke="#fff" stroke-width="6" fill="#fff">${ICONS.star}</g><g stroke="#191F28" stroke-width="1.8" fill="#FFCF4D">${ICONS.star}</g></g>`;
   const starOn = !o.pins?.length || o.pins.some(p => p.mine);
-  for (const c of mapMode === 'chg' ? CENTRAL : [...CENTRAL].sort((a, b) => (mapSel === 'stop:' + b.n) - (mapSel === 'stop:' + a.n) || isFav(b.n) - isFav(a.n))) { const [x, y] = roadAt(c.axis); if ((c.n === mine.n && starOn) || !inV(x, y)) continue;
+  for (const c of mapMode === 'chg' ? CENTRAL : [...CENTRAL].sort((a, b) => (mapSel === 'stop:' + b.n) - (mapSel === 'stop:' + a.n) || isFav(b.n) - isFav(a.n))) { const [x, y] = roadAt(c.axis); if ((c.n === mine.n && starOn && !myC) || !inV(x, y)) continue;
     if (mapMode !== 'chg') { // 멀리서는 작은 점, 가까이서는 번호. 별표한 곳은 늘 별
       if (wide && !isFav(c.n)) { out.push(`<circle cx="${x}" cy="${y}" r="${2.6 * u}" fill="#fff" pointer-events="none"/>`); continue; }
       const on = mapSel === 'stop:' + c.n, z = 13 * k;
@@ -144,7 +145,10 @@ function paintMap() {
     for (const [i, p] of [...o.near.list.entries()].reverse()) { const [x, y] = px(p.lat, p.lng); lab.push(`<g data-act="${p.i == null ? 'nearfrom' : 'cityopen'}" data-n="${esc(p.n)}" data-i="${p.i ?? ''}" class="slb" role="button" tabindex="0" aria-label="${i + 1}. ${esc(p.n)} ${mText(p.m)}, ${p.i == null ? '여기서 출발' : '오는 버스 보기'}"><circle cx="${x}" cy="${y}" r="${15 * u * k}" fill="#0A5540" stroke="#fff" stroke-width="${3 * u}"/><text x="${x}" y="${y + 5 * u * k}" text-anchor="middle" font-size="${15 * u * k}" font-weight="800" fill="#fff">${i + 1}</text></g>`); }
     const [x, y] = px(o.near.lat, o.near.lng); lab.push(`<g pointer-events="none"><circle cx="${x}" cy="${y}" r="${20 * u}" fill="#2F7DD1" opacity=".2"/><circle cx="${x}" cy="${y}" r="${8 * u}" fill="#2F7DD1" stroke="#fff" stroke-width="${3 * u}"/></g>`);
   }
-  else if (!o.pins && mapMode !== 'chg') { const [x, y] = roadAt(mine.axis), n = stopShort(mine.n), key = 'stop:' + mine.n; lab.push(mark(key, [x, y], `${S.own ? '내 정류장 ' : ''}${n}`, stopSub(mine.n), `<circle cx="${x}" cy="${y}" r="${26 * u}" fill="${mapSel === key ? '#FFCF4D' : 'transparent'}" opacity=".55"/>` + (mapSel === key ? (boxes.push([x - 20 * k * u, y - 20 * k * u, 40 * k * u, 40 * k * u]), star(x, y, 1.5 * k)) : pin(x, y, S.own ? (wide ? '내 정류장' : `내 정류장 ${n}`) : n, '#191F28', '#fff', S.own ? 'star' : '#FFCF4D').replace('<g pointer-events="none">', '<g>')))); }
+  else if (!o.pins && mapMode !== 'chg' && !myC) { const [x, y] = roadAt(mine.axis), n = stopShort(mine.n), key = 'stop:' + mine.n; lab.push(mark(key, [x, y], `${S.own ? '내 정류장 ' : ''}${n}`, stopSub(mine.n), `<circle cx="${x}" cy="${y}" r="${26 * u}" fill="${mapSel === key ? '#FFCF4D' : 'transparent'}" opacity=".55"/>` + (mapSel === key ? (boxes.push([x - 20 * k * u, y - 20 * k * u, 40 * k * u, 40 * k * u]), star(x, y, 1.5 * k)) : pin(x, y, S.own ? (wide ? '내 정류장' : `내 정류장 ${n}`) : n, '#191F28', '#fff', S.own ? 'star' : '#FFCF4D').replace('<g pointer-events="none">', '<g>')))); }
+  if (!o.pins?.length && !o.near && mapMode !== 'chg') for (const c of S.cities) { // 기린대로 밖에서 담은 곳
+    const i = cityId(c), [x, y] = px(c.lat, c.lng), key = 'city:' + i, n = cityFavName(c); if (i == null || !inV(x, y)) continue;
+    lab.push(mark(key, [x, y], `내 정류장 ${n}`, { name: `${n} 정류장`, city: i, pts: [[x, y]], pad: 0 }, `<circle cx="${x}" cy="${y}" r="${24 * u}" fill="${mapSel === key ? '#FFCF4D' : 'transparent'}"/>` + (c === myC && mapSel !== key ? pin(x, y, `내 정류장 ${n}`, '#191F28', '#fff', 'star') : star(x, y, 1.3 * k)))); }
   const mp = { u, k, vx, vy, vw, vh, side, topY, boxes, inV, o, wide, low: box.closest('.mapp') ? box.closest('.mapp').querySelector('.mpk').offsetHeight + 26 + (mapSel ? 52 : 0) : 26 };
   if (mapMode === 'now' && DET && !o.near) { lab.push(...secMarks(mp)); out.push(...busMarks(mp), ...crossMarks(mp)); }
   if (mapMode !== 'chg') out.push(...cityDots(mp));

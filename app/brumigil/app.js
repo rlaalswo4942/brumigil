@@ -14,8 +14,10 @@ if (!CENTRAL.some(c => c.n === S.stop)) S.stop = saved.stop = 19; // 저장값�
 // 정류장을 직접 정했는지. 안 정했으면 19번을 보기로 보여 줘요
 S.own = saved.own ?? ((saved.favs || []).length > 1 || (!!saved.stop && saved.stop !== 19));
 S.favs = [...new Set([S.stop, ...(S.favs || [])])].filter(n => CENTRAL.some(c => c.n === n)).slice(0, 5).sort((a, b) => (saved.favs || []).indexOf(a) - (saved.favs || []).indexOf(b));
+S.cities = (Array.isArray(S.cities) ? S.cities : []).filter(c => typeof c?.n === 'string' && Number.isFinite(c.lat) && Number.isFinite(c.lng)).slice(0, 5); // 기린대로 밖에서 담은 정류장 (city.js)
+S.cityOn = typeof S.cityOn === 'string' ? S.cityOn : '';
 let helloOn = !S.seen; // 처음 안내를 보는 중 (정류장을 고르러 가도 안내로 돌아와요)
-const save = () => { try { localStorage.setItem('brumigil', JSON.stringify({ own: S.own, stop: S.stop, reports: S.reports, big: S.big, low: S.low, sound: S.sound, user: S.user, accts: S.accts, agent: S.agent, cfg: S.cfg, log: S.log, side: S.side, sides: S.sides, favs: S.favs, seen: S.seen, voice: S.voice, trips: S.trips, recent: S.recent })); } catch {} };
+const save = () => { try { localStorage.setItem('brumigil', JSON.stringify({ own: S.own, stop: S.stop, reports: S.reports, big: S.big, low: S.low, sound: S.sound, user: S.user, accts: S.accts, agent: S.agent, cfg: S.cfg, log: S.log, side: S.side, sides: S.sides, favs: S.favs, cities: S.cities, cityOn: S.cityOn, seen: S.seen, voice: S.voice, trips: S.trips, recent: S.recent })); } catch {} };
 let chat = [], draft = null, segOn = -1;
 
 // 계산
@@ -35,7 +37,7 @@ const walkMin = () => AG.rules.walkMin; // 메뉴 > 브루미 설정에서 바�
 function depRow(a, small = false) {
   return `<div class="dep"><span class="rb${a.low === false ? ' l' : ''}">${a.r}</span><div class="grow"><b>${a.d}</b><span class="cap">${lowText(a)}</span></div><div class="t"><b>${a.m < 1 ? '<span class="soon">곧 도착</span>' : `${a.m}<small>분 뒤</small>`}</b>${small ? '' : `<span class="cap" style="justify-content:flex-end">${clock(a.m)}쯤</span>`}</div></div>`;
 }
-const lowText = a => a.low ? ico('wheelchair', 's') + '저상버스' : a.low === false ? '일반버스' : '시간표 기준';
+const lowText = a => a.low ? ico('wheelchair', 's') + '저상버스' : a.low === false ? '일반버스' : a.live ? '실시간' : '시간표 기준';
 function clock(min) {
   const d = new Date(Date.now() + min * 60000), h = d.getHours();
   return `${h < 12 ? '오전' : '오후'} ${h % 12 || 12}시 ${d.getMinutes()}분`;
@@ -75,7 +77,7 @@ function wkCard() {
 const pages = {};
 
 pages.home = () => {
-  const c = stopBy(S.stop), a = arrivals(c.n), f = a[0];
+  const c = stopBy(S.stop), my = cityMine(), a = my ? cityArr(my) : arrivals(c.n), f = a[0], own = favOwn(); // my: 기린대로 밖의 내 정류장
   const can = a.find(x => x.m >= walkMin(c.n)) || f, two = can && can !== f ? can : a[1]; // 걸어가서 탈 수 있는 버스를 둘째 줄에
   const pct = workPct();
   const notices = [
@@ -87,14 +89,14 @@ pages.home = () => {
     <div class="scn" aria-hidden="true"><i class="l1"></i><i class="l2"></i><i class="l3"></i><i class="l4"></i></div>
     <div class="bar"><span class="logo"><img src="brumi-front.webp" alt="">브루미길</span>${sizeBtn()}<a class="bell" href="#alerts" aria-label="알림">${ico('bell')}${S.log.some(x => !x.seen) ? '<i></i>' : ''}</a></div>
     <button class="hey" data-act="hey" aria-label="브루미에게 인사하기"><i class="spr walk"></i><i class="spr wave"></i></button>
-    <a class="bub" href="${S.own ? '#mystop' : '#ask'}" aria-live="polite">${!S.own ? '<b>안녕하세요,<br>브루미예요!</b>' : f ? `<b><em>${f.r}번</em>이<br>${f.m < 1 ? '곧 도착해요!' : f.m + '분 뒤에 와요!'}</b>` : `<b>${D ? '오늘 버스가<br>모두 끝났어요' : '안녕하세요,<br>브루미예요!'}</b>`}<small>${S.own ? '내 정류장 보기' : '눌러서 물어보세요'}</small><svg class="tail" viewBox="0 0 44 26" aria-hidden="true"><path d="M14 0h30v2C34 5 24 16 1 25 11 17 15 9 14 0z" fill="currentColor"/></svg></a>
+    <a class="bub" href="${own ? '#mystop' : '#ask'}" aria-live="polite">${!own ? '<b>안녕하세요,<br>브루미예요!</b>' : f ? `<b><em>${f.r}번</em>이<br>${f.m < 1 ? '곧 도착해요!' : f.m + '분 뒤에 와요!'}</b>` : `<b>${D ? '오늘 버스가<br>모두 끝났어요' : '안녕하세요,<br>브루미예요!'}</b>`}<small>${own ? '내 정류장 보기' : '눌러서 물어보세요'}</small><svg class="tail" viewBox="0 0 44 26" aria-hidden="true"><path d="M14 0h30v2C34 5 24 16 1 25 11 17 15 9 14 0z" fill="currentColor"/></svg></a>
   </section>
   <section class="card next" aria-labelledby="h-next">
-    <div class="hd">${S.own ? '<span class="tag y">내 정류장</span>' : '<a class="tag y" href="#stops">정류장 정하기</a>'}<span id="h-next"><i class="no">${c.n}번 · </i>${esc(nameParts(c.near)[0])}</span><button class="live" data-act="relook" aria-label="${a.some(x => x.live) ? '실시간' : '시간표 추정'}, 다시 확인">${a.some(x => x.live) ? '실시간' : '시간표 추정'}${ico('refresh', 's')}</button></div>
+    <div class="hd">${own ? '<span class="tag y">내 정류장</span>' : '<a class="tag y" href="#stops">정류장 정하기</a>'}<span id="h-next">${my ? esc(cityFavName(my)) : `<i class="no">${c.n}번 · </i>${esc(nameParts(c.near)[0])}`}</span><button class="live" data-act="relook" aria-label="${a.some(x => x.live) ? '실시간' : '시간표 추정'}, 다시 확인">${a.some(x => x.live) ? '실시간' : '시간표 추정'}${ico('refresh', 's')}</button></div>
     ${f ? `<div class="main"><span class="rb">${f.r}</span><div class="grow"><b>${f.d}</b><br><span class="cap">${lowText(f)}</span></div><span class="n${f.m < 1 ? " now" : ""}">${f.m < 1 ? "곧 도착" : `${f.m}<small>분 뒤</small>`}</span></div>
-    ${f.live && f.stops ? `<div class="way" role="img" aria-label="${f.stops}정거장 전"><p><i class="bs">${ico('bus', 's')}</i>${'<i></i>'.repeat(Math.min(f.stops - 1, 5))}<i class="me2"></i></p><span>${f.stops}정거장 전</span><span>내 정류장</span></div>` : ''}` : `<p class="sub mt">${noBus()}</p>`}
+    ${f.live && f.stops ? `<div class="way" role="img" aria-label="${f.stops}정거장 전"><p><i class="bs">${ico('bus', 's')}</i>${'<i></i>'.repeat(Math.min(f.stops - 1, 5))}<i class="me2"></i></p><span>${f.stops}정거장 전</span><span>내 정류장</span></div>` : ''}` : `<p class="sub mt">${my ? cityNone(my) : noBus()}</p>`}
     ${two ? depRow(two, true) : ''}
-    ${goBox(c.n, can)}
+    ${my && !can ? '' : goBox(c.n, can)}
     <p class="cap src1">지금 길가 정류장 기준 · ${arrivalSrc(a).replace(/\s*\(공공데이터포털\)/, '')}</p>
   </section>
   <div class="wrap mt">
@@ -103,7 +105,7 @@ pages.home = () => {
     <div class="sec"><h2>무엇을 도와드릴까요?</h2></div>
     <div class="hs quad" aria-label="자주 쓰는 것, 옆으로 넘겨 보세요">
       <a class="q4 a" href="#trip"><b>어디로 갈까?</b><small>막힘 보고 길 찾기</small><img src="brumi-map.webp" alt=""></a>
-      <button class="q4 b" data-act="gochange" ${bgPic((D && shotOf(sideOf(c.n))?.src) || 'ban-30992.webp')}><b>내 정류장</b><small>이렇게 바뀌어요</small></button>
+      ${my ? '' : `<button class="q4 b" data-act="gochange" ${bgPic((D && shotOf(sideOf(c.n))?.src) || 'ban-30992.webp')}><b>내 정류장</b><small>이렇게 바뀌어요</small></button>`}
       <a class="q4 c" href="#first"><b>BRT 타는 법</b><small>영상으로 쉽게</small><img src="brumi-smile.webp" alt=""></a>
       ${S.agent ? '' : `<button class="q4 e" data-act="agset"><b>출근 알림</b><small>먼저 알려 줘요</small><img src="brumi-front.webp" alt=""></button>`}
       <a class="q4 d" href="#report"><b>제보하기</b><small>사진이나 말로</small><img src="brumi-wave.webp" alt=""></a>
@@ -117,19 +119,19 @@ pages.home = () => {
 };
 
 // 내 정류장: 사진·이름·방향·오는 버스를 카드 하나로 이어서 보여 줘요
-const busRow = (a, i, all) => { const w = a.low ? ico('wheelchair', 's') + '저상버스' : a.low == null && all.some(x => x.live) ? '시간표 추정' : ''; return `<div class="msr${i ? '' : ' one'}"><span class="rb">${a.r}</span><span class="msr-t"><b>${a.d}</b>${w ? `<small>${w}</small>` : ''}</span><span class="msr-n">${a.m < 1 ? '곧 도착' : `${a.m}<small>분</small>`}</span></div>`; };
+const busRow = (a, i, all) => { const w = a.low ? ico('wheelchair', 's') + '저상버스' : a.low == null && !a.live && all.some(x => x.live) ? '시간표 추정' : ''; return `<div class="msr${i ? '' : ' one'}"><span class="rb">${a.r}</span><span class="msr-t"><b>${a.d}</b>${w ? `<small>${w}</small>` : ''}</span><span class="msr-n">${a.m < 1 ? '곧 도착' : `${a.m}<small>분</small>`}</span></div>`; };
 pages.mystop = () => {
-  const c = stopBy(S.stop), id = D && sideOf(c.n), a = arrivals(c.n, id), j = jamAt(c.axis), live = a.some(x => x.live), t = live ? '실시간' : '시간표 추정';
+  const c = stopBy(S.stop), id = D && sideOf(c.n), a = arrivals(c.n, id), j = jamAt(c.axis), live = a.some(x => x.live), t = live ? '실시간' : '시간표 추정', my = cityMine();
   return `${topBar('정류장', '', `<a class="pill" href="#stops">${ico('list-details', 's')}전체 보기</a>`)}
   <div class="wrap">
     ${D ? `<div class="msf">${findBox()}${nearBtn(true)}</div>` : ''}
-    ${favBox(c, `<div class="msb">${sideSeg(c.n)}
+    ${my ? favTabs() + cityStop(my) : favBox(c, `<div class="msb">${sideSeg(c.n)}
       <div class="msh"><h2 class="h2">오는 버스</h2><button class="live" data-act="relook" aria-label="${t}, 다시 확인">${t}${ico('refresh', 's')}</button><button class="msl" role="switch" aria-checked="${!!S.low}" data-act="low">${ico(S.low ? 'check' : 'wheelchair', 's')}저상버스만</button></div>
       ${a.length ? a.map(busRow).join('') : `<p class="sub mt">${noBus()}</p>`}
       ${a.length ? goBox(c.n, a.find(x => x.m >= walkMin(c.n)) || a[0]) : ''}
       ${j ? `<p class="msj">${ico('barrier-block', 's')}근처 공사: ${esc(j[2])}</p>` : ''}
       <p class="cap">${arrivalSrc(a)}</p></div>`)}
-    ${D ? changeCard(c) : ''}
+    ${D && !my ? changeCard(c) : ''}
   </div>`;
 };
 
@@ -157,7 +159,7 @@ pages.stops = arg => {
   return `${topBar('정류장 고르기', helloOn ? '#hello-5' : '#mystop')}${helloOn ? '<div class="pickbar"><a class="btn p" href="#hello-5">다 골랐어요</a></div>' : ''}
   <div class="wrap">
     <div class="msf"><label class="sr" for="filter">정류장 이름으로 찾기</label><input class="field" type="text" id="filter" data-act="filter" placeholder="정류장 이름으로 찾기">${D ? nearBtn(true) : ''}</div>
-    <p class="sub favn">별표를 누르면 내 정류장이 돼요 · <b>${S.own ? S.favs.length : 0} / 5곳</b><br>앞 번호는 개통 뒤 길 가운데 정류장 번호예요</p>
+    <p class="sub favn">별표를 누르면 내 정류장이 돼요 · <b>${favCount()} / 5곳</b><br>앞 번호는 개통 뒤 길 가운데 정류장 번호예요</p>
     <section class="card list" id="stoplist">${CENTRAL.map(c => `<div class="lis" data-name="${esc(c.near)}"><a class="li" href="#stop-${c.n}"><span class="ii${isFav(c.n) ? ' y' : ''}">${c.n}</span><span class="grow"><b>${esc(shortNear(c.near))}${sideHint(c) ? ` <i class="sdh">${esc(sideHint(c))}</i>` : ''}</b><small>${esc(c.dong)}${jamAt(c.axis) ? ' · <em class="wk">근처 공사 중</em>' : ''}</small></span></a>${starBtn(c.n)}</div>`).join('')}</section>
     <section class="card list" id="stop-city" hidden></section>
     <section class="card list" id="stop-near" hidden><div class="row" style="padding-top:12px"><img src="brumi-map.webp" alt="" style="width:72px"><p class="h2">혹시 이곳인가요?</p></div><div id="near-list"></div><p class="cap" style="padding:8px 0 12px">여기 없으면 이름을 조금 다르게 적어 주세요.</p></section>
@@ -448,7 +450,7 @@ function go() {
 // 화면을 새로 열 때만 실시간 정보를 물어요 (하루 호출 한도를 아끼려고)
 function onShow(page, arg) {
   if (!D) return;
-  if (page === 'home' || page === 'mystop') lookArrivals(S.stop);
+  if (page === 'home' || page === 'mystop') lookMine();
   if (page === 'stops' && arg) lookArrivals(+arg);
   if (page === 'map') { if (mapMode === 'now') roadLook().then(() => { if (location.hash === '#map' && document.activeElement?.tagName !== 'INPUT') render(true); }); }
   if (page === 'alerts' && S.log.some(x => !x.seen)) { S.log.forEach(x => { x.seen = true; }); save(); }

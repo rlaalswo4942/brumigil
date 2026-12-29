@@ -9,7 +9,10 @@ function shotOf(id) {
 const sideAt = n => S.sides?.[n] ?? S.side ?? 0;
 const sideOf = n => { const ids = roadside(n); return ids[sideAt(n) ? 1 : 0] || ids[0]; }; // 지금 타는 길가 정류장 (고른 방향)
 const stopName = id => nameParts(D.stops[id]?.[0])[0];
-const shotBox = (id, cls = '') => { const p = id && shotOf(id); return p ? `<img class="shot ${cls}" src="${p.src}" alt="${esc(stopName(id))} 정류장 사진${p.near ? ' (맞은편)' : ''}" loading="lazy">` : `<span class="shot none ${cls}"><img src="brumi-map.webp" alt=""><small>사진 준비 중</small></span>`; };
+const noShot = new Set(); // 못 불러온 사진. 화면을 다시 그릴 때 또 찾느라 빈칸이 보이지 않게 기억해요
+const shotBox = (id, cls = '') => { const p = id && shotOf(id); return p && !noShot.has(p.src) ? `<img class="shot ${cls}" src="${p.src}" alt="${esc(stopName(id))} 정류장 사진${p.near ? ' (맞은편)' : ''}" loading="lazy">` : `<span class="shot none ${cls}"><img src="brumi-map.webp" alt=""><small>사진 준비 중</small></span>`; };
+// 사진을 빼고 만든 앱·공개판에서는 깨진 그림 대신 '사진 준비 중'을 보여 줘요
+addEventListener('error', e => { const i = e.target; if (i.tagName !== 'IMG' || !i.src.includes('/photos/stops/')) return; noShot.add(i.getAttribute('src')); const w = i.parentElement; if (i.matches('.shot')) { w?.querySelector('.cr')?.remove(); i.outerHTML = shotBox(null, i.className.replace('shot', '').trim()); } }, true);
 const sideSeg = n => roadside(n).length < 2 ? '' : `<div class="seg seg2 mt" role="group" aria-label="가는 방향">${['한옥마을 쪽', '호남제일문 쪽'].map((t, i) => `<button data-act="side" data-n="${n}" data-v="${i}" aria-pressed="${+sideAt(n) === i}">${t}</button>`).join('')}</div>`;
 // 지금 건널 수 있는 기린대로 횡단보도 가운데 가장 가까운 곳 (전북 횡단보도 자료, 2021.9 기준)
 function crossNear(axis) { const c = D.crosswalks.filter(x => /기린대로/.test(x.road) && x.lanes >= 5).sort((a, b) => Math.abs(a.axis - axis) - Math.abs(b.axis - axis))[0]; return c && { m: Math.round(Math.abs(c.axis - axis) / 10) * 10, signal: c.signal }; }
@@ -88,7 +91,7 @@ const mainRoutes = () => Object.values(D.routes).filter(r => r.main);
 // 같은 번호·방향의 버스들. 내 정류장에 서는 길이 따로 있으면 그쪽을 보여 줘요
 const sameBus = r => Object.values(D.routes).filter(x => x.no === r.no && x.dir === r.dir);
 const busFor = r => { const mine = x => x.stops.some(s => mineIds().includes(s[0])); return mine(r) ? r : sameBus(r).filter(mine).sort((a, b) => b.departures.length - a.departures.length)[0] || r; };
-const mineIds = () => roadside(S.stop);
+const mineIds = () => { const c = cityMine(); return c ? Object.keys(D.stops).filter(id => D.stops[id][0] === c.n && farM(D.stops[id][1], D.stops[id][2], c.lat, c.lng) < 60) : roadside(S.stop); };
 const li2 = (act, i, t, s, k = '') => `<button class="li" ${act}><span class="ii ${k}">${i}</span><span class="grow"><b>${t}</b><small>${s}</small></span><span class="chev">${ico('chevron-right')}</span></button>`;
 function findList(q) {
   q = q.trim().replace(/번$/, ''); if (!q || !D) return '';
