@@ -18,7 +18,7 @@
     "road": "#2E8B62",
     "me": "#1E63D8",
     "danger": "#8A1414",
-    "radius": "22px"
+    "radius": "calc(22*var(--u))"
   },
   "nav": [
     {"id":"home","text":"지도","icon":"map-pin"},
