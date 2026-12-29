@@ -31,7 +31,7 @@
     {"id":"report","text":"불편 제보","icon":"flag"}
   ],
   "pages": {
-    "home": ["newstop","board","roadline","changes","minimap","city"],
+    "home": ["newstop","minimap","board","roadline","changes","city"],
     "news": ["newslist","worknews"],
     "article": ["article"],
     "work": ["workhead","roadline","sections","steps","worknews"],
