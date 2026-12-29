@@ -146,13 +146,13 @@ pages.trip = () => {
       <button type="button" class="swap" data-act="tripswap" aria-label="출발과 도착 바꾸기">${ico('arrows-exchange', 's')}</button>
       <label for="tt"><i class="b"></i><span class="sr">도착</span></label><input id="tt" data-act="tripin" data-k="to" value="${esc(T.to)}" placeholder="어디까지 가세요?" autocomplete="off" aria-label="어디까지 가세요?"></div>
       ${T.to ? '' : `<div class="chips mt">${QUICK.map(q => `<button type="button" class="chip" data-act="tripto" data-q="${q}">${q}</button>`).join('')}</div>`}
-      <div class="mt">${asSeg()}</div>
+      ${T.res && !T.busy ? '' : `<div class="mt">${asSeg()}</div>`}
       ${T.err ? `<p class="warn mt" role="alert">${ico('alert-triangle', 's')}${esc(T.err)}</p>` : ''}
       <button class="btn p mt"${T.busy ? ' disabled' : ''}>${ico('sparkles', 's')}브루미가 살펴보기</button>
     </form>
     ${T.busy ? `<section class="card" aria-live="polite">${thinker('브루미가 생각 중이에요')}${steps(LOOK, T.busy - 1)}</section>` : ''}
     ${T.res && !T.busy ? restyleHtml(tripResult(T.res, T.as)) + (T.res.trip ? `${mapBox(tripMap(T.res))}${T.as === 'car' ? mapLegend() : ''}` : '') : ''}
-    ${!T.res && !T.busy ? `<section class="card"><h2 class="h2">이렇게 살펴봐요</h2>${steps(LOOK)}</section>` : ''}
+    ${!T.res && !T.busy ? `<section class="card"><h2 class="h2">한 번에 살펴봐요</h2><ol class="trc">${[['map-pin', '가는 길'], ['road', '막히는 곳'], ['bus', '탈 버스']].map(([i, t]) => `<li><span>${ico(i)}</span><b>${t}</b></li>`).join('')}</ol></section>` : ''}
   </div>`;
 };
 async function runTrip() {
@@ -174,6 +174,18 @@ function fromTo(q) { const m = String(q).match(/^\s*(.{2,14}?)에서\s*(.{2,14}?
 const tripMap = r => ({ ...(p => ({ trip: p ? null : r.trip, path: p }))(T.as === 'car' && !r.city ? null : busPath(r)), dir: r.trip ? r.dir : null, pins: [{ ...r.A, label: r.A.mine ? '내 정류장' : r.A.name.slice(0, 8) }, { ...r.B, label: r.B.mine ? '내 정류장' : r.B.name.slice(0, 8), kind: 'to' }] });
 const mapSearch = () => `<form class="msearch" data-act="mapfind" role="search"><span class="mfr"><label for="mf" class="mfl">출발</label><input id="mf" data-act="tripin" data-k="from" value="${esc(T.from || '내 정류장')}" placeholder="내 정류장" autocomplete="off" enterkeyhint="search"><button type="button" class="mx" data-act="tripswap" aria-label="출발과 도착 바꾸기">${ico('arrows-exchange', 's')}</button></span><label for="mq" class="mfl b">도착</label><input id="mq" data-act="tripin" data-k="to" value="${esc(T.to)}" placeholder="어디로 가세요?" autocomplete="off" enterkeyhint="search">${T.res || T.to ? `<button type="button" class="mx" data-act="tripclear" aria-label="지우기">${ico('x', 's')}</button>` : ''}<button class="mgo${T.pick || T.res ? ' sr' : ''}">찾기</button></form>${T.err ? `<p class="warn" role="alert">${ico('alert-triangle', 's')}${esc(T.err)}</p>` : ''}`;
 const asSeg = () => `<div class="seg seg2" role="group" aria-label="무엇으로 가세요?">${[['bus', '버스 타요', 'bus'], ['car', '운전해요', 'road']].map(([k, l, i]) => `<button type="button" data-act="tripas" data-k="${k}" aria-pressed="${T.as === k}"><span class="row" style="justify-content:center;gap:6px">${ico(i, 's')}${l}</span></button>`).join('')}</div>`;
+// 버스 타요 / 운전해요를 바꿀 때: 지도와 나머지 화면은 그대로 두고 안내 칸만 갈아 끼워요 (전에는 지도 그림까지 다시 만들어 버벅였어요)
+function asSwap() {
+  const main = $('#main'), sheet = main.querySelector('.msheet'), res = main.querySelector('.res'), was = motionBefore(main), at = document.activeElement?.dataset?.act === 'tripas';
+  if (sheet) sheet.innerHTML = mapSheet(); else if (res && T.res) res.outerHTML = restyleHtml(tripResult(T.res, T.as)); else if (!main.querySelector('.tripf')) return render(true);
+  main.querySelectorAll('[data-act=tripas]').forEach(b => b.setAttribute('aria-pressed', b.dataset.k === T.as));
+  if (sheet) placeSheet(); else { main.querySelector('.legend')?.remove(); if (T.as === 'car') $('#rmap')?.insertAdjacentHTML('afterend', mapLegend()); }
+  segSlide(main, was);
+  if (T.res && !T.busy && (!sheet || mapMode === 'now')) requestAnimationFrame(() => { // 길을 찾은 뒤에는 버스와 운전의 지도가 달라요. 단추가 먼저 움직인 다음 지도 안의 그림만 바꿔요
+    if (!T.res || !$('#rmap')) return; mapOpt = tripMap(T.res); if (MV === fitV) MV = null; paintMap();
+  });
+  if (at && !main.contains(document.activeElement)) main.querySelector('[data-act=tripas][aria-pressed=true]')?.focus({ preventScroll: true });
+}
 const mapLegend = () => `<div class="legend">${({ now: [['#1DB45A', '안 막힘'], ['#F6A11B', '조금 막힘'], ['#E5483D', '많이 막힘']], chg: [['#4E5968', '지금 길가'], ['#0A5540', '개통 뒤 가운데'], ['#2F7DD1', '지금 횡단보도']], work: [['#0A5540', 'BRT 노선'], ['#F6A11B', '공사·혼잡']], plan: [['#0A5540', '기린대로 BRT'], ['#3182F6', '2단계 계획'], ['#7B3FB5', '3단계 계획']] })[mapMode].map(([c, t]) => `<span><i style="background:${c}"></i>${t}</span>`).join('')}</div>`;
 
 // ---------- 말로 묻기 ----------
@@ -279,10 +291,10 @@ pages.agent = () => {
   return `${topBar('브루미 설정', '#menu')}
   <div class="wrap">
     <section class="card"><h2 class="h2">말투</h2>${segs('tone', Object.entries(C.tones).map(([k, v]) => [k, v.label]), t, '말투')}
-      <div class="bot mt"><span class="av" style="background:var(--brand-soft)"><img src="brumi-front.webp" alt=""></span><div class="bb say"><p>${esc(talk('early', SAMPLE))}</p></div></div><p class="cap mt">${C.tones[t].hint}. 시각과 숫자는 말투가 바뀌어도 같아요. ${EX}</p></section>
-    <section class="card"><h2 class="h2">언제 알려 드릴까요?</h2><p class="sub">나가기 몇 분 전에 알릴지 골라요.</p>${segs('noticeMin', C.choices.noticeMin.map(n => [n, n + '분 전']), R.noticeMin, '알림 시점')}
+      <div class="bot mt"><span class="av" style="background:var(--brand-soft)"><img src="brumi-front.webp" alt=""></span><div class="bb say"><p>${esc(talk('early', SAMPLE))}</p></div></div><p class="cap mt">${C.tones[t].hint} ${EX}</p></section>
+    <section class="card"><h2 class="h2">나가기 몇 분 전에 알릴까요?</h2>${segs('noticeMin', C.choices.noticeMin.map(n => [n, n + '분 전']), R.noticeMin, '알림 시점')}
       <h2 class="h2 mt2">정류장까지 걷는 시간</h2>${segs('walkMin', C.choices.walkMin.map(n => [n, n + '분']), R.walkMin, '걷는 시간')}</section>
-    <section class="card"><h2 class="h2">얼마나 막히면 알릴까요?</h2>${segs('sense', C.choices.sense.map(s => [s[0], s[1]]), cur, '막힘 기준')}<p class="cap mt">버스가 시속 ${Math.round(R.baseKmh * R.slowRatio)}km보다 느리면 조금 막힘, ${Math.round(R.baseKmh * R.jamRatio)}km보다 느리면 많이 막힘으로 봐요. 평소는 시속 ${R.baseKmh}km로 봐요.${est('speed')}</p></section>
+    <section class="card"><h2 class="h2">얼마나 막히면 알릴까요?</h2>${segs('sense', C.choices.sense.map(s => [s[0], s[1]]), cur, '막힘 기준')}<p class="cap mt">시속 ${Math.round(R.baseKmh * R.slowRatio)}km 아래 조금 막힘 · ${Math.round(R.baseKmh * R.jamRatio)}km 아래 많이 막힘${est('speed')}</p></section>
     <section class="card"><button class="toggle" role="switch" aria-checked="${!!S.sound}" data-act="sound"><span>알림과 답을 소리로 읽기</span><span class="sw"></span></button></section>
     ${voiceCard()}
     ${agentCard()}
@@ -301,7 +313,7 @@ document.addEventListener('click', e => {
   if (a === 'optsel' && T.res) { optPick(T.res, +t.dataset.i); if (MV === fitV) MV = null; if (location.hash === '#map') sheetUp = false; render(true); }
   if (a === 'secinfo') $('.mapp') && marks.has('sec:' + t.dataset.i) ? markPick('sec:' + t.dataset.i) : secSheet(+t.dataset.i); // 지도에서는 먼저 확대
   if (a === 'secgo') { byeSheet(); T.as = 'car'; T.res = null; T.to = ''; T.pick = 0; mapMode = 'now'; MV = null; sheetUp = true; sheetLow = false; if (location.hash === '#map') render(true); else location.hash = '#map'; }
-  if (a === 'tripas') { if (MV === fitV) MV = null; T.as = t.dataset.k; render(true); }
+  if (a === 'tripas' && T.as !== t.dataset.k) { T.as = t.dataset.k; asSwap(); }
   if (a === 'tripswap' && !T.to.trim() && !(T.from || '').trim()) toast('도착지를 먼저 적어 주세요'); else if (a === 'tripswap') { [T.from, T.to] = [T.to || '내 정류장', T.from || '내 정류장']; T.from = T.from === '내 정류장' ? '' : T.from; T.res = null; if (location.hash === '#map' && T.to.trim()) runTrip(); else render(true); }
   if (a === 'tripto') { T.to = t.dataset.q; if (location.hash !== '#trip') location.hash = '#trip'; setTimeout(runTrip); }
   if (a === 'mapgo') { T = { ...T, to: t.dataset.q }; sheetUp = false; runTrip(); }

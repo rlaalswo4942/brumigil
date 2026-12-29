@@ -1,0 +1,12 @@
+import { T, I, $, esc, icon, toast, short } from '../lib/ui.js';
+import { C, S } from '../lib/store.js';
+import { client, join, must, why } from '../lib/db.js';
+import { stopSide } from '../lib/road.js';
+import { mini, mark } from './mapmain.js';
+export default { html: () => `<div class="wrap head"><h1>${T('report.title')}</h1><p class="lead">${T('report.lead')}</p></div><div class="wrap rfw"><form class="card" id="rf"><fieldset><legend>${T('report.what')}</legend><div class="kinds">${C.report.kinds.map((k, i) => `<label><input type="radio" name="kind" value="${esc(k.id)}" required><span>${I(`report.kinds.${i}.icon`)}${T(`report.kinds.${i}.text`)}</span></label>`).join('')}</div></fieldset><label>${T('report.where')}<select name="stop" required><option value="" ${S.stop ? '' : 'selected'} disabled>${esc(C.report.whereEmpty)}</option>${C.stops.central.map(c => `<option value="${+c.n}" ${c.n === S.stop ? 'selected' : ''}>${+c.n}번 ${esc(short(c.near))}${esc(stopSide(c) && ` (${stopSide(c)})`)} 근처</option>`).join('')}</select></label><label>자세히 적어 주세요<textarea name="text" rows="4" maxlength="500" required placeholder="${esc(C.report.ph)}"></textarea></label><p class="dim">${T('report.privacy')}</p><p class="err" role="alert" hidden>${T('report.off')}</p><button class="btn">${icon('send', 20)}${T('report.send')}</button></form><aside class="card rmap"><p><b>${T('report.pick')}</b></p><div class="mapbox"><div id="map" aria-label="정류장 고르는 작은 지도"></div></div></aside></div>`,
+  mount(el) { const f = $('#rf', el), b = $('button.btn', f), off = $('.err', f), stopped = () => { off.hidden = false; b.disabled = true; };
+    client('me').then(sb => sb || stopped()).catch(e => console.warn('채팅 준비: ' + e.message));
+    f.onsubmit = async e => { e.preventDefault(); const d = new FormData(f), text = d.get('text').trim(); if (!text) return toast('내용을 적어 주세요'); b.disabled = true;
+      try { const sb = await client('me'); if (!sb) return stopped(); await join(sb); const r = must(await sb.rpc('open_room', { p_kind: d.get('kind'), p_stop: +d.get('stop'), p_text: text })); f.elements.text.value = ''; toast(C.report.sent); document.dispatchEvent(new CustomEvent('mine', { detail: r.id })); } catch (x) { toast(why(x)); }
+      b.disabled = false; };
+    const sel = f.elements.stop; sel.onchange = () => mark(+sel.value); return mini(el, n => { sel.value = n; mark(n); toast(`${n}번 근처로 골랐어요`); }); } };

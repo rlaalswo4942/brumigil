@@ -25,12 +25,14 @@ function placeThumb(s) {
   Object.assign(t.style, { left: p.x + 'px', top: p.y + 'px', width: p.w + 'px', height: p.h + 'px' });
   return [t, p];
 }
+// 고른 표시가 미끄러지듯 옮겨 가요. 자리만 옮기고 너비는 다를 때만 바꿔서, 느린 폰에서도 끊기지 않아요
+function segSlide(main, was) {
+  const l = [...main.querySelectorAll('.seg')].map(s => [placeThumb(s), was && was.seg.get(segKey(s))]);
+  if (!calm.matches) l.forEach(([r, o]) => { if (!r || !o) return; const [t, p] = r; if (o.x === p.x && o.y === p.y) return; const a = { transform: `translate(${o.x - p.x}px,${o.y - p.y}px)` }, b = { transform: 'none' }; if (Math.abs(o.w - p.w) > 1) { a.width = o.w + 'px'; b.width = p.w + 'px'; } t.animate([a, b], { duration: 220, easing: EASE }); });
+}
 function motionAfter(main, keep, was) {
   rideWatch(main); seen.disconnect(); later.disconnect(); bgNear.disconnect(); main.querySelectorAll('[data-bg]').forEach(e => bgNear.observe(e)); main.querySelectorAll('.hero,.cpic,.c3,.th3,.gm').forEach(e => seen.observe(e));
-  main.querySelectorAll('.seg').forEach(s => { // 고른 표시가 미끄러지듯 옮겨 가요
-    const r = placeThumb(s), o = keep && was.seg.get(segKey(s)); if (!r || !o || calm.matches) return;
-    const [t, p] = r; if (o.x !== p.x || o.y !== p.y) t.animate([{ transform: `translate(${o.x - p.x}px,${o.y - p.y}px)`, width: o.w + 'px' }, { transform: 'none', width: p.w + 'px' }], { duration: 300, easing: EASE });
-  });
+  segSlide(main, keep && was);
   if (calm.matches || LITE) return;
   if (keep) {
     if (was.hasStar) main.querySelectorAll('.star[aria-pressed=true]').forEach(b => { if (!was.star.has(starKey(b))) b.querySelector('.ic')?.animate([{ transform: 'scale(.4) rotate(-40deg)' }, { transform: 'scale(1.35) rotate(8deg)', offset: .6 }, { transform: 'none' }], { duration: 420, easing: 'ease-out' }); }); // 별이 톡 튀어요

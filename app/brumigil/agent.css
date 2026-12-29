@@ -438,5 +438,28 @@ html.large .osm{font-size:13px}
 .tbl thead th,.tbl thead td{padding:0 6px 8px;border-top:0;font-size:var(--t-small);font-weight:700;color:var(--sub);text-align:left}.tbl thead th:last-child{color:var(--brand)}.tbl:has(thead) td{width:38%;vertical-align:top}.tbl:has(thead) thead td{width:auto}
 .msl[aria-checked=false]{background:#fff;color:var(--ink);box-shadow:inset 0 0 0 1.5px #C4CDD0}
 @media (max-width:379px){html.large .msh .msl .ic{display:none}}
+/* 나무 이사: 영상 → 막대 → 그림 10그루 → 3단계, 긴 글은 접어 둠 */
+.trh{padding:0 0 16px;overflow:hidden}.trh .cpic{margin-top:0}.trh .rv{aspect-ratio:4/3;border-radius:0}.trh .big{margin:18px 18px 0;text-align:center}.trh .aig{margin-top:6px;text-align:center}
+.trb,.trt,.trc{list-style:none;padding:0}.trb{display:grid;gap:16px;margin:16px 0 12px}.trb li{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:baseline;gap:6px 10px}.trb b{font-size:var(--t-body)}
+.trb span,.trt span{font-size:var(--t-small);font-weight:700;white-space:nowrap}.trb em,.trt em{margin-right:2px;font-style:normal;font-size:26px;font-weight:800;letter-spacing:-.03em;color:var(--brand)}
+.trb i{grid-column:1/-1;height:14px;border-radius:7px;background:linear-gradient(90deg,var(--brand) var(--w),#E9EFEC var(--w))}
+.trp{display:grid;grid-template-columns:repeat(10,1fr);gap:2px;margin:16px 0 10px}.trp svg{width:100%;height:auto}.trl{font-size:19px;font-weight:800;letter-spacing:-.02em}.trl em{font-style:normal;color:var(--brand)}
+.trt{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:16px}.trt li{display:flex;flex-direction:column;gap:2px;padding:14px 10px;border-radius:16px;background:var(--bg)}.trt b{font-size:var(--t-small);white-space:nowrap}.trt small{font-size:var(--t-cap);line-height:1.4;color:var(--sub)}
+.trc{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:16px 0 0;text-align:center}.trc span{display:grid;place-items:center;width:64px;height:64px;margin:0 auto 10px;border-radius:50%;background:var(--brand-soft);color:var(--brand)}.trc svg{width:32px;height:32px}.trc b{display:block;font-size:var(--t-small);line-height:1.45}
+.trm>summary span{flex:1}.trm>summary{margin-bottom:0;color:var(--brand)}.trm:not([open]){margin-bottom:-10px}.trm .btn{margin-top:14px}
+.trk{padding:14px 0;border-top:1px solid var(--line)}.trk:first-child{border-top:0;padding-top:4px}.trk small{margin-left:8px;color:var(--sub);font-size:var(--t-cap)}.trk .to{display:flex;gap:6px;color:var(--brand);font-weight:700}.trk .to .ic{flex:none;margin-top:5px}
+html.large .trt{grid-template-columns:1fr}html.large .trt li{display:grid;grid-template-columns:1fr auto;align-items:baseline;padding:14px 16px}html.large .trl{font-size:22px}html.large .trc{grid-template-columns:1fr;text-align:left}html.large .trc li{display:flex;align-items:center;gap:14px}html.large .trc span{margin:0}html.large .trc br{display:none}
 /* 아래 창을 끝까지 내리면 버스 한 줄(길을 안 찾았으면 첫 줄)만 보여요 */
 .mapp.low .mpk{padding-bottom:12px}.mapp.low .mpk:has(>.ride)>:not(.mh):not(.ride),.mapp.low .ride>:not(div:first-of-type):not(.sr),.mapp.low .ride .rr~.rr,.mapp.low .mpk:not(:has(>.ride))>:not(.mh)~*{display:none}
+/* 부드러운 단추·카드·글씨: 굵기를 한 단계씩 낮추고, 진한 초록 덩어리와 테두리를 줄여요. 진한 초록은 가장 중요한 단추와 고른 것에만 */
+:root{--e1:0 1px 4px rgba(16,60,44,.05);--glow:none}
+.top h1,.big,.lead2,.h3,.trl,.go b,.dep .t b{font-weight:700}
+.h2,.sec h2,.pill,.btn,.chip,.seg button,.mchips button,.dep b,.tag,.li b,.mset{font-weight:600}
+.cap,.foot,.go small{font-weight:500}
+.btn{border-radius:18px}.btn.g{color:var(--brand);box-shadow:var(--e1)}.chip{box-shadow:none}.wrap .card .chip{background:var(--bg)}
+.rb,.ride .rb{background:var(--brand-soft);color:var(--brand);font-weight:700;box-shadow:none}.rb.o{background:#F0F2F1;color:var(--sub)}
+.seg .thumb{box-shadow:0 1px 3px rgba(16,60,44,.08);will-change:transform}
+.trc span .ic{width:30px;height:30px}.trc+.trm{margin-top:10px}
+.brf{padding-top:4px;padding-bottom:14px}.brf .trm:first-child{border-top:0;margin-top:0}.brf .trm>summary{color:var(--ink)}
+.foot summary{display:inline-block;padding:10px 0;color:var(--sub);font-weight:600;cursor:pointer}.foot a{display:inline-block;padding:4px 0}
+.brn{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:0;text-align:center}.brn div+div{border-left:1px solid var(--line)}.brn dt{font-size:var(--t-small);color:var(--sub)}.brn dd{margin:2px 0 0;font-size:22px;font-weight:700;letter-spacing:-.03em;white-space:nowrap;color:var(--brand)}

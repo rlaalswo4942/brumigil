@@ -153,7 +153,7 @@ pages.stops = arg => {
       <section class="card"><div class="row"><h2 class="h2 grow">오는 버스</h2>${liveTag(arrivals(c.n))}</div>${arrivals(c.n).map(busRow).join('') || `<p class="sub mt">${noBus()}</p>`}<p class="cap mt">개통 전이라 지금의 길가 정류장 기준이에요 · ${arrivalSrc(arrivals(c.n))}</p></section>
       <section class="card"><h2 class="h2">개통 뒤 타는 방법</h2>${crossPic()}</section>
       <div class="btns">${prev ? `<a class="btn g" href="#stop-${prev.n}">${ico('chevron-left', 's')}${prev.n}번</a>` : ''}${next ? `<a class="btn g" href="#stop-${next.n}">${next.n}번${ico('chevron-right', 's')}</a>` : ''}</div>
-      <p class="cap">번호와 위치는 기린대로 BRT 실시계획안 위치도(전북도 공고 2025-03-27)에서 추정했어요. 정확한 이름은 전주시 발표 뒤 바뀔 수 있어요.</p>
+      <p class="cap">번호와 위치는 전북도 공고(2025-03-27) 위치도로 본 추정이에요. 바뀔 수 있어요.</p>
     </div>`;
   }
   return `${topBar('정류장 고르기', helloOn ? '#hello-5' : '#mystop')}${helloOn ? '<div class="pickbar"><a class="btn p" href="#hello-5">다 골랐어요</a></div>' : ''}
@@ -185,7 +185,7 @@ pages.ask = () => {
 const mapInfo = {
   now: () => { if (!DET) return ['<p class="lead2">지도를 불러오고 있어요</p>', '']; const secs = DET.sections.map((_, i) => secInfo(i)), know = secs.some(s => s.kmh), ask = T.as === 'car' ? '어디로 운전하세요?' : '버스로 어디 가세요?'; // 막힘을 모르면 모른다고 적지 않고 어디 가는지부터 물어요
     return [`${asSeg()}<div class="row"><p class="lead2 grow">${esc(know ? AG.roadAdvice(secs, T.as === 'car').text : ask)}</p><button class="ref" data-act="relook" aria-label="다시 확인">${ico('refresh', 's')}</button></div>${secStrip(secs)}`,
-      `${know ? `<h3 class="h3">${ask}</h3>` : ''}<div class="chips">${QUICK.map(q => `<button class="chip" data-act="mapgo" data-q="${q}">${q}</button>`).join('')}</div><p class="cap">${know ? `버스 속도로 본 추정${RD.t ? ' · ' + clockOf(RD.t) : ''}<br>` : ''}작은 회색 점은 다른 정류장이에요. 크게 보고 누르면 오는 버스가 나와요.</p>`]; },
+      `${know ? `<h3 class="h3">${ask}</h3>` : ''}<div class="chips">${QUICK.map(q => `<button class="chip" data-act="mapgo" data-q="${q}">${q}</button>`).join('')}</div><p class="cap">${know ? `버스 속도로 본 추정${RD.t ? ' · ' + clockOf(RD.t) : ''}<br>` : ''}지도를 크게 보고 회색 점을 누르면 오는 버스가 나와요.</p>`]; },
   work: () => [`<div class="row"><p class="lead2 grow">정류장 공사 중이에요</p><span class="cap">${checked} 확인</span></div>
       <div class="sbar5" role="img" aria-label="5단계 중 3단계 정류장 공사 진행 중">${STAGE.map((_, i) => `<i class="${i < NOW ? 'd' : i === NOW ? 'n' : ''}"></i>`).join('')}</div>
       <div class="slab5">${STAGE.map(([t], i) => `<span class="${i < NOW ? 'd' : i === NOW ? 'n' : ''}">${t}</span>`).join('')}</div>`,
@@ -195,12 +195,14 @@ const mapInfo = {
   plan: () => [`<p class="lead2">앞으로 이렇게 넓어질 계획이에요</p>${mapLegend()}<p class="cap">계획이라 바뀔 수 있어요.</p>`, ''],
 };
 const MODES = [['now', '지금 막힘', 'road'], ['chg', '바뀌는 정류장', 'bus-stop'], ['work', '공사', 'traffic-cone'], ['plan', '예정 노선', 'route']];
+const mapParts = () => T.busy ? [thinker('길을 살펴보고 있어요'), ''] : mapMode === 'now' && T.res ? tripParts(T.res, T.as).map(restyleHtml) : mapMode === 'now' && NEAR ? nearParts() : mapInfo[mapMode]();
+const mapSheet = ([pk, more] = mapParts()) => `<div class="mpk" data-grab>${T.busy ? '' : `<button class="mh" data-act="sheettoggle" aria-expanded="${!!sheetUp}" aria-label="${sheetSay(!!more)}"><i></i></button>`}${pk}</div>${more ? `<div class="mmore"${sheetUp ? '' : ' inert'}>${more}</div>` : ''}`;
 pages.map = () => {
-  const trip = T.res && mapMode === 'now', near = NEAR && !trip && mapMode === 'now', [pk, more] = T.busy ? [thinker('길을 살펴보고 있어요'), ''] : near ? nearParts() : trip ? tripParts(T.res, T.as).map(restyleHtml) : mapInfo[mapMode]();
+  const trip = T.res && mapMode === 'now', near = NEAR && !trip && mapMode === 'now', parts = mapParts(), more = parts[1];
   return `<h1 class="sr">지도</h1><div class="mapp${sheetUp && more ? ' up' : sheetLow ? ' low' : ''}" style="--sh:${sheetPx}px">
     ${trip && !T.busy ? mapBox(tripMap(T.res)) : mapBox(near ? { near: NEAR } : {})}
     <div class="mtop">${mapSearch()}${mapMode === 'now' && (trip || T.busy) ? tripModes() : `<div class="mchips" role="group" aria-label="지도에 볼 것">${MODES.map(([k, l, i]) => `<button data-act="mapmode" data-k="${k}" aria-pressed="${mapMode === k}">${ico(i, 's')}${l}</button>`).join('')}</div>`}</div>
-    <section class="msheet" aria-label="지도 안내"><div class="mpk" data-grab>${T.busy ? '' : `<button class="mh" data-act="sheettoggle" aria-expanded="${!!sheetUp}" aria-label="${sheetSay(!!more)}"><i></i></button>`}${pk}</div>${more ? `<div class="mmore"${sheetUp ? '' : ' inert'}>${more}</div>` : ''}</section></div>`;
+    <section class="msheet" aria-label="지도 안내">${mapSheet(parts)}</section></div>`;
 };
 pages.work = pages.map;
 
@@ -235,27 +237,49 @@ pages.first = () => `${topBar('BRT 처음 타는 법', '#home')}
     <a class="btn p" href="#mystop">내 정류장 보러 가기</a>
   </div>`;
 
+const brtRows = (l, i) => `<div class="list">${l.map(([t, d]) => `<div class="li"><span class="ii">${ico(i)}</span><span class="grow"><b>${t}</b><small>${d}</small></span></div>`).join('')}</div>`;
 pages.brt = () => `${topBar('BRT 알아보기', '#menu')}
   <div class="wrap">
-    <section class="card" style="background:var(--brand);color:#fff"><h2 class="h2">BRT가 뭐예요?</h2>${ABOUT.map(t => `<p style="margin-top:8px">${esc(t)}</p>`).join('')}</section>
-    <div class="two">${FACTS.slice(0, 4).map(([v, k]) => `<div class="num"><small>${k}</small><b>${v}</b></div>`).join('')}</div>
-    <section class="card"><h2 class="h2">무엇이 바뀌어요?</h2><table class="tbl mt"><caption class="sr">지금과 개통 뒤 비교</caption><thead><tr><td></td><th scope="col">지금</th><th scope="col">개통 뒤</th></tr></thead><tbody>${COMPARE.map(([k, a, b]) => `<tr><th scope="row">${k}</th><td>${a}</td><td><b>${a === b ? '그대로' : b}</b></td></tr>`).join('')}</tbody></table></section>
-    <section class="card"><h2 class="h2">왜 하나요?</h2><div class="list">${WHY.map(([v, k, s]) => `<div class="li"><span class="ii">${ico('info-circle')}</span><span class="grow"><b>${k} ${v}</b><small>${s}</small></span></div>`).join('')}</div></section>
-    <section class="card"><h2 class="h2">새로 생기는 것</h2><div class="list">${FACILITY.map(([t, d]) => `<div class="li"><span class="ii">${ico('circle-check')}</span><span class="grow"><b>${t}</b><small>${d}</small></span></div>`).join('')}</div></section>
-    <section class="card"><h2 class="h2">아직 정해지지 않은 것</h2>${UNKNOWN.map(u => `<p class="row mt" style="gap:8px;align-items:flex-start">${ico('clock', 's')}${esc(u)}</p>`).join('')}<div class="mt">${ext(PAGES_SRC.about, '누리집 원문 보기')}</div></section>
-    <p class="cap">전주시 기린대로 BRT 누리집 내용을 쉬운 말로 옮겼어요 · ${SRC.checked} 확인</p>
+    <section class="card"><p class="big">버스만 다니는 길이<br><em>길 가운데</em>에 생겨요</p>
+      <ol class="trc">${[['bus', '제시간에', '와요'], ['bus-stop', '정류장이', '길 가운데로'], ['walk', '횡단보도가', '늘어나요']].map(([i, a, b]) => `<li><span>${ico(i)}</span><b>${a} <br>${b}</b></li>`).join('')}</ol></section>
+    <section class="card"><dl class="brn">${[[0, 'BRT 길'], [1, '새 정류장'], [2, '횡단보도']].map(([i, k]) => `<div><dt>${k}</dt><dd>${FACTS[i][0]}</dd></div>`).join('')}</dl></section>
+    <section class="card brf">${treeMore('about', 'BRT가 뭐예요?', ABOUT.map(t => `<p>${esc(t)}</p>`).join(''))}
+      ${treeMore('cmp', '무엇이 바뀌어요?', `<table class="tbl"><caption class="sr">지금과 개통 뒤 비교</caption><thead><tr><td></td><th scope="col">지금</th><th scope="col">개통 뒤</th></tr></thead><tbody>${COMPARE.map(([k, a, b]) => `<tr><th scope="row">${k}</th><td>${a}</td><td><b>${a === b ? '그대로' : b}</b></td></tr>`).join('')}</tbody></table>`)}
+      ${treeMore('fac', '새로 생기는 것', brtRows(FACILITY, 'circle-check'))}
+      ${treeMore('why', '왜 하나요?', brtRows(WHY.map(([v, k, d]) => [k + ' ' + v, d]), 'info-circle'))}
+      ${treeMore('unk', '아직 안 정해진 것', UNKNOWN.map(u => `<p class="row mt" style="gap:8px;align-items:flex-start">${ico('clock', 's')}${esc(u)}</p>`).join(''))}
+      ${treeMore('src', '출처', `<p>전주시 기린대로 BRT 누리집 내용을 쉬운 말로 옮겼어요 · ${SRC.checked} 확인</p><p>길이는 ${FACTS[0][1]} 구간이에요</p>${ext(PAGES_SRC.about, '누리집 원문 보기')}`)}</section>
   </div>`;
 
-pages.trees = () => `${topBar('나무 이사 정보', '#menu')}
+// 나무 이사: 그림과 숫자로 먼저 보여 주고, 누리집의 표와 긴 설명은 '자세히'에 접어 둬요
+const treeAt = (x, y, k = 1, c = '#3E9B5F') => `<g transform="translate(${x} ${y}) scale(${k})"><path d="M-2.5 0h5v15h-5z" fill="#8A6242"/><circle cy="-9" r="14" fill="${c}"/><circle cx="-9" cy="-1" r="9" fill="${c}"/><circle cx="9" cy="-1" r="9" fill="${c}"/></g>`;
+// 3D 영상 (만든 곳: design/tree-video). 보일 때만 틀고 멈추는 것은 view.js의 rideOn이 해요
+const treeScene = () => `<div class="cpic"><span class="rv" data-ride="tree" role="img" aria-label="길 가운데 나무를 흙째 떠서 트럭에 싣고 공원에 옮겨 심는 영상. 브루미가 이사했어요 하고 손을 흔들어요"><img src="ride-tree.webp" alt=""></span>${stillOnly() ? '' : `<button class="rv-b" data-act="ridestop" aria-label="영상 멈추기">${ico('player-stop', 's')}</button>`}</div>`;
+// 구간별 표에 적힌 '옮긴 곳'을 장소마다 더해요
+const treeTo = () => { const m = {}; TREES_CENTER.flatMap(r => r[3].split(', ')).forEach(t => { const [, n, c] = t.match(/^(.+) (\d+)주$/); const k = n.replace('(공원)', ' 공원'); m[k] = (m[k] || 0) + +c; }); return Object.entries(m).sort((a, b) => b[1] - a[1]); };
+const treeOpen = new Set();
+addEventListener('toggle', e => { const k = e.target.dataset?.tree; if (k) treeOpen[e.target.open ? 'add' : 'delete'](k); }, true);
+const treeMore = (k, t, body) => `<details class="msd trm" data-tree="${k}"${treeOpen.has(k) ? ' open' : ''}><summary><span>${t}</span>${ico('chevron-right', 's')}</summary><div>${body}</div></details>`;
+pages.trees = () => { const to = treeTo(), left = 252 - to.reduce((a, [, c]) => a + c, 0), [stay, ...moved] = TREES_ROAD, num = t => t.replace('주', ''), gr = t => esc(t.replace(/(\d)주/g, '$1그루'));
+  return `${topBar('나무 이사', '#menu')}
   <div class="wrap">
-    <section class="card"><p class="big">중앙분리대 나무<br><em>252주</em>가 이사해요</p><p class="sub mt">길 가운데 분리대에 있던 나무를 공원으로 옮겨요.</p></section>
-    <section class="card list">${TREES_CENTER.map(([g, r, n, to]) => `<div class="li" style="align-items:flex-start;padding:14px 0"><span class="ii">${ico('tree')}</span><span class="grow"><b>${g} · ${r}</b><small>${esc(n)} → ${esc(to)}</small></span></div>`).join('')}</section>
-    <p class="cap">누리집 표에는 1공구 69주 가운데 59주의 옮긴 곳만 적혀 있어요.</p>
-    <section class="card"><h2 class="h2">길가 나무</h2><p class="mt">${TREES_STREET}</p>${kv(TREES_ROAD.map(([k, n, d]) => [k, `${n} <small class="sub">${d}</small>`]))}<div class="mt">${ext(PAGES_SRC.street, '이식 장소 지도 보기')}</div></section>
-    <section class="card"><h2 class="h2">안전하게 이사하도록</h2>${steps(TREE_CARE.map(t => [t, '']))}</section>
-    <section class="card"><h2 class="h2">시민과 함께 정했어요</h2>${steps(TREE_TALK.map(([d, t]) => [t, d]))}<p class="sub mt">주관 ${TREE_GROUP.host}</p></section>
+    <section class="card trh">${treeScene()}<p class="big">길 가운데 나무 <em>252그루</em>가<br>공원과 녹지로 이사해요</p><p class="aig">이해를 돕는 예시예요</p></section>
+    <section class="card"><h2 class="h2">어디로 갔나요?</h2>
+      <ul class="trb">${to.map(([n, c]) => `<li><b>${esc(n)}</b><span><em>${c}</em>그루</span><i style="--w:${Math.round(c / to[0][1] * 100)}%"></i></li>`).join('')}</ul>
+      <p class="cap">나머지 ${left}그루는 옮긴 곳이 누리집에 적혀 있지 않아요.</p>
+      ${treeMore('to', '구간별로 자세히', TREES_CENTER.map(([g, r, n, t]) => `<div class="trk"><b>${r}</b><small>${g}</small><p>${gr(n)}</p><p class="to">${ico('arrow-right', 's')}<span>${gr(t)}</span></p></div>`).join(''))}</section>
+    <section class="card"><h2 class="h2">길가 나무는 절반 넘게 그대로예요</h2>
+      <div class="trp" role="img" aria-label="나무 10그루 가운데 7그루쯤은 그대로 있어요">${Array.from({ length: 10 }, (_, i) => `<svg viewBox="0 0 28 38" aria-hidden="true">${treeAt(14, 22, .6, i < 7 ? '#3E9B5F' : '#CBD5CF')}</svg>`).join('')}</div>
+      <p class="trl">10그루 중 <em>7그루쯤</em>은 그 자리에 있어요</p><p class="cap">그대로 둔 나무 ${num(stay[1])}그루 · ${stay[2]}</p>
+      <ul class="trt">${[['옮겨 심어요', '새 자리로 이사'], ['잠시 옮겨요', '임시 자리에서 지내요'], ['정리했어요', '상태가 나쁘던 나무']].map(([t, d], i) => `<li><b>${t}</b><span><em>${num(moved[i][1])}</em>그루</span><small>${d}</small></li>`).join('')}</ul>
+      ${treeMore('road', '어디로 옮기나요?', `<p>삼천동 리싸이클링에너지와 탄소산단으로 가요. 리싸이클링에너지 둘레에서는 바람을 막아 주는 숲이 돼요.</p>${ext(PAGES_SRC.street, '옮겨 심는 곳 지도')}`)}</section>
+    <section class="card"><h2 class="h2">이렇게 조심히 옮겨요</h2>
+      <ol class="trc">${[['뿌리 흙까지', '크게 떠요', '<circle cx="12" cy="6.5" r="4.5"/><path d="M12 7v7"/><path d="M5 14h14a7 7 0 0 1-14 0"/><path d="M9.5 17.200l1-1M13.500 17.200l1-1"/>'], ['가지를', '두 번 다듬어요', '<circle cx="6" cy="7" r="3"/><circle cx="6" cy="17" r="3"/><path d="M8.6 8.6 19 19M8.6 15.4 19 5"/>'], ['자른 자리에', '약을 발라요', '<path d="M12 3a12 12 0 0 0 8.5 3A12 12 0 0 1 12 21 12 12 0 0 1 3.5 6 12 12 0 0 0 12 3"/><path d="M12 9v6M9 12h6"/>']].map(([a, b, p], i) => `<li><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg></span><b>${a} <br>${b}</b></li>`).join('')}</ol>
+      ${treeMore('care', '옮기는 방법 자세히', steps(TREE_CARE.map(t => [t, ''])))}</section>
+    <section class="card"><h2 class="h2">시민과 함께 정했어요</h2><p class="mt">2024년부터 시민단체·전문가와 현장을 살피고 의견을 모았어요.</p>
+      ${treeMore('talk', '함께한 과정 보기', `${steps(TREE_TALK.map(([d, t]) => [t, d]))}<p class="sub mt">주관 ${TREE_GROUP.host}</p>`)}</section>
     <p class="cap">전주시 기린대로 BRT 누리집 '가로·중앙 녹지 이식 안내' · ${SRC.checked} 확인</p>
-  </div>`;
+  </div>`; };
 
 // 누르면 해당 글이나 원문으로 (밖으로 나가는 것은 새 창)
 const linkTo = h => /^http/.test(h) ? `href="${h}" target="_blank" rel="noopener"` : `href="${h}"`;
@@ -263,7 +287,7 @@ const NOTES = () => [
   ['#notice-road', 'alert-triangle', '1월 10일 밤 금암광장 차로 통제', '밤 10시 ~ 새벽 5시', 'y', true],
   [SRC.open, 'bus-stop', '임시 개통 2027년 2월 목표', '12월 8일 전주시 발표 · 뉴스핌 기사'],
   [SRC.jbrt, 'barrier-block', `공사·혼잡 구간 ${JAM.length}곳`, '전주시 BRT 누리집'],
-  ['#trees', 'tree', '중앙분리대 나무 252주 이사', '옮겨 심는 곳 보기']];
+  ['#trees', 'tree', '길 가운데 나무 252그루 이사', '어디로 갔는지 그림으로 보기']];
 pages.notice = arg => arg === 'road' ? `${topBar('공지사항', '#notice')}
   <div class="wrap"><section class="card"><img class="shot" src="ban-30915.webp" alt="지금 정류장을 그린 그림"><h2 class="big mt">1월 10일 밤<br>금암광장 차로 통제</h2><p class="sub">시연용 예시 글이에요. 실제 공지가 아니에요.</p>
     ${kv([['언제', '1월 10일 밤 10시 ~ 새벽 5시'], ['어디', '금암광장'], ['안내', '우회도로를 이용해 주세요']])}</section>
@@ -455,7 +479,7 @@ function onShow(page, arg) {
   if (page === 'map') { if (mapMode === 'now') roadLook().then(() => { if (location.hash === '#map' && document.activeElement?.tagName !== 'INPUT') render(true); }); }
   if (page === 'alerts' && S.log.some(x => !x.seen)) { S.log.forEach(x => { x.seen = true; }); save(); }
 }
-const foot = () => `<footer class="foot">브루미길 · 전주 기린대로 BRT 안내 (시연판)<br>공사 현황 출처: <a href="${SRC.jbrt}" target="_blank" rel="noopener">전주시 기린대로 BRT 누리집</a> · 전화 <a class="nb" href="tel:063-222-1000">063-222-1000</a><br>사진: 기린대로 정류장 현장 촬영 (2025.12)<br>동그라미 느낌표가 붙은 값은 추정이에요. '예시'라고 적힌 정보는 실제가 아니에요. 타기 전에 현장 표지판을 확인해 주세요.</footer>`;
+const foot = () => `<footer class="foot"><p>추정과 예시가 섞여 있어요. 타기 전에 현장 표지판을 확인해 주세요.</p><details data-tree="foot"${treeOpen.has('foot') ? ' open' : ''}><summary>자료와 문의</summary>브루미길 · 전주 기린대로 BRT 안내 (시연판)<br>공사 현황 출처: <a href="${SRC.jbrt}" target="_blank" rel="noopener">전주시 기린대로 BRT 누리집</a> · 전화 <a class="nb" href="tel:063-222-1000">063-222-1000</a><br>사진: 기린대로 정류장 현장 촬영 (2025.12)<br>동그라미 느낌표가 붙은 값은 추정이에요. '예시'라고 적힌 정보는 실제가 아니에요.</details></footer>`;
 function setBig(v) { S.big = v; save(); document.documentElement.classList.toggle('large', S.big); render(true); }
 
 addEventListener('hashchange', go);
