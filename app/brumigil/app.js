@@ -94,7 +94,7 @@ pages.home = () => {
   return `
   <section class="hero" aria-label="브루미 인사">
     <div class="scn" aria-hidden="true"><i class="l1"></i><i class="l2"></i><i class="l3"></i><i class="l4"></i></div>
-    <div class="bar"><span class="logo">전주버스ON</span>${sizeDot()}<a class="bell" href="#alerts" aria-label="알림">${ico('bell')}${S.log.some(x => !x.seen) ? '<i></i>' : ''}</a></div>
+    <div class="bar"><span class="logo"><img src="logo.svg" alt="" width="38" height="38"><img class="wm" src="wordmark.svg" alt="전주버스ON" width="156" height="28"></span>${sizeDot()}<a class="bell" href="#alerts" aria-label="알림">${ico('bell')}${S.log.some(x => !x.seen) ? '<i></i>' : ''}</a></div>
     <button class="hey" data-act="hey" aria-label="브루미에게 인사하기"><i class="spr walk"></i><i class="spr wave"></i></button>
     <a class="bub" href="${own ? '#mystop' : '#ask'}" aria-live="polite">${!own ? `<b>${heyHello()}</b>` : f ? `<b><em>${f.r}번</em>${firstBus(f.m) ? ' 첫차가' : '이'}<br> ${f.m < 1 ? '곧 도착해요!' : (farOff(f.m) ? busAt(f.m) : f.m + '분 뒤') + '에 와요!'}</b>` : `<b>${D ? '오늘 버스가<br> 모두 끝났어요' : '안녕하세요,<br> 브루미예요!'}</b>`}<small>${own ? '내 정류장 보기' : '눌러서 물어보세요'}</small><svg class="tail0" viewBox="0 0 44 26" aria-hidden="true"><path d="M14 0h30v2C34 5 24 16 1 25 11 17 15 9 14 0z" fill="currentColor"/></svg><svg class="tail" viewBox="0 0 16 16" aria-hidden="true"><rect width="16" height="16" rx="3" fill="currentColor"/></svg></a>
   </section>

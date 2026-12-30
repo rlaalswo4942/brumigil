@@ -12,7 +12,7 @@ const bigRow = ([to, i, t, d, k = '']) => { const tag = to[0] === '@' ? 'button'
 const homeBasic = pages.home;
 function homeBig() {
   const { my, a, can, list, name } = bigPick(), own = favOwn(), live = a.some(x => x.live), news = S.log.filter(x => !x.seen).length;
-  return `<header class="top bgt"><h1 class="logo"><img src="brumi-front.webp" alt="">전주버스ON</h1><div class="act">${sizeDot()}</div></header>
+  return `<header class="top bgt"><h1 class="logo"><img src="logo.svg" alt="" width="40" height="40"><img class="wm" src="wordmark.svg" alt="전주버스ON" width="134" height="24"></h1><div class="act">${sizeDot()}</div></header>
   <div class="wrap bgh">
     <section class="card" aria-labelledby="h-next">
       <p class="sub">${own ? '내 정류장' : '아직 내 정류장을 안 골랐어요'}</p>

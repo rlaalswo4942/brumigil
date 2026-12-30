@@ -556,3 +556,7 @@ html.large .next .dep b,html.large .next .main b{min-width:0;overflow-wrap:anywh
 .hero.hi .bub.go small:after{content:"";width:calc(6*var(--u));height:calc(6*var(--u));margin:1px calc(2*var(--u)) 0 calc(3*var(--u));border:solid currentColor;border-width:calc(1.8*var(--u)) calc(1.8*var(--u)) 0 0;transform:rotate(45deg)}
 /* 승차 알림: 첫 화면에서는 버스 카드 위에 놓여요 */
 .hero+.ridec{margin:calc(-26*var(--u)) calc(16*var(--u)) 0;padding:calc(18*var(--u));position:relative;z-index:4}.ridec+.next{margin-top:calc(12*var(--u))}.ridec .big{line-height:1.4}.ac .opts{margin-top:calc(10*var(--u))}
+.hero .logo img{width:calc(32*var(--u));height:calc(32*var(--u));border-radius:22%;flex:none}
+.hero .logo,.top .logo{font-family:"Pretendard Logo","Pretendard Variable",Pretendard,"Apple SD Gothic Neo","Noto Sans KR",sans-serif}
+.hero .logo img.wm{width:auto;height:calc(28*var(--u));border-radius:0}.hero .logo>img:first-child{width:calc(38*var(--u));height:calc(38*var(--u))}
+@media (max-width:374px){.hero .logo img.wm{height:calc(22*var(--u))}.hero .logo>img:first-child{width:calc(32*var(--u));height:calc(32*var(--u))}}

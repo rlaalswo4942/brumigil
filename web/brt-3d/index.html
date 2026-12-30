@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>기린대로 BRT 체험</title>
 <meta name="claude:search" content="전주 기린대로 BRT 조감도를 바탕으로 만든 3D 체험 공간. 거리를 걸어 횡단보도를 건너고 중앙정류장에서 버스를 타거나, 버스·승용차를 운전하며 버스 전용 신호를 익힌다. 마스코트 브루미가 걸을 때는 다음 갈 곳에서 기다리고 차에는 같이 타며 말풍선으로 할 일을 알려 준다. 360도로 둘러보는 시뮬레이터이며 흰 안내 카드와 진초록 버튼, 전주버스ON 이름표가 보인다. 실제 전주 사진으로 만든 외벽과 보도블록, 사람 모델, 도로 표지판이 있다. BRT simulator, 3D street view.">
-<link rel="icon" href="a/brumi.webp">
+<link rel="icon" href="a/logo.svg" type="image/svg+xml">
 <link rel="preload" as="script" href="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js">
 <link rel="preload" as="image" type="image/avif" href="a/poster_p.avif" media="(orientation:portrait)">
 <link rel="preload" as="image" type="image/avif" href="a/poster_l.avif" media="(orientation:landscape)">
@@ -20,6 +20,7 @@ var PRE = (function () {
 </script>
 <style>
 /* 페이지에 나오는 글자만 남긴 글꼴. 본문은 Pretendard, 표지판은 IBM Plex Sans KR, 간판은 Do Hyeon 에서 뽑았다 (a/font/OFL.txt) */
+@font-face{font-family:"Pretendard Logo";src:url(a/font/logo.woff2) format("woff2");font-weight:45 920;font-display:swap}
 @font-face{font-family:"BRT UI";src:url(a/font/ui.woff2) format("woff2");font-weight:400 800;font-display:swap}
 @font-face{font-family:"BRT Sign";src:url(a/font/sign5.woff2) format("woff2");font-weight:500;font-display:swap}
 @font-face{font-family:"BRT Sign";src:url(a/font/sign7.woff2) format("woff2");font-weight:700;font-display:swap}
@@ -36,7 +37,7 @@ button,a{font:inherit;-webkit-tap-highlight-color:transparent}button{cursor:poin
 h1,h2{font-weight:700;line-height:1.3;letter-spacing:-.02em;margin:0;text-wrap:balance}
 /* 시작 화면 */
 #menu{position:fixed;inset:0 auto 26px 0;width:min(440px,100%);background:var(--card);border-right:1px solid var(--line);padding:16px 26px 8px;overflow-y:auto;display:flex;flex-direction:column;gap:10px}#menu>*{flex:none}
-.logo{display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink);line-height:1.25}.logo img{width:44px;height:auto}.logo b{display:block;font-size:19.5px;color:var(--brand)}.logo small{display:block;font-size:13px;color:var(--sub)}
+.logo{display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink);line-height:1.25}.logo img{width:44px;height:auto;border-radius:22%}.logo b{display:block;font-size:19.5px;color:var(--brand)}.logo img.wm{display:block;width:auto;height:21px;border-radius:0;margin:0 0 3px}.logo b,.logo small{font-family:"Pretendard Logo","Pretendard Variable",Pretendard,"Apple SD Gothic Neo","Noto Sans KR",sans-serif}.logo small{display:block;font-size:11.5px;color:var(--sub)}
 #menu h1{font-size:30px;margin-top:4px;white-space:nowrap}#menu p{margin:0;color:var(--sub)}
 #menu #by b{color:var(--brand)}
 #roles{display:grid;gap:10px}
@@ -129,7 +130,7 @@ h1,h2{font-weight:700;line-height:1.3;letter-spacing:-.02em;margin:0;text-wrap:b
 <p id="load" role="status">거리를 준비하는 중</p>
 
 <main id="menu">
-  <a class="logo" href="https://rlaalswo4942.github.io/brumigil/web/" target="_blank" rel="noopener"><img src="a/brumi.webp" alt="" width="44" height="44"><span><b>전주버스ON</b><small>전주 기린대로 BRT 안내</small></span></a>
+  <a class="logo" href="https://rlaalswo4942.github.io/brumigil/web/" target="_blank" rel="noopener"><img src="a/logo.svg" alt="" width="44" height="44"><span><b><img class="wm" src="a/wordmark.svg" alt="전주버스ON" width="117" height="21"></b><small>전주 기린대로 BRT 안내</small></span></a>
   <h1>기린대로 BRT 미리 타보기</h1>
   <p id="by"><b>전주시 조감도를 바탕으로 제작했어요.</b> <span class="pc">거리로 들어가 버스 전용 신호를 직접 겪어 보세요.</span></p>
   <div id="roles">
