@@ -16,14 +16,14 @@ const signIn = a => { S.user = { name: a.name, ...(a.id ? { id: a.id } : { via: 
 const toStep = (to, page) => { setTimeout(() => location.replace(to)); return pages[page](); }; // 앞 단계를 건너뛰고 들어오면 돌려보내요
 const field = (id, label, type = 'text', ph = '', extra = '') => `<label class="fl" for="${id}">${label}</label><div class="fwrap"><input class="field" id="${id}" type="${type}" placeholder="${ph}" ${extra}>${type === 'password' ? `<button type="button" class="eye" data-act="pwshow" data-for="${id}" aria-label="비밀번호 보기">${ico('eye', 's')}</button>` : ''}</div>`;
 const stepBar = n => `<div class="jstep" aria-label="가입 ${n}/3단계">${[1, 2, 3].map(i => `<i class="${i <= n ? 'on' : ''}"></i>`).join('')}<span>${n} / 3</span></div>`;
-const demoNote = '<p class="cap demo">시연판이라 가입한 내용은 이 기기에만 남아요</p>';
+const demoNote = '<p class="cap demo">시연판이라 이 기기에만 저장돼요</p>';
 
 pages.login = () => (joinData.via = '', `<div class="login lgn">
-    <div class="hel-t"><a class="back" href="#menu" aria-label="뒤로">${ico('chevron-left', 'l')}</a><a class="hel-s" href="#home">둘러보기</a></div>
-    <div class="lgn-a"><i class="spr wave" aria-hidden="true"></i><h1>반가워요!<br>로그인해 주세요</h1><p>내 정류장과 알림을 이어서 쓸 수 있어요</p></div>
+    <div class="hel-t"><a class="back" href="#menu" aria-label="뒤로">${ico('chevron-left', 'l')}</a><a class="hel-s" href="#home">가입 없이 보기</a></div>
+    <div class="lgn-a"><i class="spr wave" aria-hidden="true"></i><h1>반가워요!<br>로그인해 주세요</h1><p>내 정류장과 알림을 이 기기에 저장해요</p></div>
     <div class="lgn-b"><div class="social">${SOCIAL.map(([k, t]) => `<button class="sb ${k}" data-act="social" data-k="${k}">${LOGO[k]}<span>${t}</span></button>`).join('')}</div>
       <p class="lgn-l"><a href="#login-id">아이디로 로그인</a><i></i><a href="#join-1">아이디로 가입</a></p>
-      <p class="cap demo">시연판이라 가입한 내용은 이 기기에만 남아요</p></div>
+      <p class="cap demo">시연판이라 이 기기에만 저장돼요</p></div>
   </div>`);
 
 pages['login-id'] = () => `${topBar('아이디로 로그인', '#login')}

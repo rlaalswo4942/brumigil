@@ -1,3 +1,0 @@
-import { T, I, icon } from '../lib/ui.js';
-import { C } from '../lib/store.js';
-export default { html: () => `<div class="wrap"><h2>${T('brt.crossTitle')}</h2><div class="card two"><div class="cz"><i class="zebra" aria-hidden="true"></i><p class="fromto"><small>${T('brt.cross.was')}</small>${icon('arrow-right', 22)}<span class="sr">에서</span><b>${T('brt.cross.now')}</b></p></div><div><p>${T('brt.cross.lead')}</p><p class="note2">${icon('help-circle', 20)}<span>${T('brt.cross.unknown')}</span></p></div></div><ol class="how">${C.brt.cross.how.map((_, i) => `<li>${I(`brt.cross.how.${i}.0`, 26)}<span>${T(`brt.cross.how.${i}.1`)}</span></li>`).join('')}</ol><a class="more" href="#map" data-act="map-cross">${T('brt.cross.btn')}${icon('chevron-right', 18)}</a></div>` };

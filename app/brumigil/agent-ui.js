@@ -16,7 +16,7 @@ let roadFar = false;
 const noBusHour = () => nowMin() < 330;
 async function roadStop(id) {
   if (noBusHour()) return null;
-  try { await needCity(); const i = cityOf(id); if (i < 0) return null; roadFar = true; const d = await BrumiLive.ask(i, ''); return Date.now() - d.at > 180000 ? null : d.list.map(([std, sec, stops]) => ({ std: String(std), no: CITY.routes[d.route.indexOf(std)]?.[0] || '', sec, stops })); } catch { return null; }
+  try { await needCity(); const i = cityOf(id); if (i < 0) return null; roadFar = true; const d = await BrumiLive.ask(i, ''); return Date.now() - d.at > 180000 ? null : Object.assign(d.list.map(([std, sec, stops]) => { const r = CITY.routes[d.route.indexOf(std)]; return { std: String(std), no: r?.[0] || '', to: r?.[1] || '', low: null, sec, stops }; }).filter(x => x.no), { at: d.at }); } catch { return null; }
 }
 async function roadLook(want = () => true, force = false) {
   if (!D || !DET) return;
@@ -93,7 +93,7 @@ const optMin = o => span(o.at - (o.walk || 0), o.get);
 const dayOf = r => r.tomorrow ? '내일 ' : '';
 const optList = r => r.opts.length < 2 ? '' : `<h3 class="h3">다른 버스</h3><div class="opts">${r.opts.map((o, i) => i === r.sel ? '' : `<button type="button" class="rr" data-act="optsel" data-i="${i}">${ride(o.no, nameOf(o.id), dayOf(r) + rideLine(o), optMin(o))}</button>`).join('')}</div>`;
 // 지도에서 찾은 뒤: 상자 바로 아래에서 버스·운전을 골라요
-const tripModes = () => `<div class="mchips" role="group" aria-label="무엇으로 가세요?">${[['bus', '버스 타요', 'bus'], ['car', '운전해요', 'road']].map(([k, l, i]) => `<button type="button" data-act="tripas" data-k="${k}" aria-pressed="${T.as === k}">${ico(i, 's')}${l}${k === 'bus' && T.res?.opts[0] ? ` ${optMin(T.res.opts[T.res.sel])}분` : ''}</button>`).join('')}</div>`;
+const tripModes = () => `<div class="mchips" role="group" aria-label="무엇으로 가세요?">${[['bus', '버스', 'bus'], ['car', '운전', 'road']].map(([k, l, i]) => `<button type="button" data-act="tripas" data-k="${k}" aria-pressed="${T.as === k}">${ico(i, 's')}${l}${k === 'bus' && T.res?.opts[0] ? ` ${optMin(T.res.opts[T.res.sel])}분` : ''}</button>`).join('')}</div>`;
 const kakao = (A, B, by = 'car', via) => `https://map.kakao.com/link/by/${by}/${[A, via, B].filter(Boolean).map(p => `${encodeURIComponent(p.name)},${p.lat.toFixed(5)},${p.lng.toFixed(5)}`).join('/')}`;
 // 막히는 구간을 돌아가는 길 위의 한 점. 카카오맵만 열면 막혀도 기린대로로 안내할 수 있어서, 경유지로 넣어 그 길을 지나게 해요
 function viaOf(r) {
@@ -157,32 +157,34 @@ function tripParts(r, as) {
   return [seg + (o ? rideMain(o, r) : `<p class="lead2">${esc(talk('nobus'))}</p><p class="sub">바로 가거나 한 번 갈아타는 버스가 없어요.</p>`) + (location.hash === '#map' && n > 0 ? `<button type="button" class="omore" data-act="sheettoggle">다른 버스 ${n}개${ico('chevron-right', 's')}</button>` : ''),
     `${optList(r)}${strip}<div class="via">${link('g', kakao(r.A, r.B, 'traffic'), '카카오맵')}${r.bus ? `<button class="btn s" data-act="tripalert">${ico('bell-ringing', 's')}출근 알림</button>` : ''}</div>${more([...(r.bus ? busMore(r) : r.tr ? ['시간표로 계산한 길이에요. 갈아탈 때 5분 넘게 여유를 뒀어요'] : []), seen, out])}`];
 }
+// 출발 칸: 처음엔 '내 정류장'. 지우면(T.none) 빈칸으로 두고 '출발할 곳'을 물어요. 말없이 내 정류장으로 돌아가지 않아요
+const fromVal = () => T.none ? '' : T.from || '내 정류장', MINE_BTN = () => `<button type="button" class="mfm" data-act="frommine" aria-label="내 정류장에서 출발">${ico('star', 's')}<span>내 정류장</span></button>`;
 const tripResult = (r, as) => `<section class="card res" aria-live="polite"><p class="sub">${esc(r.A.name)} → ${esc(r.B.name)}</p>${tripParts(r, as).join('')}</section>`;
 const LOOK = [['가는 길 찾기', '출발지와 도착지에서 가까운 정류장을 찾아요'], ['막히는 곳 보기', '지금 달리는 버스가 얼마나 느린지 봐요'], ['알려 주기', '어디서 탈지, 어디로 돌아갈지 알려 줘요']];
 const QUICK = ['전북대학교', '한옥마을', '금암광장', '전주시청'];
 pages.trip = () => {
-  return `${topBar('길 살펴보기', '#home', `<a class="pill" href="#agent">${ico('settings', 's')}설정</a>`)}
+  return `${topBar('길 찾기', '#home', `<a class="pill" href="#agent">${ico('settings', 's')}설정</a>`)}
   <div class="wrap">
     <form class="card tripf" data-act="trip">
-      <div class="ft"><label for="tf"><i class="a"></i><span class="sr">출발</span></label><input id="tf" data-act="tripin" data-k="from" value="${esc(T.from || '내 정류장')}" autocomplete="off" aria-label="어디서 출발하세요?">
+      <div class="ft"><label for="tf"><i class="a"></i><span class="sr">출발</span></label><input id="tf" data-act="tripin" data-k="from" value="${esc(fromVal())}" placeholder="출발할 곳" autocomplete="off" aria-label="어디서 출발하세요?">${MINE_BTN()}
       <button type="button" class="swap" data-act="tripswap" aria-label="출발과 도착 바꾸기">${ico('arrows-exchange', 's')}</button>
       <label for="tt"><i class="b"></i><span class="sr">도착</span></label><input id="tt" data-act="tripin" data-k="to" value="${esc(T.to)}" placeholder="어디까지 가세요?" autocomplete="off" aria-label="어디까지 가세요?"></div>
       ${T.to ? '' : `<div class="chips mt">${QUICK.map(q => `<button type="button" class="chip" data-act="tripto" data-q="${q}">${q}</button>`).join('')}</div>`}
       ${T.res && !T.busy ? '' : `<div class="mt">${asSeg()}</div>`}
       ${T.err ? `<p class="warn mt" role="alert">${ico('alert-triangle', 's')}${esc(T.err)}</p>` : ''}
-      <button class="btn p mt"${T.busy ? ' disabled' : ''}>${ico('sparkles', 's')}브루미가 살펴보기</button>
+      <button class="btn p mt"${T.busy ? ' disabled' : ''}>길 찾기</button>
     </form>
     ${T.busy ? `<section class="card" aria-live="polite">${thinker('브루미가 생각 중이에요')}${steps(LOOK, T.busy - 1)}</section>` : ''}
     ${T.res && !T.busy ? restyleHtml(tripResult(T.res, T.as)) + (T.res.trip ? `${mapBox(tripMap(T.res))}${T.as === 'car' ? mapLegend() : ''}` : '') : ''}
-    ${!T.res && !T.busy ? `<section class="card"><h2 class="h2">한 번에 살펴봐요</h2><ol class="trc">${[['map-pin', '가는 길'], ['road', '막히는 곳'], ['bus', '탈 버스']].map(([i, t]) => `<li><span>${ico(i)}</span><b>${t}</b></li>`).join('')}</ol></section>` : ''}
   </div>`;
 };
 async function runTrip() {
+  if (T.none) { T.res = null; T.err = ''; if (T.to.trim()) toast('어디서 출발하는지 골라 주세요'); T.pick = 0; render(true); return $(location.hash === '#trip' ? '#tf' : '#mf')?.focus(); }
   T.err = ''; let A = placeOf(T.from || '내 정류장'), B = placeOf(T.to);
   if (D && !CITY && T.to.trim() && (!A || !B)) { toast('정류장을 찾고 있어요'); await cityWait(6000); A = placeOf(T.from || '내 정류장'); B = placeOf(T.to); }
   if (!D) T.err = '버스 정보를 불러오지 못했어요. 잠시 뒤 다시 눌러 주세요';
   else if (!T.to.trim()) T.err = '어디까지 가는지 적어 주세요';
-  else if (!A || !B) T.err = `"${!A ? T.from || '내 정류장' : T.to}"을(를) 못 찾았어요. 가까운 정류장 이름으로 적어 주세요`;
+  else if (!A || !B) T.err = `'${!A ? T.from || '내 정류장' : T.to}' 대신 가까운 정류장 이름을 적어 주세요`;
   else if (A.name === B.name) T.err = '출발과 도착이 같아요';
   else if ((A.city != null || B.city != null) && farM(A.lat, A.lng, B.lat, B.lng) < 700) T.err = `가까워서 걸어가는 편이 빨라요 (약 ${mText(farM(A.lat, A.lng, B.lat, B.lng))})`;
   if (T.err) { T.res = null; return render(true); }
@@ -194,9 +196,9 @@ async function runTrip() {
 function fromTo(q) { const m = String(q).match(/^\s*(.{2,14}?)에서\s*(.{2,14}?)(?:까지|으로|로|에)?\s*(?:가는|가려|가고|갈|가$|버스|어떻게|어케|몇 ?번|$)/); if (!m || /타던|내리|타는/.test(m[2])) return null; const A = placeOf(m[1]), B = placeOf(m[2]); return A && B && A.name !== B.name ? [A, B] : null; }
 // 지도 화면: 장소를 찾으면 고른 출발지에서 그곳까지 바로 살펴봐요
 const tripMap = r => ({ ...(p => ({ trip: p ? null : r.trip, path: p }))(T.as === 'car' && !r.city ? null : busPath(r)), dir: r.trip ? r.dir : null, pins: [{ ...r.A, label: r.A.mine ? '내 정류장' : r.A.name.slice(0, 8) }, { ...r.B, label: r.B.mine ? '내 정류장' : r.B.name.slice(0, 8), kind: 'to' }] });
-const mapSearch = () => `<form class="msearch" data-act="mapfind" role="search"><span class="mfr"><label for="mf" class="mfl">출발</label><input id="mf" data-act="tripin" data-k="from" value="${esc(T.from || '내 정류장')}" placeholder="내 정류장" autocomplete="off" enterkeyhint="search"><button type="button" class="mx" data-act="tripswap" aria-label="출발과 도착 바꾸기">${ico('arrows-exchange', 's')}</button></span><label for="mq" class="mfl b">도착</label><input id="mq" data-act="tripin" data-k="to" value="${esc(T.to)}" placeholder="어디로 가세요?" autocomplete="off" enterkeyhint="search">${T.res || T.to ? `<button type="button" class="mx" data-act="tripclear" aria-label="지우기">${ico('x', 's')}</button>` : ''}<button class="mgo${T.pick || T.res ? ' sr' : ''}">찾기</button></form>${T.err ? `<p class="warn" role="alert">${ico('alert-triangle', 's')}${esc(T.err)}</p>` : ''}`;
-const asSeg = () => `<div class="seg seg2" role="group" aria-label="무엇으로 가세요?">${[['bus', '버스 타요', 'bus'], ['car', '운전해요', 'road']].map(([k, l, i]) => `<button type="button" data-act="tripas" data-k="${k}" aria-pressed="${T.as === k}"><span class="row" style="justify-content:center;gap:6px">${ico(i, 's')}${l}</span></button>`).join('')}</div>`;
-// 버스 타요 / 운전해요를 바꿀 때: 지도와 나머지 화면은 그대로 두고 안내 칸만 갈아 끼워요 (전에는 지도 그림까지 다시 만들어 버벅였어요)
+const mapSearch = () => `<form class="msearch" data-act="mapfind" role="search"><span class="mfr"><label for="mf" class="mfl">출발</label><input id="mf" data-act="tripin" data-k="from" value="${esc(fromVal())}" placeholder="출발할 곳" autocomplete="off" enterkeyhint="search">${MINE_BTN()}<button type="button" class="mx" data-act="tripswap" aria-label="출발과 도착 바꾸기">${ico('arrows-exchange', 's')}</button></span><label for="mq" class="mfl b">도착</label><input id="mq" data-act="tripin" data-k="to" value="${esc(T.to)}" placeholder="어디로 가세요?" autocomplete="off" enterkeyhint="search">${T.res || T.to ? `<button type="button" class="mx" data-act="tripclear" aria-label="지우기">${ico('x', 's')}</button>` : ''}<button class="mgo${T.pick || T.res ? ' sr' : ''}">찾기</button></form>${T.err ? `<p class="warn" role="alert">${ico('alert-triangle', 's')}${esc(T.err)}</p>` : ''}`;
+const asSeg = () => `<div class="seg seg2" role="group" aria-label="무엇으로 가세요?">${[['bus', '버스', 'bus'], ['car', '운전', 'road']].map(([k, l, i]) => `<button type="button" data-act="tripas" data-k="${k}" aria-pressed="${T.as === k}"><span class="row" style="justify-content:center;gap:6px">${ico(i, 's')}${l}</span></button>`).join('')}</div>`;
+// 버스 / 운전을 바꿀 때: 지도와 나머지 화면은 그대로 두고 안내 칸만 갈아 끼워요 (전에는 지도 그림까지 다시 만들어 버벅였어요)
 function asSwap() {
   const main = $('#main'), sheet = main.querySelector('.msheet'), res = main.querySelector('.res'), was = motionBefore(main), at = document.activeElement?.dataset?.act === 'tripas';
   if (sheet) sheet.innerHTML = mapSheet(); else if (res && T.res) res.outerHTML = restyleHtml(tripResult(T.res, T.as)); else if (!main.querySelector('.tripf')) return render(true);
@@ -337,11 +339,11 @@ pages.agent = () => {
   </div>`;
 };
 function tripCard() {
-  return `<section class="card tripc"><div class="row"><span class="aic g">${ico('route', 's')}</span><b class="sub grow">길 살펴보기</b></div><p class="big mt">어디까지 가세요?</p><p class="sub">막히는지 보고 탈 곳과 돌아가는 길을 알려 드려요</p>
+  return `<section class="card tripc"><div class="row"><span class="aic g">${ico('route', 's')}</span><b class="sub grow">길 찾기</b></div><p class="big mt">어디까지 가세요?</p><p class="sub">막히는지 보고 탈 곳과 돌아가는 길을 알려 드려요</p>
     <a class="fakein mt" href="#trip">${ico('map-pin', 's')}<span class="grow">도착할 곳 적기</span>${ico('chevron-right', 's')}</a><div class="chips mt">${QUICK.map(q => `<button class="chip" data-act="tripto" data-q="${q}">${q}</button>`).join('')}</div></section>`;
 }
 
-Object.assign(TABS, { trip: '#map', agent: '#menu' }); Object.assign(TITLES, { trip: '길 살펴보기', agent: '브루미 설정' });
+Object.assign(TABS, { trip: '#map', agent: '#menu' }); Object.assign(TITLES, { trip: '길 찾기', agent: '브루미 설정' });
 AC.road = ['route', '지금 도로', 'o'];
 document.addEventListener('click', e => {
   const t = e.target.closest('[data-act]'), a = t?.dataset.act; if (!a || ['INPUT', 'FORM'].includes(t.tagName)) return;
@@ -349,7 +351,7 @@ document.addEventListener('click', e => {
   if (a === 'secinfo') $('.mapp') && marks.has('sec:' + t.dataset.i) ? markPick('sec:' + t.dataset.i) : secSheet(+t.dataset.i); // 지도에서는 먼저 확대
   if (a === 'secgo') { byeSheet(); T.as = 'car'; T.res = null; T.to = ''; T.pick = 0; mapMode = 'now'; MV = null; sheetUp = true; sheetLow = false; if (location.hash === '#map') render(true); else location.hash = '#map'; }
   if (a === 'tripas' && T.as !== t.dataset.k) { T.as = t.dataset.k; asSwap(); }
-  if (a === 'tripswap' && !T.to.trim() && !(T.from || '').trim()) toast('도착지를 먼저 적어 주세요'); else if (a === 'tripswap') { [T.from, T.to] = [T.to || '내 정류장', T.from || '내 정류장']; T.from = T.from === '내 정류장' ? '' : T.from; T.res = null; if (location.hash === '#map' && T.to.trim()) runTrip(); else render(true); }
+  if (a === 'tripswap' && !T.to.trim() && !(T.from || '').trim()) toast('도착지를 먼저 적어 주세요'); else if (a === 'tripswap') { const was = fromVal(); T.none = +!T.to.trim(); [T.from, T.to] = [T.to === '내 정류장' ? '' : T.to, was]; T.res = null; if (location.hash === '#map' && T.to.trim()) runTrip(); else render(true); }
   if (a === 'tripto') { T.to = t.dataset.q; if (location.hash !== '#trip') location.hash = '#trip'; setTimeout(runTrip); }
   if (a === 'mapgo') { T = { ...T, to: t.dataset.q }; sheetUp = false; runTrip(); }
   if (a === 'tripalert') { const r = T.res, p = r && agPlan(D.stops[r.bus.id] ? { ids: [r.bus.id] } : r.A, r.B, S.agent?.arrive || '09:00'); if (p) { agStart(p); agSet(); } else if (r) toast(talk('noway')); }
@@ -358,13 +360,14 @@ document.addEventListener('click', e => {
   if (a === 'agoff') { S.agent = null; save(); closeSheet(); render(true); toast('출근 알림을 껐어요'); }
   if (a === 'cfg') { const v = t.dataset.v; S.cfg = { ...S.cfg, [t.dataset.k]: /^\d+$/.test(v) ? +v : v }; save(); applyCfg(); render(true); }
   if (a === 'cfgreset') { S.cfg = {}; save(); applyCfg(); render(true); toast('처음 설정으로 돌렸어요'); }
-  if (a === 'tripclear') { NEAR = null; T = { ...T, from: '', to: '', pick: 0, res: null, err: '' }; MV = null; render(true); }
+  if (a === 'tripclear') { NEAR = null; T = { ...T, from: '', to: '', none: 0, pick: 0, res: null, err: '' }; MV = null; render(true); }
+  if (a === 'frommine') { T = { ...T, from: '', none: 0, res: null, err: '' }; if (T.to.trim()) runTrip(); else render(true); }
   if (a === 'relook') { const h = location.hash; if (h === '#map') roadLook(undefined, true).then(() => render(true)); else lookMine(true); toast('다시 확인하고 있어요'); }
 });
-document.addEventListener('input', e => { if (e.target.dataset.act === 'tripin') { if (T.res) T.pick = 1; T[e.target.dataset.k] = e.target.value; T.res = null; } });
+document.addEventListener('input', e => { if (e.target.dataset.act === 'tripin') { if (T.res) T.pick = T.old = 1; T[e.target.dataset.k] = e.target.value; if (e.target.dataset.k === 'from') T.none = +!e.target.value.trim(); T.res = null; } });
 // 지도에서 출발지나 도착지를 바꾸면 바로 다시 찾아요
-document.addEventListener('focusin', e => { if (e.target.matches?.('.msearch input')) e.target.select(); });
-document.addEventListener('change', e => { if (e.target.matches?.('.msearch input') && T.pick && T.to.trim() && !T.busy) { if (T.from.trim() === '내 정류장') T.from = ''; setTimeout(() => { if (!T.busy) runTrip(); }); } });
+document.addEventListener('focusin', e => { if (e.target.matches?.('[data-act=tripin]')) e.target.select(); });
+document.addEventListener('change', e => { if (e.target.matches?.('.msearch input') && T.pick && !T.none && T.to.trim() && !T.busy) { if (T.from.trim() === '내 정류장') T.from = ''; setTimeout(() => { if (!T.busy) runTrip(); }); } });
 document.addEventListener('submit', e => {
   const a = e.target.dataset.act;
   if (a === 'trip' || a === 'mapfind') { e.preventDefault(); if (a === 'mapfind') { const ft = fromTo(T.to); if (ft) [T.from, T.to] = [ft[0].name, ft[1].name]; document.activeElement?.blur(); } if (!T.busy) runTrip(); }

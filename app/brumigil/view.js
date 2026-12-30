@@ -119,7 +119,7 @@ function stopSheet(name) {
   const next = ids.flatMap(passes).filter(x => x.m >= now).sort((a, b) => a.m - b.m).filter(x => !seen.has(x.r.no + x.r.to) && seen.add(x.r.no + x.r.to)).slice(0, 4), ph = ids.find(shotOf);
   const pick = c ? `<button class="btn p mt" data-act="pickstop" data-n="${c.n}">${isFav(c.n) ? '내 정류장이에요 · 보기' : '내 정류장에 담기'}</button>` : '';
   sheet(esc(name), `${shotBox(ph)}${kv([['가까운 곳', esc([...new Set(ids.flatMap(id => nameParts(D.stops[id][0])))].slice(0, 3).join(' · '))], c ? ['개통 뒤', `길 가운데 ${c.n}번이 가장 가까워요${est('pos')}`] : ['위치', '기린대로 밖 정류장']])}${pick}<h3 class="h3 mt2">오는 버스 <span class="tag">시간표 추정</span></h3>${next.map(x => depRow({ r: x.r.no, d: x.r.to + ' 방향', low: null, m: Math.round(x.m - now) })).join('') || '<p class="sub mt">오늘은 더 오는 버스가 없어요.</p>'}
-    <button class="btn s mt" data-act="tripto2" data-q="${esc(name)}">여기까지 가는 길 살펴보기</button><p class="cap mt">기린대로를 지나는 버스만 보여 드려요</p>`);
+    <button class="btn s mt" data-act="tripto2" data-q="${esc(name)}">여기로 가는 길 찾기</button><p class="cap mt">기린대로를 지나는 버스만 보여 드려요</p>`);
 }
 
 // ---------- 지도: 바뀌는 정류장과 건너는 곳 ----------

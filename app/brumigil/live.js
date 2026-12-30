@@ -43,7 +43,7 @@ async function lookArrivals(n, force) {
   const ids = roadside(n), old = ids.filter(id => Date.now() - (LV[id]?.t || 0) > (force ? 60000 : 300000));
   if (!old.length || liveBusy) return;
   liveBusy = true;
-  await Promise.all(old.map(async id => { LV[id] = { t: Date.now(), list: await lookStop(id) }; }));
+  await Promise.all(old.map(async id => { const list = await lookStop(id) || await roadStop(id); LV[id] = { t: list?.at || Date.now(), list }; })); // 폰 앱과 공개 사이트는 /api가 없어서 슈퍼베이스로 받아요
   while (Date.now() - favMove < 250) await new Promise(r => setTimeout(r, 120)); // 정류장을 미는 중이면 끝난 뒤에 그려요
   liveBusy = false; render(true);
 }

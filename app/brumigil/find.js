@@ -22,7 +22,7 @@ function findRow(name, k, q, from) {
 // 지도에서는 검색칸 아래를 가득 채우고, 길 살펴보기에서는 칸 바로 아래에 붙어요
 function findShow(el) {
   if (!D) return; const map = el.closest('.mapp'), to = el.dataset.k === 'to', v = el.value.trim(), q = v === '내 정류장' ? '' : v; findHide(); findEl = el;
-  const from = to ? placeOf(T.from || '내 정류장') : favOwn() ? myPlace() : null, rows = (l, k) => [...new Set(l)].map(n => findRow(n, k, q, from)).join('');
+  const from = to ? (T.none ? null : placeOf(T.from || '내 정류장')) : favOwn() ? myPlace() : null, rows = (l, k) => [...new Set(l)].map(n => findRow(n, k, q, from)).join('');
   const head = (t, on) => `<p class="ac-h"><b>${t}</b>${on && from ? `<small>${esc(from.name)}에서</small>` : ''}</p>`;
   let html = '';
   if (q) html = rows(placeHits(q), 'stop') + cityHits(q).map(x => `<li role="option" data-v="${esc(x.name)}" data-city="${x.id}"><i class="ac-i stop">${ico('bus-stop', 's')}</i><span class="ac-t"><b>${esc(cityName(x.id))}</b><span class="ac-b">${cityNos(x.id).slice(0, 3).map(n => `<em>${esc(n)}</em>`).join('')}</span></span></li>`).join('') || (q.length > 1 ? '<div class="ac-n"><img src="brumi-front.webp" alt=""><b>맞는 정류장이 없어요</b><small>이름을 짧게 적어 보세요</small></div>' : '');
@@ -36,13 +36,13 @@ function findShow(el) {
 }
 const findHide = () => { document.querySelectorAll('.acl').forEach(e => e.remove()); document.querySelectorAll('[data-act=tripin][aria-expanded=true]').forEach(e => e.setAttribute('aria-expanded', false)); };
 function findPick(el, name) {
-  const from = el.dataset.k === 'from', map = !!el.closest('.msearch'); T[el.dataset.k] = from && name === '내 정류장' ? '' : name; el.value = name; T.res = null; T.err = ''; findHide();
+  const from = el.dataset.k === 'from', map = !!el.closest('.msearch'); T[el.dataset.k] = from && name === '내 정류장' ? '' : name; if (from) T.none = 0; el.value = name; T.res = null; T.err = ''; findHide();
   if (T.to.trim() && map) { el.blur(); if (!T.busy) runTrip(); return; }
   if (from) { if (map) { T.pick = 1; render(true); } $(map ? '#mq' : '#tt')?.focus(); } else el.blur();
 }
 document.addEventListener('focusin', e => { if (isFind(e.target)) findShow(e.target); });
 document.addEventListener('input', e => { if (isFind(e.target)) findShow(e.target); });
-document.addEventListener('focusout', e => { if (isFind(e.target)) setTimeout(() => { if (!isFind(document.activeElement)) findHide(); }, 120); });
+document.addEventListener('focusout', e => { if (isFind(e.target)) setTimeout(() => { if (isFind(document.activeElement)) return; findHide(); if (T.none && T.old) { T.old = T.pick = 0; MV = null; render(true); } }, 120); });
 document.addEventListener('mousedown', e => { if (e.target.closest('.acl')) e.preventDefault(); }); // 목록을 누르는 동안 입력칸을 놓지 않게
 document.addEventListener('click', e => {
   const li = e.target.closest('.acl [role=option]'), t = e.target.closest('[data-act=nearmap],[data-act=nearfrom],[data-act=nearoff]');
@@ -94,4 +94,4 @@ function nearParts() {
   return [`<div class="row nrw-h"><p class="grow"><b>어디에서 탈까요?</b>${est('time')}</p><button class="ref" data-act="nearoff" aria-label="닫기">${ico('x', 's')}</button></div><div class="nrw-l">${l.slice(0, 2).join('')}</div>`, `<div class="nrw-l">${l.slice(2).join('')}</div>`];
 }
 // 주변 정류장을 누르면 출발지로 넣고, 가는 곳을 바로 적게 해요
-function nearFrom(n) { NEAR = null; MV = null; T = { ...T, from: n, pick: 1, res: null, err: '' }; if (T.to.trim()) return runTrip(); render(true); $('#mq')?.focus(); }
+function nearFrom(n) { NEAR = null; MV = null; T = { ...T, from: n, none: 0, pick: 1, res: null, err: '' }; if (T.to.trim()) return runTrip(); render(true); $('#mq')?.focus(); }

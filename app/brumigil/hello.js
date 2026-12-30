@@ -11,8 +11,8 @@ HELLO.forEach(([art, h, p, next], i) => {
   const k = helloHash(i).slice(1);
   pages[k] = () => (helloOn = true, `<div class="login hel">
     <div class="hel-t">${i ? `<a class="back" href="${helloHash(i - 1)}" aria-label="앞으로 돌아가기">${ico('chevron-left', 'l')}</a>` : '<span></span>'}<div class="hel-d" role="img" aria-label="${HELLO.length}장 중 ${i + 1}번째">${HELLO.map((_, x) => `<i class="${x === i ? 'on' : ''}"></i>`).join('')}</div>${next ? '<button class="hel-s" data-act="helloend" data-to="#home">건너뛰기</button>' : '<span></span>'}</div>
-    <h1>${h}</h1><p class="hel-p">${p}</p>
-    <div class="hel-a">${art || `<div class="hel-c" role="group" aria-label="글자 크기">${[[0, '보통'], [1, '크게']].map(([v, t]) => `<button data-act="setsize" data-v="${v}" aria-pressed="${+!!S.big === v}"><b style="font-size:${v ? 34 : 24}px">가</b><span>${t}</span></button>`).join('')}</div>
+    <h1>${h}</h1><p class="hel-p">${p}</p>${i ? '' : sizeBtn()}
+    <div class="hel-a">${art || `<div class="hel-c" role="group" aria-label="글자 크기">${SIZES.slice(1).map(([v, t], x) => `<button data-act="setsize" data-v="${v}" aria-pressed="${sizeShown() === v}"><b style="font-size:${[22, 28, 34][x]}px">가</b><span>${t}</span></button>`).join('')}</div>
       <a class="card row hel-f" href="#stops"><span class="ii y${favOwn() ? ' on' : ''}">${ico('star')}</span><span class="grow"><b>${favOwn() ? '내 정류장' : '내 정류장 고르기'}</b><br><small>${!favOwn() ? '자주 타는 곳에 별표를 눌러 주세요' : [...S.cities.map(c => nameParts(c.n)[0]), ...(S.own ? S.favs.map(n => nameParts(stopBy(n).near)[0]) : [])].slice(0, 2).join(', ')}${favCount() > 2 ? ` 외 ${favCount() - 2}곳` : ''}${favOwn() ? ' · 눌러서 바꾸기' : ''}</small></span>${ico('chevron-right')}</a>${nearBtn()}`}</div>
     ${next ? `<a class="btn p" href="${helloHash(i + 1)}">${next}</a>` : S.user ? '<button class="btn p" data-act="helloend" data-to="#home">다 봤어요</button>' : '<button class="btn p" data-act="helloend" data-to="#login">로그인·가입하고 시작</button><button class="btn g mt" data-act="helloend" data-to="#home">가입 없이 둘러보기</button>'}
     ${i || S.user ? '' : '<button class="hel-l" data-act="helloend" data-to="#login">이미 가입했어요</button>'}

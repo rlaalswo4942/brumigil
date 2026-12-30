@@ -59,7 +59,7 @@ function intent(q) {
   if (/분 전에|내릴 때|바뀌면 알려|소식 오면|알림/.test(s)) return 'alert';
   if (/(저상|낮은 ?)버스(는|가)? ?언제/.test(s)) return 'arrive';
   if (/휠체어|저상|유모차|엘리베이터|경사로|눈이 안|소리로|글씨|화장실|더울|지팡이/.test(s)) return 'access';
-  if (/개통|BRT가 뭐|좋아져|빨라져|나무|2월/.test(s)) return 'open';
+  if (/개통|완공|BRT가 뭐|좋아져|빨라져|나무|2월/.test(s)) return 'open';
   if (/공사|막힌|막혀|통제|우회|돌아가|시끄러운/.test(s)) return 'work';
   if (/^(지금(은)? ?)?(버스(는|를)? ?)?어디서 ?(타|탈)/.test(s) && !findPlace(s)) return 'walk';
   if (/건너|횡단|처음 타|어느 쪽|내리면 어디|계단|차도로|신호|의자 있|밝아|가운데 정류장(은|에|까지)? ?어떻게|타는 법/.test(s)) return 'walk';
@@ -122,7 +122,7 @@ function reply(q) {
   }
   if (t === 'open') {
     if (/BRT가 뭐|좋아져|빨라져/.test(q)) out = bot(card('open', `<p>BRT는 <b>버스만 다니는 길 가운데 차로</b>예요. 버스가 막히지 않고 제때 와요.</p>${kv([['정류장', '길 가운데 45곳'], ['횡단보도', '58곳 → 77곳'], ['버스 시간', '약 5분 줄어요 (전주시 예상)']])}`, { src: SRC_JB }), `<a href="#brt">${ico('info-circle', 's')}BRT 알아보기</a>` + A_SAY);
-    else if (/나무/.test(q)) out = bot(card('open', `<p>중앙분리대 나무 <em>252주</em>는 공원과 길가로 옮겨 심어요.</p>`, { src: SRC_JB }), `<a href="#trees">${ico('tree', 's')}나무 이사 정보</a>` + A_SAY);
+    else if (/나무/.test(q)) out = bot(card('open', `<p>중앙분리대 나무 <em>252그루</em>는 공원과 길가로 옮겨 심어요.</p>`, { src: SRC_JB }), `<a href="#trees">${ico('tree', 's')}나무 이사 정보</a>` + A_SAY);
     else out = bot(card('open', `<p>임시 개통은 <b>2027년 2월</b>이 목표예요.</p>${big(dday(), '일 남았어요')}<p class="cap">누리집에는 아직 2026년 12월로 적혀 있지만, 12월 8일 발표가 더 새로운 소식이에요.</p>`, { src: '전주시 12월 8일 발표' }), `<a href="#notice">${ico('speakerphone', 's')}공지 보기</a><button data-act="alerton" data-k="개통 소식" class="y">${ico('bell', 's')}소식 오면 알림</button>` + A_SAY);
   }
   if (t === 'access') {
@@ -130,7 +130,7 @@ function reply(q) {
     const tools = /글씨/.test(q) ? `<button data-act="setsize" data-v="1" class="y">${ico('text-size', 's')}글자 크게 켜기</button>` : /소리|눈이/.test(q) ? `<button data-act="sound" class="y">${ico('volume', 's')}답 소리로 듣기</button>` : `<a href="#mystop">${ico('wheelchair', 's')}${myC ? '정류장 보기' : '저상버스만 보기'}</a>`;
     out = bot(card('access', `<p>${/휠체어|유모차/.test(q) ? '네, 저상버스로 탈 수 있어요. 바닥이 낮고 경사판이 나와요.' : /글씨/.test(q) ? '글자를 18px 넘게 키울 수 있어요.' : /소리|눈이/.test(q) ? '답을 소리로 읽어 드릴 수 있어요.' : '이렇게 준비돼요.'}</p>${kv(rows)}`, { src: lowQ ? '전주시 저상버스 보유 현황 2026.9.30 기준' : SRC_JB }), tools + A_SAY);
   }
-  if (t === 'fare') out = bot(card('fare', `<p>요금과 갈아타기가 <b>바뀐다는 발표는 아직 없어요</b>.</p>${kv([['교통카드', '지금처럼 찍고 타요'], ['갈아타기', '지금 규칙 그대로 (발표 전)'], ['현금', '지금처럼 낼 수 있어요']])}`, { src: '12.28 기준 전주시 발표를 찾지 못했어요 · 바뀌면 알려 드려요' }), A_SAY);
+  if (t === 'fare') out = bot(card('fare', `<p>요금과 갈아타기가 <b>바뀐다는 발표는 아직 없어요</b>.</p>${kv([['교통카드', '지금처럼 찍고 타요'], ['갈아타기', '지금 규칙 그대로 (발표 전)'], ['현금', '지금처럼 낼 수 있어요']])}`, { src: '12.28 기준 전주시 발표를 찾지 못했어요 · 바뀌는지는 전주시에 물어봐 주세요' }), A_SAY);
   if (t === 'alert') {
     const what = /5분|분 전/.test(q) ? '버스 오기 5분 전' : /내릴 때/.test(q) ? '내릴 정류장 한 정거장 전' : /정류장 바뀌/.test(q) ? '내 정류장이 바뀔 때' : /공사/.test(q) ? '공사·통제 소식' : '꼭 필요한 알림만';
     out = bot(card('alert', `<p>${/줄여/.test(q) ? '알림을 꼭 필요한 것만 남길게요.' : `<b>${what}</b> 알려 드릴까요?`}</p><button class="arow" data-act="alerton" data-k="${what}" role="switch" aria-checked="false"><span class="grow"><b>${what}</b><small>${mine}</small></span><span class="sw"></span></button>`, { src: '시연판이라 실제 알림은 가지 않아요' }), `<a href="#alerts">${ico('bell', 's')}알림 모두 보기</a>` + A_SAY);
@@ -138,7 +138,7 @@ function reply(q) {
   if (t === 'family' && !myC) out = bot(card('family', `<p><b>개통 시 변경사항</b>을 카드 한 장으로 공유할 수 있어요.</p><div class="shprev" data-act="shareimg" data-n="${my.n}" data-k="family" role="button" aria-label="공유할 그림 미리 보기"><img src="brumi-front.webp" alt=""><div><b>${esc(stopWho(my.n)[0])} · 길 가운데 ${my.n}번</b><small>${esc(stopAddr(my.n))} (추정)</small></div><span>${ico('chevron-right', 's')}</span></div>`), A_SHARE(my.n, 'family') + `<a href="#family">${ico('users', 's')}가족 도움 모드</a>`);
   if (t === 'report') {
     if (/내가 말한|어떻게 됐/.test(q)) { const r = S.reports.at(-1); out = bot(card('report', r ? `<p><b>${esc(kindOf(r.kind)[1])} · ${r.stop}번</b></p>${steps([['접수', r.t], ['담당 확인', '안전 문제는 바로'], ['결과 알림', '']], 1)}` : '<p>아직 보내신 제보가 없어요.</p>', { src: '이 기기에 저장된 제보' }), `<a href="#report-mine">${ico('list-details', 's')}내 제보 보기</a>` + A_SAY); }
-    else { const g = guess(q); out = bot(card('report', `<p>이렇게 정리했어요. 맞으면 보내 주세요.</p>${kv([['종류', esc(kindOf(g.kind)[1])], ['위치', `${g.stop}번 ${esc(shortNear(stopBy(g.stop).near).split(' · ')[0])}`], ['내용', esc(q)]])}`, { src: '사진을 더하면 더 빨리 처리돼요' }), `<button data-act="repfrom" data-q="${esc(q)}" class="p">${ico('send', 's')}이대로 제보하기</button><a href="#report">${ico('camera', 's')}사진 더하기</a>`); }
+    else { const g = guess(q); out = bot(card('report', `<p>이렇게 정리했어요. 맞으면 보내 주세요.</p>${kv([['종류', esc(kindOf(g.kind)[1])], ['위치', `${g.stop}번 ${esc(shortNear(stopBy(g.stop).near).split(' · ')[0])}`], ['내용', esc(q)]])}`, { src: '시연판이라 전주시에는 가지 않아요' }), `<button data-act="repfrom" data-q="${esc(q)}" class="p">${ico('send', 's')}이대로 제보하기</button><a href="#report">${ico('camera', 's')}사진 더하기</a>`); }
   }
   if (t === 'clarify') {
     const opts = /시장/.test(q) ? [['모래내시장', '모래내시장 가려면 어디서 내려?'], ['남부시장', '남부시장 가려면 어떻게 가?'], ['다른 곳', '']] : /병원/.test(q) ? [['전북대병원', '전북대병원 가려면 어디서 내려?'], ['원대한방병원', '원대한방병원 가려면 어디서 내려?'], ['청담한방병원', '청담한방병원 가려면 어디서 내려?']] : /언제 와|언제 오/.test(q) ? [[myTag, '우리 정류장에 지금 오는 버스 뭐 있어?'], ['시청 가는 버스', '시청 가는 버스 언제 와?'], ['전북대 가는 버스', '전북대 쪽 가는 거 금방 와?']] : [[myTag, '내 정류장 어디로 바뀌어?'], ['시청', '시청 가려면 어디서 내려?'], ['한옥마을', '한옥마을 가려면 어떻게 가?']];
@@ -156,18 +156,21 @@ function suggest() {
   timeQ[0] = h >= 5 && h < 10 ? '9시까지 전북대 가야 해' : timeQ[0];
   return { label: `${timeQ[1]} · ${cityMine() ? cityFavName(cityMine()) : `${my.n}번 ${shortNear(my.near).split(' · ')[0]}`} 기준`, top: [[/전북대/.test(timeQ[0]) ? 'alert' : 'arrive', timeQ[0]], ['road', '시청에서 전북대 가는데 막혀?'], ['change', '내 정류장 어디로 바뀌어?'], ['walk', '길 가운데 정류장 어떻게 가?'], ['open', '언제 개통해?']] };
 }
+// 이야깃거리는 열 때마다 네 가지씩. 1분마다 다시 그려도 바뀌지 않게 골라 둔 것을 써요
+let talkNow = null; const talkPick = () => talkNow ||= heyMix(TALK_CHIPS).slice(0, 4);
 pages.ask = () => {
   const sg = suggest();
-  const hello = `<div class="bot"><span class="av"><img src="brumi-front.webp" alt=""></span><div class="bb hi1"><p><b>안녕하세요, 브루미예요.</b></p><p><span>전주 시민의 편의를 위해 태어난 버스 친구예요.</span> <span>노란 마이크를 누르고 편하게 말해 보세요.</span></p></div></div>`;
+  const hello = `<div class="bot"><span class="av"><img src="brumi-front.webp" alt=""></span><div class="bb hi1"><p><b>안녕하세요, 브루미예요.</b></p><p>마이크를 누르고 물어보세요.</p></div></div>`;
   const start = chat.length ? '' : `<section class="askstart"><div class="row"><p class="h3 grow">이렇게 물어보세요</p><span class="cap">${esc(sg.label)}</span></div>
-    ${sg.top.map(([k, q]) => `<button class="qrow" data-act="askq" data-q="${esc(q)}"><span class="aic g">${ico(QCATS.find(c => c[0] === k)[2], 's')}</span><span class="grow">${esc(q)}</span>${ico('chevron-right', 's')}</button>`).join('')}</section>`;
-  return `${topBar('AI 물어보기', '', `<button class="pill" data-act="sound" aria-pressed="${!!S.sound}">${ico('volume', 's')}${S.sound ? '소리 켬' : '소리 끔'}</button>`)}
+    ${sg.top.slice(0, 4).map(([k, q]) => `<button class="qrow" data-act="askq" data-q="${esc(q)}"><span class="aic g">${ico(QCATS.find(c => c[0] === k)[2], 's')}</span><span class="grow">${esc(q)}</span>${ico('chevron-right', 's')}</button>`).join('')}</section>
+    <section class="askstart asktalk"><p class="h3">브루미랑 이야기해요</p>${chipsQ(talkPick().map(k => CHIP[k]))}</section>`;
+  return `${topBar('AI 물어보기', '', `<button class="pill" data-act="sound" aria-pressed="${!!S.sound}">${ico('volume', 's')}${S.big ? (S.sound ? '소리 끄기' : '소리로 듣기') : S.sound ? '소리 켬' : '소리 끔'}</button>`)}
   <div class="chat" id="chat" aria-live="polite">${hello}${start}${chat.join('')}</div>
   ${GEM_ON ? '<p class="cap gemn">못 알아들은 말은 구글 제미나이에 보내 풀어요. 이름이나 전화번호는 적지 마세요.</p>' : ''}
   <div style="height:200px"></div>
   <div class="dock">
     ${chat.length ? `<div class="chips">${['아까 그거 다시', '내 정류장 어디로 바뀌어?', '오늘 막힌 길 있어?'].map(q => `<button class="chip" data-act="askq" data-q="${esc(q)}">${esc(q)}</button>`).join('')}</div>` : ''}
-    <form data-act="ask"><label class="sr" for="q">질문</label><input id="q" placeholder="글로 적어도 돼요" maxlength="200" autocomplete="off" enterkeyhint="send"><button class="snd" aria-label="보내기">${ico('send')}</button><button class="mic" type="button" data-act="voice" aria-pressed="false" aria-label="말로 묻기">${ico('microphone')}</button></form>
+    <form data-act="ask"><label class="sr" for="q">질문</label><input id="q" placeholder="글로 적어도 돼요" maxlength="200" autocomplete="off" enterkeyhint="send"><button class="snd" aria-label="보내기">${ico('send')}</button><button class="mic" type="button" data-act="voice" aria-pressed="false" aria-label="말로 묻기">${ico('microphone')}<span class="micl a">눌러서 말하기</span><span class="micl b">듣고 있어요</span></button></form>
     <p role="status" id="ask-status" class="cap ask-st"></p>
   </div>`;
 };
@@ -216,7 +219,7 @@ function toast(msg) {
   toastAt = Date.now();
   document.querySelector('.toast')?.remove(); toastT.forEach(clearTimeout);
   document.body.insertAdjacentHTML('beforeend', `<div class="toast" role="status">${ico('circle-check', 's')}${esc(msg)}</div>`);
-  const el = document.body.lastElementChild, ms = Math.max(2200, msg.length * 90); // 긴 안내는 더 오래 보여 줘요
+  const el = document.body.lastElementChild, ms = Math.max(S.big ? 5000 : 2200, msg.length * 90); // 긴 안내는 더 오래 보여 줘요
   toastT = [setTimeout(() => el.classList.add('out'), ms), setTimeout(() => el.remove(), ms + 400)];
 }
 
@@ -228,29 +231,32 @@ const stopWho = n => { const c = stopBy(n), h = sideHint(c); return [nameParts(c
 // 지금 타는 길가 정류장에서 새 정류장까지 옮겨지는 거리 (고른 방향 기준, 추정)
 const stopMove = n => { const id = sideOf(n); return id ? Math.round(Math.abs(axisOf[id] - stopBy(n).axis) / 10) * 10 : 0; };
 const shareTitle = () => Date.now() < OPEN ? '개통 시 변경사항' : '개통으로 바뀐 점';
+// 자리 기준(1080×1350): 바깥 여백 64, 흰 판 안쪽 여백 56. 판 안의 글과 칸은 모두 x 120에서 시작해 960에서 끝나요. 휴대폰에서 줄어들어 보이니 글씨는 42px보다 작게 쓰지 않아요
 async function makeShareImage(n) {
-  const W = 1080, H = 1350, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const W = 1080, H = 1350, M = 64, L = 120, R = 960, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
   const g = cv.getContext('2d'), F = (w, s) => `${w} ${s}px "Pretendard Variable", Pretendard, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif`;
   try { await Promise.all([800, 700, 600].map(w => document.fonts.load(`${w} 40px "Pretendard Variable"`, '가'))); } catch {}
-  const brumi = await loadImg('brumi-wave.webp'), [name, sub] = stopWho(n), m = stopMove(n), way = roadside(n).length > 1 ? (+sideAt(n) ? '호남제일문 쪽' : '한옥마을 쪽') + ' 버스 기준' : '';
-  const text = (t, x, y, w, size, color, max = 860) => { do g.font = F(w, size); while (g.measureText(t).width > max && --size > 24); g.fillStyle = color; g.fillText(t, x, y); };
+  const brumi = await loadImg('brumi-wave.webp'), [name, sub] = stopWho(n), m = stopMove(n), way = roadside(n).length > 1 ? (+sideAt(n) ? '호남제일문 쪽' : '한옥마을 쪽') + ' 버스' : '', soon = Date.now() < OPEN;
+  const fit = (t, w, size, max) => { do g.font = F(w, size); while (g.measureText(t).width > max && --size > 24); return size; }; // 칸에 들어가는 가장 큰 크기
+  const text = (t, x, y, w, size, color, max = R - L) => { g.font = F(w, fit(t, w, size, max)); g.fillStyle = color; g.fillText(t, x, y); };
   const box = (x, y, w, h, r, c) => { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); g.fillStyle = c; g.fill(); }; // roundRect는 오래된 폰에 없어요
   box(0, 0, W, H, 0, '#0A5540');
-  text('전주 기린대로 BRT', 72, 118, 700, 40, '#BFE8CF'); text(shareTitle(), 72, 214, 800, 84, '#fff', 680);
-  if (brumi) g.drawImage(brumi, W - 296, 34, 246, 246 * brumi.height / brumi.width);
-  box(48, 276, W - 96, 956, 56, '#fff');
-  text(name, 104, 392, 800, 92, '#191F28', 872); text([sub, way].filter(Boolean).join(' · '), 106, 450, 600, 36, '#5B6672', 868);
-  // 지금 | 개통 뒤
-  const col = (x, bg, head, hc, big, small, c) => { box(x, 494, 408, 300, 40, bg); text(head, x + 36, 556, 700, 38, hc); text(big, x + 34, 650, 800, 70, c, 340); text(small, x + 36, 728, 700, 40, c, 340); };
-  col(96, '#EEF1EF', '지금', '#5B6672', '길가', '인도에서 타요', '#191F28'); col(576, '#0A5540', Date.now() < OPEN ? '개통 뒤' : '이제', '#FFCF4D', '길 가운데', `${n}번 정류장`, '#fff');
-  g.beginPath(); g.arc(540, 644, 44, 0, 7); g.fillStyle = '#FFCF4D'; g.fill(); g.lineWidth = 8; g.strokeStyle = '#fff'; g.stroke();
-  g.beginPath(); g.moveTo(522, 644); g.lineTo(558, 644); g.moveTo(544, 628); g.lineTo(560, 644); g.lineTo(544, 660); g.lineWidth = 8; g.lineCap = g.lineJoin = 'round'; g.strokeStyle = '#191F28'; g.stroke();
-  // 바뀌는 점 세 줄
-  [['가는 법', '횡단보도로 길 가운데까지 건너요'], ['옮기는 거리', m ? `지금보다 약 ${m}m (추정)` : '거의 같은 자리 (추정)'], ['새 위치', stopAddr(n) + ' (추정)']].forEach(([k, v], i) => {
-    const y = 888 + i * 124; if (i) { g.fillStyle = '#E3E8E5'; g.fillRect(104, y - 78, W - 208, 3); }
-    text(k, 106, y, 700, 36, '#5B6672'); text(v, 330, y, 800, 42, '#191F28', 648);
+  // 제목 줄: 브루미는 판 위에 서 있어요
+  text('전주 기린대로 BRT', M, 120, 700, 46, '#D3EFDD'); text(shareTitle(), M, 218, 800, 92, '#fff', 720);
+  if (brumi) { const h = 216, w = h * brumi.width / brumi.height; g.drawImage(brumi, W - M - w, 272 - h, w, h); }
+  box(M, 272, W - M * 2, 944, 48, '#fff');
+  text(name, L, 392, 800, 88, '#191F28'); text([sub, way].filter(Boolean).join(' · '), L, 460, 600, 44, '#414B57');
+  // 지금 → 개통 뒤: 너비가 같은 두 칸, 화살표는 칸 사이 한가운데
+  const cw = 376, ct = 508, ch = 276, col = (x, bg, head, hc, big, small, c) => { box(x, ct, cw, ch, 32, bg); text(head, x + 36, ct + 74, 700, 44, hc, cw - 72); text(big, x + 36, ct + 164, 800, 72, c, cw - 72); text(small, x + 36, ct + 232, 700, 46, c, cw - 72); };
+  col(L, '#EEF2F0', '지금', '#414B57', '길가', '인도에서 타요', '#191F28'); col(R - cw, '#0A5540', soon ? '개통 뒤' : '이제', '#FFCF4D', '길 가운데', `${n}번 정류장`, '#fff');
+  const ax = W / 2, ay = ct + ch / 2; g.beginPath(); g.moveTo(ax - 24, ay); g.lineTo(ax + 24, ay); g.moveTo(ax + 4, ay - 20); g.lineTo(ax + 24, ay); g.lineTo(ax + 4, ay + 20); g.lineWidth = 9; g.lineCap = g.lineJoin = 'round'; g.strokeStyle = '#0A5540'; g.stroke();
+  // 바뀌는 점 세 줄: 높이가 같은 줄, 답 글씨는 가장 긴 줄에 맞춰 모두 같은 크기로
+  const vx = 372, rows = [['가는 법', '횡단보도로 건너가요'], ['옮기는 거리', m ? `지금보다 약 ${m}m (추정)` : '거의 같은 자리 (추정)'], ['새 위치', `${stopBy(n).dong} 기린대로 근처 (추정)`]], vs = Math.min(...rows.map(r => fit(r[1], 800, 50, R - vx)));
+  rows.forEach(([k, v], i) => {
+    const y = 812 + i * 124; if (i) { g.fillStyle = '#DCE3DF'; g.fillRect(L, y - 1, R - L, 3); }
+    text(k, L, y + 79, 700, 44, '#414B57', vx - L - 20); text(v, vx, y + 79, 800, vs, '#191F28', R - vx);
   });
-  text(Date.now() < OPEN ? '2027년 2월 임시 개통 목표' : '전주 기린대로 BRT', 72, 1302, 700, 38, '#fff'); g.textAlign = 'right'; text('브루미길', W - 72, 1302, 800, 38, '#BFE8CF'); g.textAlign = 'left';
+  text(soon ? '2027년 2월 임시 개통 목표' : '전주 기린대로 BRT', M, 1300, 700, 46, '#fff', 640); g.textAlign = 'right'; text('브루미길', W - M, 1300, 800, 46, '#D3EFDD'); g.textAlign = 'left';
   return new Promise(r => cv.toBlob(b => r(b), 'image/png'));
 }
 let shareBlob = null, shareName = '', shareUrl = '';

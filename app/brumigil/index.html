@@ -4,12 +4,14 @@
 <meta name="robots" content="noindex">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="text-scale" content="scale"><!-- 크롬이 휴대폰 글자 크기를 알려 주게 해요 (app.js의 phoneText) -->
 <meta name="theme-color" content="#0A5540">
 <title>브루미길 · 전주 기린대로 BRT 안내</title>
 <link rel="icon" href="brumi-icon.png">
 <link rel="preload" href="../data-lite.json" as="fetch" crossorigin>
 <link rel="stylesheet" href="styles.css">
 <link rel="stylesheet" href="agent.css">
+<link rel="stylesheet" href="senior.css">
 </head>
 <body>
 <a class="skip" href="#main">본문으로 바로 가기</a>
@@ -19,7 +21,7 @@
 <nav class="tabbar" aria-label="아래 탭">
   <a href="#home"><i><svg class="ic" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l-2 0l9 -9l9 9l-2 0"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-7"/><path d="M9 21v-6a2 2 0 0 1 2 -2h2a2 2 0 0 1 2 2v6"/></svg></i>홈</a>
   <a href="#mystop"><i><svg class="ic" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4a1 1 0 0 1 1 -1h2a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-2a1 1 0 0 1 -1 -1l0 -4"/><path d="M16 17a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"/><path d="M10 5h7c2.761 0 5 3.134 5 7v5h-2"/><path d="M16 17h-8"/><path d="M16 5l1.5 7h4.5"/><path d="M9.5 10h7.5"/><path d="M12 5v5"/><path d="M5 9v11"/></svg></i>정류장</a>
-  <a href="#ask" class="ai"><i><svg class="ic" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 4a3 3 0 0 1 3 3v8a3 3 0 0 1 -3 3h-5l-5 3v-3h-2a3 3 0 0 1 -3 -3v-8a3 3 0 0 1 3 -3h12"/><path d="M9.5 9h.01"/><path d="M14.5 9h.01"/><path d="M9.5 13a3.5 3.5 0 0 0 5 0"/></svg></i>AI 물어보기</a>
+  <a href="#ask" class="ai"><i><svg class="ic" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 4a3 3 0 0 1 3 3v8a3 3 0 0 1 -3 3h-5l-5 3v-3h-2a3 3 0 0 1 -3 -3v-8a3 3 0 0 1 3 -3h12"/><path d="M9.5 9h.01"/><path d="M14.5 9h.01"/><path d="M9.5 13a3.5 3.5 0 0 0 5 0"/></svg></i><span><span class="tw">AI </span>물어보기</span></a>
   <a href="#map"><i><svg class="ic" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7l6 -3l6 3l6 -3v13l-6 3l-6 -3l-6 3v-13"/><path d="M9 4v13"/><path d="M15 7v13"/></svg></i>지도</a>
   <a href="#menu"><i><svg class="ic" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6l16 0"/><path d="M4 12l16 0"/><path d="M4 18l16 0"/></svg></i>메뉴</a>
 </nav>
@@ -29,6 +31,7 @@
 <script src="data.js"></script>
 <script src="questions.js"></script>
 <script src="live.js"></script>
+<script src="hey.js"></script>
 <script src="app.js"></script>
 <script src="ai.js"></script>
 <script src="site.js"></script>
@@ -42,6 +45,7 @@
 <script src="realmap.js"></script>
 <script src="mapmarks.js"></script>
 <script src="city.js"></script>
+<script src="senior.js"></script>
 <script src="agent-ui.js"></script>
 <script src="find.js"></script>
 </body>

@@ -1,7 +1,7 @@
 // 정류장 화면: 별표로 내 정류장을 5곳까지 담고 옆으로 넘겨 봐요. S.favs는 담은 곳, S.stop은 지금 보고 있는 곳이에요
 const FAV_MAX = 5;
 const isFav = n => S.own && S.favs.includes(n);
-const starBtn = (n, wide) => { const on = isFav(n); return `<button class="${wide ? `btn mt star ${on ? 's' : 'p'}` : 'star'}" data-act="fav" data-n="${n}" aria-pressed="${on}"${wide ? '' : ` aria-label="${n}번 내 정류장"`}>${ico('star')}${wide ? (on ? '내 정류장이에요' : '내 정류장에 담기') : ''}</button>`; };
+const starBtn = (n, wide) => { const on = isFav(n); return `<button class="${wide ? `btn mt star ${on ? 's' : 'p'}` : 'star'}" data-act="fav" data-n="${n}" aria-pressed="${on}"${wide ? '' : ` aria-label="${n}번 내 정류장"`}>${ico('star')}${wide ? '' : `<em class="stl">${on ? '담음' : '담기'}</em>`}${wide ? (on ? '내 정류장이에요' : '내 정류장에 담기') : ''}</button>`; };
 // 담고 그곳을 보여 줘요. 꽉 찼으면 false
 function favAdd(n) {
   if (!S.own) { S.own = true; S.favs = []; } // 처음 정할 때는 보기로 보여 주던 19번을 비워요
