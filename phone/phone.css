@@ -1,0 +1,43 @@
+/* 갤럭시 S22+(SM-S906N)를 USB로 재서 옮긴 값이에요. 화면 1080x2340에 밀도 450이라 1칸(dp) = 2.8125픽셀
+   화면 384x832, 맨 위 줄 26.3(74픽셀), 아래 단추 줄 48(135픽셀), 화면 모서리 36(101픽셀), 카메라 구멍 18.5x26.3 자리
+   몸통은 제조사 치수 75.8x157.4mm에서 화면(70.0x151.0mm)을 뺀 테두리예요. phone.js의 SIZE와 같아야 해요 */
+:root{--w:384px;--h:832px;--bar:26.3px;--nav:48px;--r:36px;--ink:#17211d;--green:#0a5540}
+*{box-sizing:border-box;margin:0;padding:0}[hidden]{display:none!important}
+body{min-height:100vh;background:#e6ece9;color:var(--ink);font:18px/1.6 Pretendard,"Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;word-break:keep-all}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}:focus-visible{outline:3px solid #1f8a68;outline-offset:2px}
+svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+main{min-height:100vh;display:flex;align-items:center;justify-content:center;gap:clamp(32px,7vw,120px);padding:16px 24px}
+.guide{max-width:380px}h1{font-size:40px;line-height:1.25;letter-spacing:-.02em}.guide ol{margin:28px 0;padding-left:1.4em}.guide li{margin:10px 0;padding-left:4px}.guide li::marker{font-weight:700;color:var(--green)}
+.again{min-height:52px;padding:0 24px;border-radius:14px;background:var(--green);color:#fff;font-weight:700}.note{margin-top:20px;font-size:15px;color:#4d5b55}
+
+/* 몸통: phone.js가 창 높이에 맞춰 통째로 줄이거나 키워요 */
+.fit{flex:none}.body{position:relative;width:416px;height:867px;padding:17.5px 16px;border-radius:52px;background:#16181a;box-shadow:0 0 0 2px #3b4043,0 30px 60px -20px #0a2a2088;transform-origin:0 0}
+.key{position:absolute;right:-5px;width:4px;border-radius:0 3px 3px 0;background:#3b4043}.vol{top:172px;height:112px}.pow{top:312px;height:62px}
+.screen{position:relative;width:var(--w);height:var(--h);overflow:hidden;border-radius:var(--r);background:#0c3b2e;color:#fff;isolation:isolate;user-select:none}
+
+.home{position:absolute;inset:0;padding:112px 28px 0;background:linear-gradient(#0f4a39,#0a2e25)}.clock b{display:block;font-size:64px;font-weight:300;line-height:1.1}.clock span{font-size:17px}
+.icon{position:absolute;left:24px;bottom:112px;width:88px;font-size:13px;text-align:center}.icon img{display:block;width:64px;height:64px;margin:0 auto 6px}
+.app{position:absolute;inset:0 0 var(--nav);background:#fff;overflow:hidden;visibility:hidden;transition:transform .22s,border-radius .22s}.app iframe{display:block;width:100%;height:100%;border:0}
+.splash{position:absolute;inset:0 0 var(--nav);display:none;place-items:center;background:#fff}.splash img{width:112px}
+.none,.close{position:absolute;left:0;right:0;display:none;text-align:center}.none{top:380px}.close{bottom:76px;width:132px;height:48px;margin:0 auto;border-radius:24px;background:#ffffff2e}
+[data-at=app] .app{visibility:visible}[data-at=app].wait .splash{display:grid}
+[data-at=recent] .home>*{visibility:hidden}[data-at=recent] .app.on{visibility:visible;transform:scale(.68);border-radius:32px;cursor:pointer}[data-at=recent] .app iframe{pointer-events:none}[data-at=recent] .app.on~.close,[data-at=recent] .app:not(.on)~.none{display:block}
+
+.status{position:absolute;z-index:5;inset:0 0 auto;height:var(--bar);padding:7px 24px 0;display:flex;align-items:center;gap:6px;font-size:14px;line-height:1}.status b{font-weight:700}.status span{flex:1}.status svg{width:15px;height:15px;stroke-width:2.4}.status em{min-width:24px;font-style:normal;text-align:center;padding:3px 5px;border-radius:9px;background:currentColor;font-size:11px;font-weight:700}.status em{color:#fff;background:#ffffff40}
+[data-at=app] .status{color:#454b48}[data-at=app] .status em{color:#fff;background:#454b48}[data-at=app] .status.up{color:#fff}
+.hole{position:absolute;z-index:8;left:50%;top:9px;width:14px;height:14px;margin-left:-7px;border-radius:50%;background:#050606;pointer-events:none}
+.keys{position:absolute;z-index:7;inset:auto 0 0;height:var(--nav);display:flex;justify-content:center;color:#d9dcda}.keys button{width:108px}.keys svg{width:20px;height:20px;stroke-width:1.8;vertical-align:middle}[data-at=app] .keys{background:#000;color:#a9adab}
+
+.shade{position:absolute;z-index:4;inset:0 0 var(--nav);padding:44px 12px 12px;overflow:auto;background:#101614f2}.shade>p{padding:24px;text-align:center}
+.card{display:block;margin-bottom:8px;padding:14px 16px;border-radius:22px;background:#fff;color:var(--ink);font-size:15px;line-height:1.45;box-shadow:0 6px 20px #0003}.card button{display:block;width:100%;text-align:left}.card b{display:block;font-size:16px}.card small{color:#4d5b55;font-size:12px}.card .off{width:auto;min-height:44px;color:var(--green);font-weight:700}
+.heads{position:absolute;z-index:6;inset:34px 10px auto}.heads .card{animation:drop .3s}@keyframes drop{from{transform:translateY(-130%)}}
+.toast{position:absolute;z-index:6;left:24px;right:24px;bottom:120px;padding:12px 18px;border-radius:24px;background:#26302cf2;font-size:15px;text-align:center;opacity:0;pointer-events:none;transition:opacity .2s}.toast.on{opacity:1}
+.sheet{position:absolute;z-index:6;inset:0 0 var(--nav);display:flex;align-items:flex-end;background:#0008}.sheet>div{width:100%;max-height:92%;overflow:auto;padding:24px 20px;border-radius:28px 28px 0 0;background:#fff;color:var(--ink);text-align:center}.sheet h2{font-size:24px}.sheet p{margin:8px 0 16px;font-size:16px}.sheet img{display:block;max-width:100%;max-height:380px;margin:0 auto 16px;border-radius:12px}.sheet a,.sheet button{display:block;width:100%;min-height:52px;margin-top:8px;border-radius:14px;background:#eef2f0;font-weight:700;line-height:52px;text-decoration:none}.sheet a{background:var(--green);color:#fff}
+
+@media (max-width:900px){main{flex-direction:column-reverse;gap:24px}.guide ol{margin:16px 0}h1 br{display:none}h1{font-size:30px}}
+/* 진짜 휴대폰으로 열면 폰 그림 없이 앱만 꽉 차게 보여요. 기준은 phone.js의 BARE와 같아야 해요 */
+@media (max-width:500px),(max-height:500px) and (pointer:coarse){
+  :root{--w:100vw;--h:100vh;--bar:0px;--nav:0px;--r:0}@supports(height:1dvh){:root{--h:100dvh}}
+  main{display:block;padding:0;min-height:0}.guide,.key,.hole,.status,.keys,.home,.splash{display:none!important}.body{width:auto;height:auto;padding:0;border-radius:0;box-shadow:none}.heads{top:10px}
+}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
