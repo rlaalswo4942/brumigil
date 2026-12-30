@@ -5,7 +5,7 @@
 :root{--u:clamp(1px,min(100vw/1440,100svh/640),1.08px)} /* 큰 모니터에서 글자가 끝없이 커지지 않게 1.08칸에서 멈춰요. 작은 글자도 14px보다 작아지지 않아요 */
 @media(max-width:860px){:root{--u:clamp(1px,min(100vw/390,100svh/520),1.15px)}}
 *{box-sizing:border-box}
-:root{--brand:#0A5540;--brand-soft:#E9F1ED;--bg:#F4F6F5;--card:#fff;--ink:#1D2522;--sub:#4C5651;--line:#E1E6E3;--my:#FFCF4D;--my-soft:#FFF4D2;--work:#F6A11B;--work-soft:#FFF1D6;--work-ink:#6B3E00;--road:#2E8B62;--me:#1E63D8;--danger:#8A1414;--lv-a:#EF8A2B;--lv-b:#E3B51F;--lv-c:#2E8B62;--jam:#D13B34;--radius:calc(12*var(--u));--gap:calc(16*var(--u));--gap-s:calc(12*var(--u));--head:calc(8*var(--u));--body:calc(20*var(--u));font-size:calc(16*var(--u))}
+:root{--brand:#0A5540;--brand-soft:#E9F1ED;--bg:#F4F6F5;--card:#fff;--ink:#1D2522;--sub:#4C5651;--line:#E1E6E3;--my:#FFCF4D;--my-soft:#FFF4D2;--work:#F6A11B;--work-soft:#FFF1D6;--work-ink:#6B3E00;--road:#2E8B62;--me:#1E63D8;--danger:#8A1414;--lv-a:#EF8A2B;--lv-b:#E3B51F;--lv-c:#2E8B62;--jam:#D13B34;--radius:calc(12*var(--u));--gap:calc(16*var(--u));--min:calc(8*var(--u));--gap-s:calc(12*var(--u));--head:calc(8*var(--u));--body:calc(20*var(--u));font-size:calc(16*var(--u))}
 :root.big{font-size:calc(20*var(--u))} /* 큰 글씨는 따로 켜요 */
 html{scroll-padding-top:calc(90*var(--u));-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--card);color:var(--ink);font:400 1rem/1.6 'Pretendard Variable',Pretendard,'Malgun Gothic',sans-serif;word-break:keep-all;overflow-wrap:anywhere}

@@ -12,6 +12,6 @@
   window.BrumiLog = {
     add, list: () => list.slice(), on: f => subs.push(f), clear() { list = []; localStorage.removeItem(KEY); },
     async text(extra = {}) { let h = '연결 안 됨'; try { const r = await fetch(location.pathname.replace(/web\/.*$/, 'api/health')), j = r.ok && await r.json(); h = !j ? '없음 (화면만 있는 호스팅)' : `켜짐 · AI ${j.ai ? j.model : '꺼짐'} · 서버 오류 ${j.errors}번`; } catch {}
-      return ['[브루미길 오류 기록]', `시각: ${new Date().toLocaleString('sv-SE')}`, `주소: ${location.pathname}${location.hash}`, `화면: ${innerWidth}x${innerHeight} (배율 ${devicePixelRatio})`, `브라우저: ${navigator.userAgent}`, `서버: ${h}`, ...Object.entries(extra).map(([k, v]) => `${k}: ${v}`), '', ...(list.length ? list.map(l => `${l.t} [${l.k}]${l.n ? ` ${l.n}번` : ''} ${l.p} ${l.m}`) : ['기록이 없어요'])].join('\n'); },
+      return ['[전주버스ON 오류 기록]', `시각: ${new Date().toLocaleString('sv-SE')}`, `주소: ${location.pathname}${location.hash}`, `화면: ${innerWidth}x${innerHeight} (배율 ${devicePixelRatio})`, `브라우저: ${navigator.userAgent}`, `서버: ${h}`, ...Object.entries(extra).map(([k, v]) => `${k}: ${v}`), '', ...(list.length ? list.map(l => `${l.t} [${l.k}]${l.n ? ` ${l.n}번` : ''} ${l.p} ${l.m}`) : ['기록이 없어요'])].join('\n'); },
   };
 }

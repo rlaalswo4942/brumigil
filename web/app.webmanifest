@@ -1,7 +1,7 @@
 {
   "id": "../?v=app",
-  "name": "브루미길",
-  "short_name": "브루미길",
+  "name": "전주버스ON",
+  "short_name": "전주버스ON",
   "description": "전주 기린대로 버스 타기 도우미 (시연판)",
   "lang": "ko",
   "start_url": "../?v=app",

@@ -60,7 +60,7 @@ function busMarks(p) {
   }
   for (const g of groups) {
     const one = g.length === 1, key = g.key || (one ? busKey(g[0]) : 'grp:' + g[0].dir + ':' + g[0].id + ':' + g.length), t = one ? g[0].no : `${g.length}대`, m = g.reduce((a, b) => a + b.m, 0) / g.length;
-    const w = 44 * k + txtW(t, 17 * k), h = 38 * k, sd = g.key ? 1 : g[0].dir === 'down' ? 1 : -1, sel = key === mapSel;
+    const w = 50 * k + txtW(t, 17 * k), h = 38 * k, sd = g.key ? 1 : g[0].dir === 'down' ? 1 : -1, sel = key === mapSel;
     const near = f => { const [x, y, nx, ny] = roadAt(m), e = f * k * u; return [x + nx * sd * e * 1.35, y + ny * sd * e]; }, [rx, ry] = roadAt(m);
     const at = tagAt(p, [44, 58, 74, 92, 112, 134, -46, -62, -80, -104, -130].map(near), w, h, sel);
     if (!at) { out.push(`<circle cx="${rx}" cy="${ry}" r="${6 * u}" fill="#0A5540" stroke="#fff" stroke-width="${2.5 * u}" pointer-events="none"/>`); continue; } // 자리가 없으면 점으로만. 확대하면 보여요
@@ -71,7 +71,7 @@ function busMarks(p) {
 }
 // 길을 찾은 지도에서 탈 버스가 지금 있는 곳 (city.js의 tripBus)
 function busHere(p, b) {
-  const { u, k } = p, q = px(b.lat, b.lng), w = 44 * k + txtW(b.no, 17 * k), h = 38 * k, at = tagAt(p, [[0, -46], [0, 46], [70, -30], [-70, -30], [70, 34], [-70, 34], [0, -84], [0, 84]].map(([dx, dy]) => [q[0] + dx * k * u, q[1] + dy * k * u]), w, h, true);
+  const { u, k } = p, q = px(b.lat, b.lng), w = 50 * k + txtW(b.no, 17 * k), h = 38 * k, at = tagAt(p, [[0, -46], [0, 46], [70, -30], [-70, -30], [70, 34], [-70, 34], [0, -84], [0, 84]].map(([dx, dy]) => [q[0] + dx * k * u, q[1] + dy * k * u]), w, h, true);
   return `<g pointer-events="none" data-bus="${esc(b.no)}">${stem(q, at, '#0A5540', u)}${pill(...at, w, h, u, '#fff', '#0A5540', false, `<g transform="translate(${11 * k} ${9.500 * k}) scale(${k})">${BUSG}</g><text x="${w - 11 * k}" y="${25 * k}" text-anchor="end" font-size="${17 * k}" font-weight="800" fill="#191F28">${esc(b.no)}</text>`)}</g>`;
 }
 // 지금 있는 횡단보도: 정류장 근처까지 확대했을 때만 작게 (전북 횡단보도 자료, 2021.9)

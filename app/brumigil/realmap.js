@@ -54,7 +54,7 @@ function baseNode(u) {
 }
 const LVC = { jam: '#E5483D', slow: '#F6A11B', ok: '#1DB45A', none: '#8B95A1' };
 const LVN = { ok: '안 막힘', slow: '조금 막힘', jam: '많이 막힘' }, LVB = { ok: '#0E7A3B', slow: '#F6A11B', jam: '#D32F24', none: '#6B7684' };
-let chgTight = false, chgKey = '', MV = null, fitV = null, firstV = null, mapMode = 'now'; // MV: 지금 보이는 범위 [x, y, w, h], fitV: 길에 저절로 맞춘 범위(손으로 움직이면 MV와 달라져요), firstV: 길을 찾기 전에 처음 보여 준 범위
+let chgTight = 0, chgKey = '', MV = null, fitV = null, firstV = null, mapMode = 'now'; // MV: 지금 보이는 범위 [x, y, w, h], fitV: 길에 저절로 맞춘 범위(손으로 움직이면 MV와 달라져요), firstV: 길을 찾기 전에 처음 보여 준 범위
 // opt: { trip: [m0, m1], pins: [{ lat, lng, label, kind }], stops }
 let mapOpt = {};
 function mapBox(opt = {}) {
@@ -63,7 +63,9 @@ function mapBox(opt = {}) {
     <div class="mz"><button data-act="mapzoom" data-z="1.6" aria-label="확대">+</button><button data-act="mapzoom" data-z=".625" aria-label="축소">−</button><button data-act="nearmap" aria-label="내 주변 정류장">${ico('current-location', 's')}</button></div><button class="mtip" data-act="mtip" hidden></button><span class="osm">© OpenStreetMap</span></div>`;
 }
 // 지도 위에 뜬 검색창과 아래 안내 창이 가리는 만큼은 빼고 맞춰요
-function mapInset(box) { const p = box.closest('.mapp'); const tip = mapSel ? 50 : 0; return p ? [p.querySelector('.mtop').offsetHeight + 34, p.querySelector('.mpk').offsetHeight + 14 + tip] : [0, tip]; }
+const unit = () => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--u')) || 1; // 크기의 기준 한 칸(styles.css의 --u)이 몇 px인지
+const boxW = b => (b.clientWidth || 358) / unit(), boxH = b => (b.clientHeight || 420) / unit(); // 지도 안의 자리는 이 한 칸으로 세어요. 그래서 큰 화면에서는 이름표도 함께 커져요
+function mapInset(box) { const p = box.closest('.mapp'); const tip = mapSel ? 50 : 0; return p ? [p.querySelector('.mtop').offsetHeight / unit() + 34, p.querySelector('.mpk').offsetHeight / unit() + 14 + tip] : [0, tip]; }
 // 아래 안내 창의 높이 세 가지: 0 한 줄만(sheetLow), 1 보통, 2 펼침(sheetUp)
 let sheetUp = false, sheetLow = false, sheetPx = 180; // sheetPx: 마지막 높이. 화면을 다시 그려도 창이 튀지 않게
 const sheetLv = () => sheetUp ? 2 : sheetLow ? 0 : 1;
@@ -101,7 +103,7 @@ const setSheet = up => setLv(up ? 2 : 1);
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && sheetUp && !$('.sheet-bg')) setSheet(false); });
 }
 function fitMap(pts, pad) {
-  const box = $('#rmap'), W = box.clientWidth || 358, full = box.clientHeight || 420, [it, ib] = mapInset(box), H = Math.max(mapSel ? 76 : 140, full - it - ib), side = it ? 40 : 0, xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
+  const box = $('#rmap'), W = boxW(box), full = boxH(box), [it, ib] = mapInset(box), H = Math.max(mapSel || (chgTight === 2 && mapMode === 'chg') ? 76 : 140, full - it - ib), side = it ? 40 : 0, xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
   const s = Math.max((Math.max(...xs) - Math.min(...xs) + pad * 2) / (W - side), (Math.max(...ys) - Math.min(...ys) + pad * 2) / H), cx = (Math.min(...xs) + Math.max(...xs)) / 2, cy = (Math.min(...ys) + Math.max(...ys)) / 2;
   MV = [cx - (W - side) * s / 2, cy - (it + H / 2) * s, W * s, full * s];
 }
@@ -111,7 +113,7 @@ function homePts() {
   const end = D.axis.at(-1)[0], a = Math.min(Math.max(stopBy(S.stop).axis - 1300, 0), end - 2600);
   return [0, 650, 1300, 1950, 2600].map(m => roadAt(a + m).slice(0, 2));
 }
-function fullU(box) { const v = MV; fitMap(D.axis.map(a => px(a[1], a[2])), 500); const u = MV[2] / (box.clientWidth || 358); MV = v; return u; } // 기린대로 전체가 보일 때의 축척
+function fullU(box) { const v = MV; fitMap(D.axis.map(a => px(a[1], a[2])), 500); const u = MV[2] / boxW(box); MV = v; return u; } // 기린대로 전체가 보일 때의 축척
 function clampMap() {
   const g = cityBox || BM?.bbox || [35.8, 127.06, 35.88, 127.17], [a, b] = [px(g[0], g[1]), px(g[2], g[3])], r = MV[3] / MV[2], cx = MV[0] + MV[2] / 2, cy = MV[1] + MV[3] / 2;
   const w = Math.min(Math.max(MV[2], 260), (b[0] - a[0]) * 1.15), h = w * r, X = Math.min(Math.max(cx, a[0]), b[0]), Y = Math.min(Math.max(cy, b[1]), a[1]);
@@ -124,18 +126,19 @@ function paintMap() {
   if (mapMode === 'chg' && chgKey !== chgStop().n + '/' + sideAt(chgStop().n)) { chgKey = chgStop().n + '/' + sideAt(chgStop().n); MV = null; }
   if (!MV) mapSel = null;
   if (!MV && CITY && cityAt != null) { mapSel = 'city:' + cityAt; fitMap([px(CITY.stops[cityAt][1], CITY.stops[cityAt][2])], 230); clampMap(); } cityAt = null;
-  if (!MV && mapMode === 'chg') { const c = chgStop(), id = sideOf(c.n), p = roadAt(c.axis), q = id ? px(D.stops[id][1], D.stops[id][2]) : p, [it, ib] = mapInset(box), z = S.big ? 1.35 : 1, room = box.clientHeight - it - ib, g = z * ((chgTight = room < 260 * z) ? 64 : 92); // 이름표가 들어갈 자리만큼 비우고 두 곳이 가장 크게 보이게
-    fitMap([p.slice(0, 2), q], g * Math.max(.45, Math.abs(p[0] - q[0]) / Math.max(60, box.clientWidth - 40 - 2 * g), Math.abs(p[1] - q[1]) / Math.max(60, box.clientHeight - it - ib - 2 * g))); }
+  if (!MV && mapMode === 'chg') { const c = chgStop(), id = sideOf(c.n), p = roadAt(c.axis), q = id ? px(D.stops[id][1], D.stops[id][2]) : p, [it, ib] = mapInset(box), z = S.big ? 1.35 : 1, room = boxH(box) - it - ib, g = z * [92, 64, 28][chgTight = room < 190 * z ? 2 : room < 260 * z ? 1 : 0]; // 이름표가 들어갈 자리만큼 비우고 두 곳이 가장 크게 보이게
+    fitMap([p.slice(0, 2), q], g * Math.max(.45, Math.abs(p[0] - q[0]) / Math.max(60, boxW(box) - 40 - 2 * g), Math.abs(p[1] - q[1]) / Math.max(60, boxH(box) - it - ib - 2 * g))); fitV = MV; }
   if (!MV && o.near) fitMap([o.near, ...o.near.list].map(p => px(p.lat, p.lng)), 420);
   if (!MV) { const pts = o.trip ? [o.trip[0], (o.trip[0] + o.trip[1]) / 2, o.trip[1]].map(m => px(...axisPoint(m))).concat((o.pins || []).map(p => px(p.lat, p.lng))) : o.path ? o.path.map(p => px(...p)).concat(o.pins.map(p => px(p.lat, p.lng))) : mapMode === 'now' ? homePts() : D.axis.map(a => px(a[1], a[2])); if (bus) pts.push(px(bus.lat, bus.lng)); fitMap(pts, o.trip ? 700 : pts.length === 1 ? 300 : mapMode === 'now' && !go ? 250 : 500); fitV = go ? MV : null; firstV = go ? null : MV; }
-  const [vx, vy, vw, vh] = MV, u = vw / (box.clientWidth || 358), k = S.big ? 1.35 : 1, out = [], lab = [];
+  const [vx, vy, vw, vh] = MV, u = vw / boxW(box), k = S.big ? 1.35 : 1, out = [], lab = [];
   if (!fly) svg.setAttribute('viewBox', MV.join(' '));
   marks = new Map(); const wide = u > (o.trip ? 14 : fullU(box) * WIDE);
   const boxes = [], side = box.closest('.mapp') ? 66 * u : 0, topY = vy + (box.closest('.mapp') ? mapInset(box)[0] - 14 : 0) * u; // 이름표끼리, 검색창과 겹치지 않게
+  const osm = (x, y) => x > vx + vw - 145 * u && y > vy + vh - ((box.closest('.mapp')?.querySelector('.mpk').offsetHeight || 0) / unit() + 46) * u; // 오른쪽 아래 지도 출처 글이 놓인 자리. 정류장 번호가 글 밑에 깔리지 않게
   const inV = (x, y) => x > vx - 40 * u && x < vx + vw + 40 * u && y > vy - 40 * u && y < vy + vh + 40 * u;
   const line = (p, c, w, x = '') => `<polyline points="${p}" fill="none" stroke="${c}" stroke-width="${w * u}" stroke-linecap="round" stroke-linejoin="round" ${x}/>`;
   const text = (x, y, t, s, c = '#191F28', a = 'middle') => `<text x="${x}" y="${y}" text-anchor="${a}" font-size="${s * k * u}" font-weight="800" fill="${c}" paint-order="stroke" stroke="#fff" stroke-width="${4 * u}" pointer-events="none">${esc(t)}</text>`;
-  out.push(`<rect x="${vx - vw}" y="${vy - vh}" width="${vw * 3}" height="${vh * 3}" fill="#EEF1EC"/><g></g>`, TILE ? tiles(u, vx, vy, vw, vh) : ''); // 지도 조각을 받는 동안은 저장해 둔 지도가 보여요
+  out.push(`<rect x="${vx - vw}" y="${vy - vh}" width="${vw * 3}" height="${vh * 3}" fill="#EEF1EC"/><g></g>`, TILE ? tiles(u / unit(), vx, vy, vw, vh) : ''); // 지도 조각을 받는 동안은 저장해 둔 지도가 보여요
   if (mapMode === 'plan' && PLAN) for (const p of PLAN.plans) for (const l of p.lines) { const q = []; for (let i = 0; i < l.length; i += 2) q.push(px(l[i], l[i + 1]).map(v => v.toFixed(1)).join(',')); out.push(line(q.join(' '), '#fff', 9), line(q.join(' '), p.stage === 2 ? '#3182F6' : '#7B3FB5', 5, `stroke-dasharray="${9 * u} ${7 * u}"`)); }
   const all = axisLine(0, D.axis.at(-1)[0]), knowRoad = mapMode === 'now' && !!DET?.sections.some((_, i) => secSpeed(i)); // 막힘을 하나도 모르면 회색 대신 BRT 노선 색으로 그려요
   if (!go) out.push(line(all, '#fff', 14), line(all, mapMode === 'now' && knowRoad ? '#AEB8BF' : mapMode === 'chg' ? '#BFD3C8' : '#0A5540', 8));
@@ -149,11 +152,17 @@ function paintMap() {
     lab.push(`<g transform="translate(${x + 12 * u} ${y - 24 * u}) scale(${u * k})" pointer-events="none"><rect width="22" height="22" rx="7" fill="#F6A11B" stroke="#fff" stroke-width="2"/><path d="M11 5l5 12H6zM8.5 12h5" stroke="#fff" stroke-width="1.8" fill="none" stroke-linejoin="round"/></g>${u < 6 ? text(x + 40 * u * k, y - 8 * u, n, 13, '#6B3E00', 'start') : ''}`);
   }
   if (u <= DOTS && mapMode !== 'chg' && !go) for (const a of D.axis) { const [x, y] = px(a[1], a[2]); if (inV(x, y)) out.push(`<rect x="${x - 6 * u}" y="${y - 6 * u}" width="${12 * u}" height="${12 * u}" rx="${3 * u}" fill="#fff" stroke="#6B7684" stroke-width="${2.4 * u}"/>`); }
-  if (mapMode === 'chg') lab.push(changeMap(u * k, vx, vw, side, topY, chgTight));
+  if (mapMode === 'chg') lab.push(changeMap(u * k, vx, vw, side, topY, chgTight, boxes));
   const mine = mapMode === 'chg' ? chgStop() : stopBy(S.stop), myC = mapMode !== 'chg' && cityMine();
   // 도착지는 연두 원 안에 초록 점, 내 정류장은 그 두 색을 바꾼 모양이에요. 담아 둔 다른 곳은 작게
   const spot = (x, y, bg, dot, z = 1) => `<circle cx="${x}" cy="${y}" r="${15 * z * u}" fill="${bg}" stroke="#fff" stroke-width="${4 * z * u}"/><circle cx="${x}" cy="${y}" r="${5 * z * u}" fill="${dot}"/>`, mySpot = (x, y, z) => spot(x, y, '#0A5540', '#8ED3AA', z);
-  for (const c of go ? [] : mapMode === 'chg' ? CENTRAL : [...CENTRAL].sort((a, b) => (mapSel === 'stop:' + b.n) - (mapSel === 'stop:' + a.n) || isFav(b.n) - isFav(a.n))) { const [x, y] = roadAt(c.axis); if ((c.n === mine.n && !myC) || !inV(x, y)) continue;
+  const pin = (x, y, t, bg, fg, dot, alt) => { let w = (txtW(t, 14) + 24) * k; if (alt && x + (w + 24) * u > vx + vw - side && x - (w + 24) * u < vx) { t = alt; w = (txtW(t, 14) + 24) * k; } /* 양쪽 다 잘리면 짧은 이름으로 */ const left = x + (w + 24) * u > vx + vw - side; boxes.push([left ? x - (w + 22) * u : x - 16 * u, y - 17 * k * u, (w + 38) * u, 34 * k * u]); return `<g pointer-events="none">${dot === 'my' ? mySpot(x, y) : spot(x, y, dot, '#0A5540')}<g transform="translate(${left ? x - (w + 20) * u : x + 20 * u} ${y - 15 * k * u}) scale(${u})"><rect width="${w}" height="${30 * k}" rx="${15 * k}" fill="${bg}"/><text x="${w / 2}" y="${20 * k}" text-anchor="middle" font-size="${14 * k}" font-weight="800" fill="${fg}">${esc(t)}</text></g></g>`; };
+  const myLab = []; // 내 정류장과 이름표의 자리를 먼저 잡아요. 옆 정류장 번호가 그 밑에 깔리지 않게요. 그리는 것은 번호 다음이에요
+  if (!go && !o.near && !o.pins && mapMode !== 'chg' && !myC) { const [x, y] = roadAt(mine.axis), n = stopShort(mine.n), key = 'stop:' + mine.n; myLab.push(mark(key, [x, y], `${S.own ? '내 정류장 ' : ''}${n}`, stopSub(mine.n), `<circle cx="${x}" cy="${y}" r="${26 * u}" fill="${mapSel === key ? '#FFCF4D' : 'transparent'}" opacity=".55"/>` + (mapSel === key ? (boxes.push([x - 20 * k * u, y - 20 * k * u, 40 * k * u, 40 * k * u]), S.own ? mySpot(x, y, k) : spot(x, y, '#fff', '#0A5540', k)) : pin(x, y, S.own ? (wide ? '내 정류장' : `내 정류장 ${n}`) : n, S.own ? '#0A5540' : '#191F28', '#fff', S.own ? 'my' : '#FFCF4D', S.own && '내 정류장').replace('<g pointer-events="none">', '<g>')))); }
+  if (!go && !o.near && mapMode !== 'chg') for (const c of S.cities) { // 기린대로 밖에서 담은 곳
+    const i = cityId(c), [x, y] = px(c.lat, c.lng), key = 'city:' + i, n = cityFavName(c); if (i == null || !inV(x, y)) continue; boxes.push([x - 17 * k * u, y - 17 * k * u, 34 * k * u, 34 * k * u]);
+    myLab.push(mark(key, [x, y], `내 정류장 ${n}`, { name: `${n} 정류장`, city: i, pts: [[x, y]], pad: 0 }, `<circle cx="${x}" cy="${y}" r="${24 * u}" fill="${mapSel === key ? '#FFCF4D' : 'transparent'}"/>` + (c === myC && mapSel !== key ? pin(x, y, `내 정류장 ${n}`, '#0A5540', '#fff', 'my', '내 정류장') : mySpot(x, y, .85 * k)))); }
+  for (const c of go ? [] : mapMode === 'chg' ? CENTRAL : [...CENTRAL].sort((a, b) => (mapSel === 'stop:' + b.n) - (mapSel === 'stop:' + a.n) || isFav(b.n) - isFav(a.n))) { const [x, y] = roadAt(c.axis); if ((c.n === mine.n && !myC) || !inV(x, y) || osm(x, y)) continue;
     if (mapMode !== 'chg') { // 가까이서는 번호, 전체를 볼 때는 숨겨요. 별표한 곳은 늘 내 정류장 모양
       if (wide && !isFav(c.n)) continue;
       const on = mapSel === 'stop:' + c.n, z = 13 * k;
@@ -161,8 +170,7 @@ function paintMap() {
       boxes.push([x - z * u, y - z * u, 2 * z * u, 2 * z * u]);
       lab.push(mark('stop:' + c.n, [x, y], `${c.n}번 ${stopShort(c.n)}${isFav(c.n) ? ', 내 정류장' : ''}`, stopSub(c.n), `<circle cx="${x}" cy="${y}" r="${22 * u}" fill="${on ? '#FFCF4D' : 'transparent'}"/>` + (isFav(c.n) ? mySpot(x, y, wide ? .65 : .85) : `<circle cx="${x}" cy="${y}" r="${z * u}" fill="#fff" stroke="#0A5540" stroke-width="${2.5 * u}"/><text x="${x}" y="${y + 4.8 * k * u}" text-anchor="middle" font-size="${13.5 * k * u}" font-weight="800" fill="#0A5540">${c.n}</text>`))); continue;
     }
-    const r = u < 8 ? 11 : 5; out.push(`<a href="#stop-${c.n}"${mapMode === 'chg' ? ` data-act="chgsel" data-n="${c.n}"` : ''} aria-label="${c.n}번 ${esc(shortNear(c.near))}${isFav(c.n) ? ', 내 정류장' : ''}">${isFav(c.n) ? mySpot(x, y, .65) + '</a>' : `<circle cx="${x}" cy="${y}" r="${r * u}" fill="#fff" stroke="#0A5540" stroke-width="${2.5 * u}"/>${r > 5 ? `<text x="${x}" y="${y + 4.2 * u}" text-anchor="middle" font-size="${12 * u}" font-weight="800" fill="#0A5540">${c.n}</text>` : ''}</a>`}`); }
-  const pin = (x, y, t, bg, fg, dot, alt) => { let w = (txtW(t, 14) + 24) * k; if (alt && x + (w + 24) * u > vx + vw - side && x - (w + 24) * u < vx) { t = alt; w = (txtW(t, 14) + 24) * k; } /* 양쪽 다 잘리면 짧은 이름으로 */ const left = x + (w + 24) * u > vx + vw - side; boxes.push([left ? x - (w + 22) * u : x - 16 * u, y - 17 * k * u, (w + 38) * u, 34 * k * u]); return `<g pointer-events="none">${dot === 'my' ? mySpot(x, y) : spot(x, y, dot, '#0A5540')}<g transform="translate(${left ? x - (w + 20) * u : x + 20 * u} ${y - 15 * k * u}) scale(${u})"><rect width="${w}" height="${30 * k}" rx="${15 * k}" fill="${bg}"/><text x="${w / 2}" y="${20 * k}" text-anchor="middle" font-size="${14 * k}" font-weight="800" fill="${fg}">${esc(t)}</text></g></g>`; };
+    const r = u < 8 ? 11 : 5; if (boxes.some(([a, b, w, h]) => x - 12 * u < a + w && x + 12 * u > a && y - 12 * u < b + h && y + 12 * u > b)) continue; out.push(`<a href="#stop-${c.n}"${mapMode === 'chg' ? ` data-act="chgsel" data-n="${c.n}"` : ''} aria-label="${c.n}번 ${esc(shortNear(c.near))}${isFav(c.n) ? ', 내 정류장' : ''}">${isFav(c.n) ? mySpot(x, y, .65) + '</a>' : `<circle cx="${x}" cy="${y}" r="${r * u}" fill="#fff" stroke="#0A5540" stroke-width="${2.5 * u}"/>${r > 5 ? `<text x="${x}" y="${y + 4.2 * u}" text-anchor="middle" font-size="${12 * u}" font-weight="800" fill="#0A5540">${c.n}</text>` : ''}</a>`}`); }
   if (go) for (const p of o.pins) lab.push(pin(...px(p.lat, p.lng), p.label, p.kind === 'to' || p.mine ? '#0A5540' : '#191F28', '#fff', p.mine ? 'my' : p.kind === 'to' ? '#8ED3AA' : '#fff'));
   else if (o.near) {
     for (const p of o.near.list) { const [x, y] = px(p.lat, p.lng), z = 17 * u * k; boxes.push([x - z, y - z, 2 * z, 2 * z]); } // 이름이 번호를 피하게
@@ -170,17 +178,14 @@ function paintMap() {
     for (const [i, p] of [...o.near.list.entries()].reverse()) { const [x, y] = px(p.lat, p.lng); lab.push(`<g data-act="${p.i == null ? 'nearfrom' : 'cityopen'}" data-n="${esc(p.n)}" data-i="${p.i ?? ''}" class="slb" role="button" tabindex="0" aria-label="${i + 1}. ${esc(p.n)} ${mText(p.m)}, ${p.i == null ? '여기서 출발' : '오는 버스 보기'}"><circle cx="${x}" cy="${y}" r="${15 * u * k}" fill="#0A5540" stroke="#fff" stroke-width="${3 * u}"/><text x="${x}" y="${y + 5 * u * k}" text-anchor="middle" font-size="${15 * u * k}" font-weight="800" fill="#fff">${i + 1}</text></g>`); }
     const [x, y] = px(o.near.lat, o.near.lng); lab.push(`<g pointer-events="none"><circle cx="${x}" cy="${y}" r="${20 * u}" fill="#2F7DD1" opacity=".2"/><circle cx="${x}" cy="${y}" r="${8 * u}" fill="#2F7DD1" stroke="#fff" stroke-width="${3 * u}"/></g>`);
   }
-  else if (!o.pins && mapMode !== 'chg' && !myC) { const [x, y] = roadAt(mine.axis), n = stopShort(mine.n), key = 'stop:' + mine.n; lab.push(mark(key, [x, y], `${S.own ? '내 정류장 ' : ''}${n}`, stopSub(mine.n), `<circle cx="${x}" cy="${y}" r="${26 * u}" fill="${mapSel === key ? '#FFCF4D' : 'transparent'}" opacity=".55"/>` + (mapSel === key ? (boxes.push([x - 20 * k * u, y - 20 * k * u, 40 * k * u, 40 * k * u]), S.own ? mySpot(x, y, k) : spot(x, y, '#fff', '#0A5540', k)) : pin(x, y, S.own ? (wide ? '내 정류장' : `내 정류장 ${n}`) : n, S.own ? '#0A5540' : '#191F28', '#fff', S.own ? 'my' : '#FFCF4D', S.own && '내 정류장').replace('<g pointer-events="none">', '<g>')))); }
-  if (!go && !o.near && mapMode !== 'chg') for (const c of S.cities) { // 기린대로 밖에서 담은 곳
-    const i = cityId(c), [x, y] = px(c.lat, c.lng), key = 'city:' + i, n = cityFavName(c); if (i == null || !inV(x, y)) continue; boxes.push([x - 17 * k * u, y - 17 * k * u, 34 * k * u, 34 * k * u]);
-    lab.push(mark(key, [x, y], `내 정류장 ${n}`, { name: `${n} 정류장`, city: i, pts: [[x, y]], pad: 0 }, `<circle cx="${x}" cy="${y}" r="${24 * u}" fill="${mapSel === key ? '#FFCF4D' : 'transparent'}"/>` + (c === myC && mapSel !== key ? pin(x, y, `내 정류장 ${n}`, '#0A5540', '#fff', 'my', '내 정류장') : mySpot(x, y, .85 * k)))); }
-  const mp = { u, k, vx, vy, vw, vh, side, topY, boxes, inV, o, wide, low: box.closest('.mapp') ? box.closest('.mapp').querySelector('.mpk').offsetHeight + 26 + (mapSel ? 52 : 0) : 26 };
+  lab.push(...myLab);
+  const mp = { u, k, vx, vy, vw, vh, side, topY, boxes, inV, o, wide, low: box.closest('.mapp') ? box.closest('.mapp').querySelector('.mpk').offsetHeight / unit() + 26 + (mapSel ? 52 : 0) : 26 };
   if (bus) lab.push(busHere(mp, bus));
   if (mapMode === 'now' && DET && !o.near && !go) { lab.push(...secMarks(mp)); out.push(...busMarks(mp), ...crossMarks(mp)); }
   if (u <= DOTS && mapMode !== 'chg' && !go) for (const a of D.axis) { const [x, y] = px(a[1], a[2]); if (inV(x, y)) boxes.push([x - 7 * u, y - 7 * u, 14 * u, 14 * u]); } // 네모 자리는 여기서야 넣어요. 먼저 넣으면 번호가 점으로 바뀌어요
   if (u < 1.3 && mapMode !== 'chg' && !go) for (const a of D.axis) { const [x, y] = px(a[1], a[2]); if (inV(x, y)) out.push(nameAt(mp, x, y, a[3].split('.')[0], o.near?.list.some(p => farM(p.lat, p.lng, a[1], a[2]) < 15) ? 20 * k : 11)); }
   if (mapMode !== 'chg') out.push(...cityDots(mp));
-  if (u >= 2.5 && !go) for (const [m, t] of [[0, '호남제일문'], [9700, '한옥마을'], [5764, '전북대'], [3770, '추천대교'], [7245, '금암광장'], [8626, '전주시청']]) { if (Math.abs(m - mine.axis) < 350 || (u * k > 24 && m > 0 && m < 9700)) continue; const [x, y] = roadAt(m); if (inV(x, y)) lab.push(nameAt(mp, x, y, t, 15 * k)); }
+  if (u >= 2.5 && !go) for (const [m, t] of [[0, '호남제일문'], [9700, '한옥마을'], [5764, '전북대'], [3770, '추천대교'], [7245, '금암광장'], [8626, '전주시청']]) { if (Math.abs(m - mine.axis) < 350 || (u * k > 24 && m > 0 && m < 9700)) continue; const [x, y] = roadAt(m); if (inV(x, y)) lab.push(nameAt(mp, x, y, t, 21 * k)); }
   svg.innerHTML = out.join('') + lab.join('');
   const under = baseNode(u); if (under) svg.children[1].replaceWith(under);
   markTip();

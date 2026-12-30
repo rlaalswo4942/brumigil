@@ -6,7 +6,7 @@ if (LITE) document.documentElement.classList.add('lite');
 // 화면 밖에 있는 움직임은 멈춰 둬요
 const seen = new IntersectionObserver(l => l.forEach(e => e.target.classList.toggle('offs', !e.isIntersecting)), { rootMargin: '40px' });
 // 아래에 있던 카드는 내려가서 보일 때 한 번만 떠올라요
-const later = new IntersectionObserver(l => l.forEach(e => { if (!e.isIntersecting) return; later.unobserve(e.target); e.target.animate([{ opacity: .2, transform: 'translateY(22px) scale(.985)' }, { opacity: 1, transform: 'none' }], { duration: 420, easing: EASE }); }));
+const later = new IntersectionObserver(l => l.forEach(e => { if (!e.isIntersecting) return; later.unobserve(e.target); e.target.animate([{ opacity: .2, transform: 'translateY(calc(22*var(--u))) scale(.985)' }, { opacity: 1, transform: 'none' }], { duration: 420, easing: EASE }); }));
 // 배경 사진: 처음 볼 때만 가까이 왔을 때 받고, 한 번 받은 사진은 바로 보여요
 const bgOn = new Set(), bgPic = src => bgOn.has(src) ? `style="background-image:url(${src})"` : `data-bg="${src}"`;
 const bgNear = new IntersectionObserver(l => l.forEach(e => { if (!e.isIntersecting) return; bgNear.unobserve(e.target); bgOn.add(e.target.dataset.bg); e.target.style.backgroundImage = `url(${e.target.dataset.bg})`; }), { rootMargin: '300px 160px' });
@@ -37,9 +37,9 @@ function motionAfter(main, keep, was) {
   if (calm.matches || LITE) return;
   growWatch(main, keep);
   if (keep) {
-    const nums = [...main.querySelectorAll(NUMS)]; if (nums.length === was.num.length) nums.forEach((e, i) => { if (e.textContent !== was.num[i]) e.animate([{ opacity: .2, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], { duration: 260, easing: EASE }); }); // 시간이 바뀐 숫자만 조용히 올라와요
+    const nums = [...main.querySelectorAll(NUMS)]; if (nums.length === was.num.length) nums.forEach((e, i) => { if (e.textContent !== was.num[i]) e.animate([{ opacity: .2, transform: 'translateY(calc(6*var(--u)))' }, { opacity: 1, transform: 'none' }], { duration: 260, easing: EASE }); }); // 시간이 바뀐 숫자만 조용히 올라와요
     if (was.hasStar) main.querySelectorAll('.star[aria-pressed=true]').forEach(b => { if (!was.star.has(starKey(b))) b.querySelector('.ic')?.animate([{ transform: 'scale(.4) rotate(-40deg)' }, { transform: 'scale(1.35) rotate(8deg)', offset: .6 }, { transform: 'none' }], { duration: 420, easing: 'ease-out' }); }); // 별이 톡 튀어요
-    main.querySelectorAll('[role=switch]').forEach(b => { const v = b.getAttribute('aria-checked'), o = was.sw.get(swKey(b)); const w = b.querySelector('.sw'); if (o && o !== v && w) { const on = v === 'true', move = getComputedStyle(w, ':after').transform !== 'none' || b.classList.contains('arow') ? [{ transform: `translateX(${on ? 0 : 20}px)` }, { transform: `translateX(${on ? 20 : 0}px)` }] : [{ left: on ? '3px' : '23px' }, { left: on ? '23px' : '3px' }]; w.animate(move, { duration: 240, easing: EASE, pseudoElement: '::after' }); } });
+    main.querySelectorAll('[role=switch]').forEach(b => { const v = b.getAttribute('aria-checked'), o = was.sw.get(swKey(b)); const w = b.querySelector('.sw'); if (o && o !== v && w) { const on = v === 'true', move = getComputedStyle(w, ':after').transform !== 'none' || b.classList.contains('arow') ? [{ transform: `translateX(calc(${on ? 0 : 20}*var(--u)))` }, { transform: `translateX(calc(${on ? 20 : 0}*var(--u)))` }] : [{ left: `calc(${on ? 3 : 23}*var(--u))` }, { left: `calc(${on ? 23 : 3}*var(--u))` }]; w.animate(move, { duration: 240, easing: EASE, pseudoElement: '::after' }); } });
     const k = main.querySelector('[data-act=mapmode][aria-pressed=true]')?.dataset.k; if (k && was.chosen && k !== was.chosen) rise([...main.querySelectorAll('.mpk>*:not(.mh)')]);
     return;
   }
@@ -61,10 +61,10 @@ function grow(e) {
       go(m.firstChild, [{ transform: 'none' }, { transform: 'scale(1.1,.86)', offset: .35 }, { transform: 'scale(.97,1.05)', offset: .7 }, { transform: 'none' }], 460, at + 1440);
       go(pit[i], [{ opacity: 0 }, { opacity: 1 }], 260, at + 160); go(mnd[i], [{ transform: 'scale(0)' }, { transform: 'scale(1.3)', offset: .6 }, { transform: 'none' }], 420, at + 1400); });
   }
-  if (k === 'care') e.querySelectorAll('span').forEach((s, i) => { go(s, [{ opacity: 0, transform: 'scale(.5)' }, { opacity: 1, transform: 'none' }], 380, i * 200); go(s.firstChild, [['none', 'translateY(5px)', 'translateY(-4px)', 'none'], ['none', 'rotate(-22deg)', 'rotate(14deg)', 'none'], ['none', 'scale(1.25)', 'scale(.95)', 'none']][i].map(transform => ({ transform })), 700, 300 + i * 200); });
+  if (k === 'care') e.querySelectorAll('span').forEach((s, i) => { go(s, [{ opacity: 0, transform: 'scale(.5)' }, { opacity: 1, transform: 'none' }], 380, i * 200); go(s.firstChild, [['none', 'translateY(calc(5*var(--u)))', 'translateY(calc(-4*var(--u)))', 'none'], ['none', 'rotate(-22deg)', 'rotate(14deg)', 'none'], ['none', 'scale(1.25)', 'scale(.95)', 'none']][i].map(transform => ({ transform })), 700, 300 + i * 200); });
 }
 // 카드가 차례로 떠올라요
-function rise(list, dx = 0) { list.slice(0, 7).forEach((e, i) => e.animate([{ opacity: 0, transform: `translate(${dx}px,${dx ? 0 : 12}px)` }, { opacity: 1, transform: 'none' }], { duration: 320, delay: i * 35, easing: EASE, fill: 'backwards' })); }
+function rise(list, dx = 0) { list.slice(0, 7).forEach((e, i) => e.animate([{ opacity: 0, transform: `translate(calc(${dx}*var(--u)),calc(${dx ? 0 : 12}*var(--u)))` }, { opacity: 1, transform: 'none' }], { duration: 320, delay: i * 35, easing: EASE, fill: 'backwards' })); }
 addEventListener('resize', () => document.querySelectorAll('.seg').forEach(placeThumb));
 
 // 홈의 브루미: 걷다가 누르면 멈춰 서서 손을 흔들고 다시 걸어요. 화면을 다시 그려도 걸음이 처음으로 돌아가지 않게 장면을 그대로 옮겨요

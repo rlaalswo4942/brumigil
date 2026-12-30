@@ -2,8 +2,8 @@
 .stl,.micl{display:none}
 html.large .msr-t b,html.large .dep b{white-space:normal;overflow:visible}
 /* 좁은 화면: 방향 이름이 글자 중간에서 끊기지 않게 시각을 다음 줄로 */
-@media (max-width:359px){html.large .next .main,html.large .next .dep{grid-template-columns:64px minmax(0,1fr);gap:4px 12px}html.large .next .main>:last-child,html.large .next .dep>:last-child{grid-column:1/-1;justify-self:end}}
+@media (max-width:359px){html.large .next .main,html.large .next .dep{grid-template-columns:calc(64*var(--u)) minmax(0,1fr);gap:calc(4*var(--u)) calc(12*var(--u))}html.large .next .main>:last-child,html.large .next .dep>:last-child{grid-column:1/-1;justify-self:end}}
 /* 처음 안내 첫 장의 글자 크기 단추 */
-.hel>.pill{align-self:center;flex:none;margin:10px auto 0;box-shadow:var(--e1)}
+.hel>.pill{align-self:center;flex:none;margin:calc(10*var(--u)) auto 0;box-shadow:var(--e1)}
 /* '내 주변' 단추의 글자도 기본처럼 보여요 */
-html.large .near.msn{width:auto;padding:0 16px 0 13px}html.large .near.msn span{display:inline}
+html.large .near.msn{width:auto;padding:0 calc(16*var(--u)) 0 calc(13*var(--u))}html.large .near.msn span{display:inline}

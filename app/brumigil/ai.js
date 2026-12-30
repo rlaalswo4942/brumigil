@@ -177,7 +177,7 @@ pages.ask = () => {
   <div class="chat" id="chat" aria-live="polite">${hello}${start}${chat.join('')}</div>
   ${GEM_ON ? '<p class="cap gemn">못 알아들은 말은 구글 제미나이에 보내 풀어요. 이름이나 전화번호는 적지 마세요.</p>' : ''}
   <p class="cap gemn">가까운 정류장을 찾을 때 위치를 물어봐요. 위치는 이 기기 안에서만 써요.</p>
-  <div style="height:200px"></div>
+  <div style="height:calc(200*var(--u))"></div>
   <div class="dock">
     ${chat.length ? `<div class="chips">${['아까 그거 다시', '내 정류장 어디로 바뀌어?', '오늘 막힌 길 있어?'].map(q => `<button class="chip" data-act="askq" data-q="${esc(q)}">${esc(q)}</button>`).join('')}</div>` : ''}
     <form data-act="ask"><label class="sr" for="q">질문</label><input id="q" placeholder="글로 적어도 돼요" maxlength="200" autocomplete="off" enterkeyhint="send"><button class="snd" aria-label="보내기">${ico('send')}</button><button class="mic" type="button" data-act="voice" aria-pressed="false" aria-label="말로 묻기">${ico('microphone')}<span class="micl a">눌러서 말하기</span><span class="micl b">듣고 있어요</span></button></form>
@@ -259,7 +259,7 @@ async function makeShareImage(n) {
   const line = (pts, w, c, dash = []) => { g.beginPath(); pts.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.setLineDash(dash); g.lineWidth = w; g.lineCap = g.lineJoin = 'round'; g.strokeStyle = c; g.stroke(); g.setLineDash([]); };
   const pill = (t, cx, y, h, bg, c, size) => { const w = wide(t, 800, size) + h * .9; box(cx - w / 2, y, w, h, h / 2, bg); text(t, cx, y + h / 2 + size * .36, 800, size, c); };
   // 테두리와 흰 판
-  box(0, 0, W, H, 0, GREEN); text(shareTitle(), 56, 74, 800, 32, '#fff', 600, 'left'); text('브루미길', W - 56, 74, 800, 32, '#D3EFDD', 300, 'right'); box(40, 112, W - 80, H - 178, 48, '#fff');
+  box(0, 0, W, H, 0, GREEN); text(shareTitle(), 56, 74, 800, 32, '#fff', 600, 'left'); text('전주버스ON', W - 56, 74, 800, 32, '#D3EFDD', 300, 'right'); box(40, 112, W - 80, H - 178, 48, '#fff');
   // 제목: 핵심 말에만 색과 밑줄을 줘요
   text([way.startsWith(sub) ? '' : sub, way].filter(Boolean).join(' · '), C, 190, 600, 32, SUB);
   text(`${name} 정류장이`, C, 274, 800, 70, INK, 880);
@@ -287,7 +287,7 @@ async function fillShare(el, n) {
   const b = await makeShareImage(n).catch(() => null); if (!el?.isConnected) return;
   if (!b) { el.innerHTML = '<p class="warn">그림을 만들지 못했어요. 글로 복사해 보내 주세요.</p>'; return; }
   if (shareUrl) URL.revokeObjectURL(shareUrl);
-  shareBlob = b; shareName = `브루미길-${n}번-정류장.png`; shareUrl = URL.createObjectURL(b);
+  shareBlob = b; shareName = `전주버스ON-${n}번-정류장.png`; shareUrl = URL.createObjectURL(b);
   const can = !!navigator.canShare?.({ files: [new File([b], shareName, { type: 'image/png' })] }), save = c => `<a class="btn ${c}" href="${shareUrl}" download="${shareName}">${ico('download', 's')}${can ? '저장' : '그림 저장하기'}</a>`;
   el.innerHTML = `<img class="shimg-out" src="${shareUrl}" alt="${esc(famMsg(n))}"><div class="shb">${can ? `<button class="btn p" data-act="sharego">${ico('share', 's')}공유하기</button>${save('g')}` : save('p')}<button class="btn g" data-act="famcopy" data-n="${n}">${ico('copy', 's')}글 복사</button></div>`;
 }
@@ -300,7 +300,7 @@ document.addEventListener('click', e => {
   if (a === 'closesheet') byeSheet();
   if (a === 'askq' && t.closest('.sheet')) closeSheet();
   if (a === 'shareimg') openShare(+t.dataset.n || S.stop);
-  if (a === 'sharego' && shareBlob) navigator.share({ files: [new File([shareBlob], shareName, { type: 'image/png' })], title: '브루미길' }).then(() => { closeSheet(); toast('보냈어요'); }).catch(() => {});
+  if (a === 'sharego' && shareBlob) navigator.share({ files: [new File([shareBlob], shareName, { type: 'image/png' })], title: '전주버스ON' }).then(() => { closeSheet(); toast('보냈어요'); }).catch(() => {});
   if (a === 'stopsay') { speechSynthesis?.cancel(); t.closest('.bot')?.classList.remove('reading'); t.remove(); }
   if (a === 'alerton') { const on = t.getAttribute('aria-checked') !== 'true'; if (t.hasAttribute('aria-checked')) t.setAttribute('aria-checked', on); toast(on ? `${t.dataset.k} 알림을 켰어요 (시연)` : '알림을 껐어요'); }
   if (a === 'repfrom') { const q = t.dataset.q; draft = Object.assign({ text: q, photo: '' }, guess(q), t.dataset.n ? { stop: +t.dataset.n, here: true } : {}); location.hash = '#report-confirm'; }

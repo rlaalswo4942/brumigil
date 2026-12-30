@@ -31,7 +31,7 @@ function findShow(el) {
     html = `<div class="ac-g"><button type="button" role="option" data-near="1">${ico('current-location')}<b>${to ? '내 주변에서 출발' : '내 주변 정류장'}</b></button>${to ? '' : `<button type="button" role="option" data-v="내 정류장">${ico('star')}<b>내 정류장</b></button>`}</div>`
       + (old.length ? head('최근에 찾은 곳', to) + rows(old, 'old') : '') + (favs.length ? head('별표한 정류장') + rows(favs, 'star') : '') + head('바로 고르기', to && !old.length) + rows(quick, 'stop');
   }
-  if (html) (map || el.closest('.ft')).insertAdjacentHTML('beforeend', `<ul class="acl${map ? ' full' : ''}" role="listbox" aria-label="정류장 목록"${map ? ` style="padding-top:${map.querySelector('.msearch').offsetHeight + 24}px"` : ''}>${html}${map ? '<li class="ac-x"><button type="button" data-act="acx">닫기</button></li>' : ''}</ul>`);
+  if (html) (map || el.closest('.ft')).insertAdjacentHTML('beforeend', `<ul class="acl${map ? ' full' : ''}" role="listbox" aria-label="정류장 목록"${map ? ` style="padding-top:${map.querySelector('.msearch').offsetHeight + 24 * unit()}px"` : ''}>${html}${map ? '<li class="ac-x"><button type="button" data-act="acx">닫기</button></li>' : ''}</ul>`);
   el.setAttribute('aria-expanded', !!html);
 }
 const findHide = () => { document.querySelectorAll('.acl').forEach(e => e.remove()); document.querySelectorAll('[data-act=tripin][aria-expanded=true]').forEach(e => e.setAttribute('aria-expanded', false)); };

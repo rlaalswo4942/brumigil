@@ -20,7 +20,7 @@ function progressAnswer(q) {
 function useAnswer(q) {
   const who = /승용차|자동차|좌회전|운전/.test(q) ? (/버스 ?(운전|기사)/.test(q) ? 1 : 2) : 0, yt = k => `https://www.youtube.com/watch?v=${YT[k][0]}`;
   if (who) return bot(card('walk', `<p><b>${YT[who][1]}</b> 영상으로 볼 수 있어요.</p>${who === 2 ? kv([['유턴', '62곳 → 37곳으로 줄어요'], ['우회전 전용', '18곳 → 43곳으로 늘어요'], ['신호', '버스만 보는 신호등이 따로 생겨요']]) : ''}`, siteSrc('BRT 이용방법 영상시청')), link(yt(who), 'player-play', '영상 보기') + A_SAY);
-  return bot(card('walk', `<p><b>${RIDE_NOW}</b></p><p>개통하면 <em>횡단보도로</em> 건너가 길 가운데 정류장에서 타요.</p>${steps(RIDE)}`, { src: `영상: 전주시 BRT 누리집 · ${checked} 확인 · 순서는 브루미길이 쉽게 풀어 썼어요` }), link(yt(0), 'player-play', '타는 법 영상') + A_SHARE(S.stop, 'walk') + A_SAY);
+  return bot(card('walk', `<p><b>${RIDE_NOW}</b></p><p>개통하면 <em>횡단보도로</em> 건너가 길 가운데 정류장에서 타요.</p>${steps(RIDE)}`, { src: `영상: 전주시 BRT 누리집 · ${checked} 확인 · 순서는 전주버스ON이 쉽게 풀어 썼어요` }), link(yt(0), 'player-play', '타는 법 영상') + A_SHARE(S.stop, 'walk') + A_SAY);
 }
 function aboutAnswer(q) {
   const acts = link('#brt', 'info-circle', 'BRT 알아보기') + A_SAY, src = siteSrc('기린대로 BRT 알아보기');

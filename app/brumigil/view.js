@@ -126,10 +126,11 @@ function stopSheet(name) {
 let chgN = null;
 const chgStop = () => stopBy(chgN || S.stop);
 const crossings = () => D.crosswalks.filter(x => /기린대로/.test(x.road) && x.lanes >= 5);
-function changeMap(u, vx, vw, side, top, tight) { // realmap.js의 paintMap이 불러요. 고른 정류장의 "지금"과 "개통 뒤"만 크게 보여 줘요
-  const c = chgStop(), id = sideOf(c.n), [x, y, nx, ny] = roadAt(c.axis), now = id ? px(D.stops[id][1], D.stops[id][2]) : null, o = [], boxes = [];
+function changeMap(u, vx, vw, side, top, tight, boxes) { // realmap.js의 paintMap이 불러요. 고른 정류장의 "지금"과 "개통 뒤"만 크게 보여 줘요
+  const c = chgStop(), id = sideOf(c.n), [x, y, nx, ny] = roadAt(c.axis), now = id ? px(D.stops[id][1], D.stops[id][2]) : null, o = [];
   const dot = (p, f, t) => `<circle cx="${p[0]}" cy="${p[1]}" r="${17 * u}" fill="${f}" stroke="#fff" stroke-width="${4 * u}"/><g transform="translate(${p[0]} ${p[1]}) scale(${u})"><path d="M-6-6h12v9h-12zM-6-1h12M-3.5 3v3M3.5 3v3" fill="none" stroke="${t}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></g>`;
-  const tag = (p, up, k, t, bg, fg) => { const w = (tight ? k.length * 14 + 24 : Math.max(k.length * 12, t.length * 15) + 28) * u, h = (tight ? 30 : 50) * u, X = Math.min(vx + vw - w - 10 * u - (up ? side : 0), Math.max(vx + 10 * u, p[0] - w / 2)), Y = up ? p[1] - 27 * u - h : p[1] + 27 * u; boxes.push([X, Y, w, h]); return `<g data-k="tag"><path d="M${p[0] - 7 * u} ${up ? Y + h - u : Y + u}h${14 * u}l${-7 * u} ${(up ? 8 : -8) * u}z" fill="${bg}"/><rect x="${X}" y="${Y}" width="${w}" height="${h}" rx="${14 * u}" fill="${bg}"/><text x="${X + w / 2}" y="${Y + (tight ? 20.5 : 19) * u}" text-anchor="middle" font-size="${(tight ? 15 : 12.5) * u}" font-weight="${tight ? 900 : 700}" fill="${fg}">${k}</text>${tight ? '' : `<text x="${X + w / 2}" y="${Y + 39 * u}" text-anchor="middle" font-size="${17 * u}" font-weight="900" fill="${fg}">${t}</text>`}</g>`; };
+  // 자리가 아주 좁으면(2) 이름표가 안내 창에 가려요. 바로 아래 두 사진에 같은 색 표시와 글이 있으니 지도에는 표시만 그려요
+  const tag = (p, up, k, t, bg, fg) => { if (tight === 2) return ''; const w = (tight ? k.length * 14 + 24 : Math.max(k.length * 12, t.length * 15) + 28) * u, h = (tight ? 30 : 50) * u, X = Math.min(vx + vw - w - 10 * u - (up ? side : 0), Math.max(vx + 10 * u, p[0] - w / 2)), Y = up ? p[1] - 27 * u - h : p[1] + 27 * u; boxes.push([X, Y, w, h]); return `<g data-k="tag"><path d="M${p[0] - 7 * u} ${up ? Y + h - u : Y + u}h${14 * u}l${-7 * u} ${(up ? 8 : -8) * u}z" fill="${bg}"/><rect x="${X}" y="${Y}" width="${w}" height="${h}" rx="${14 * u}" fill="${bg}"/><text x="${X + w / 2}" y="${Y + (tight ? 20.5 : 19) * u}" text-anchor="middle" font-size="${(tight ? 15 : 12.5) * u}" font-weight="${tight ? 900 : 700}" fill="${fg}">${k}</text>${tight ? '' : `<text x="${X + w / 2}" y="${Y + 39 * u}" text-anchor="middle" font-size="${17 * u}" font-weight="900" fill="${fg}">${t}</text>`}</g>`; };
   const cw = crossings().map(z => [...px(z.lat, z.lng), z.signal]).sort((p, q) => Math.hypot(p[0] - x, p[1] - y) - Math.hypot(q[0] - x, q[1] - y))[0];
   if (now) {
     const L = Math.hypot(x - now[0], y - now[1]) || 1, ex = (x - now[0]) / L, ey = (y - now[1]) / L, cut = 27 * u;
@@ -192,8 +193,8 @@ document.addEventListener('click', e => { if (e.target.closest('[data-act=gochan
     e.preventDefault(); e.stopPropagation(); if (same) return;
     const [t, d] = EST[b.dataset.est], r = b.getBoundingClientRect(), app = document.querySelector('.app').getBoundingClientRect(), p = document.createElement('div');
     p.className = 'estp'; p.setAttribute('role', 'status'); p.innerHTML = `<b>${t}</b><p>${d}</p>`; document.body.append(p); on = b; b.setAttribute('aria-expanded', 'true');
-    const w = p.offsetWidth, h = p.offsetHeight, x = r.left + r.width / 2, left = Math.max(app.left + 12, Math.min(app.right - 12 - w, x - w / 2)), up = r.top - h - 12 > 8;
-    p.classList.toggle('dn', !up); p.style.left = left + 'px'; p.style.top = (up ? r.top - h - 8 : r.bottom + 8) + 'px'; p.style.setProperty('--x', Math.max(18, Math.min(w - 18, x - left)) + 'px');
+    const w = p.offsetWidth, h = p.offsetHeight, x = r.left + r.width / 2, g = 8 * unit(), left = Math.max(app.left + 1.5 * g, Math.min(app.right - 1.5 * g - w, x - w / 2)), up = r.top - h - 1.5 * g > g;
+    p.classList.toggle('dn', !up); p.style.left = left + 'px'; p.style.top = (up ? r.top - h - g : r.bottom + g) + 'px'; p.style.setProperty('--x', Math.max(18 * unit(), Math.min(w - 18 * unit(), x - left)) + 'px');
   }, true);
   addEventListener('scroll', shut, { passive: true, capture: true }); addEventListener('hashchange', shut); addEventListener('keydown', e => { if (e.key === 'Escape') shut(); });
 }
