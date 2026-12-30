@@ -15,15 +15,18 @@ function draw() {
   const el = $('#chat'); el.className = open ? 'open' : '';
   if (!open) { el.innerHTML = `<button class="brumi" data-act="chat" aria-label="${esc(C.chat.bubble)}, ${esc(C.chat.open)}"><span class="bub"><b>${esc(C.chat.bubble)}</b><small>${esc(C.chat.bubbleTo)}</small></span><img src="img/brumi-wave.webp" alt="" width="84" height="80"></button>`; return; }
   el.innerHTML = `<div class="chatbox" role="dialog" aria-label="${esc(C.chat.name)}"><div class="chead"><img src="img/brumi-smile.webp" alt="" width="40" height="40"><b>${T('chat.name')}</b><button class="x" data-act="chat" aria-label="닫기">${icon('x')}</button></div>
-    <div class="clog" aria-live="polite"><div class="msg">${T('chat.hello')}</div>${log.map(m => `<div class="msg me">${esc(m.q)}</div><div class="msg">${answer(m)}</div>`).join('')}</div>
-    <div class="qtabs" role="group" aria-label="질문 종류">${C.chat.groups.map((g, i) => `<button data-act="qgroup" data-n="${i}" aria-pressed="${i === group}">${T(`chat.groups.${i}.name`)}</button>`).join('')}</div><div class="quick">${qs()}</div>
+    <div class="clog" aria-live="polite"><div class="msg">${T('chat.hello')}</div>${log.map(m => `<div class="msg me">${esc(m.q)}</div><div class="msg">${answer(m)}</div>`).join('')}
+    <div class="qfloat" aria-live="off"><div class="qtabs" role="group" aria-label="질문 종류">${C.chat.groups.map((g, i) => `<button data-act="qgroup" data-n="${i}" aria-pressed="${i === group}">${T(`chat.groups.${i}.name`)}</button>`).join('')}</div><div class="quick">${qs()}</div></div></div>
     <form class="cform"><button type="button" class="btn soft mic" data-act="mic" aria-label="말로 묻기" title="말한 소리는 브라우저 회사의 받아쓰기를 거쳐요">${icon('microphone')}</button><input aria-label="질문" maxlength="200" autocomplete="off" placeholder="${esc(C.chat.placeholder)}"><button class="btn" aria-label="보내기">${icon('send')}</button></form></div>`;
-  $('form', el).onsubmit = e => { e.preventDefault(); ask($('input', el).value); }; const l = $('.clog', el), last = l.querySelectorAll('.msg.me'); if (last.length) l.scrollTop = last[last.length - 1].offsetTop - 8;
+  $('form', el).onsubmit = e => { e.preventDefault(); ask($('input', el).value); };
+  // 마우스 바퀴로도 옆으로 넘겨요. 끝에 닿으면 대화가 움직여요
+  $('.qfloat', el).onwheel = e => { const r = e.target.closest('.qtabs,.quick'); if (!r || e.ctrlKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return; const was = r.scrollLeft; r.scrollLeft += e.deltaY; if (r.scrollLeft !== was) e.preventDefault(); };
+  const l = $('.clog', el), last = l.querySelectorAll('.msg.me'); if (last.length) l.scrollTop = last[last.length - 1].offsetTop - 8;
 }
 export async function ask(q) {
   q = q.trim(); if (!q) return; const m = { q }; log = [...log.slice(-19), m]; open = true; draw(); let server = true;
   try { if (noServer) throw new Error('서버 없음'); m.r = await api('ask', { q }, { ms: 5000 }); } catch (e) { server = false; noServer ||= e.code === 404 || e.code === 405; console.warn('AI 서버 대신 화면에서 찾음: ' + e.message); try { m.r = await localAsk(q); } catch (x) { console.error('답을 못 찾음: ' + x.message); m.r = { kind: 'unknown', lines: [] }; } }
-  draw(); if (innerWidth > 720) $('#chat input')?.focus();
+  draw(); if (innerWidth > 720) $('#chat input')?.focus(); else if (document.activeElement === document.body) $('#chat .quick .chip')?.focus({ preventScroll: true }); // 휴대폰은 글자판이 튀어나오지 않게 질문 단추로 돌아가요
   if (server && m.r.kind !== 'unknown') api('say', { q }, { ms: 22000 }).then(s => { if (s.say) { m.say = s.say; const el = open && document.querySelectorAll('.clog .msg:not(.me)')[log.indexOf(m) + 1]; if (el && log.includes(m)) { const was = $('details', el)?.open; el.innerHTML = answer(m); if (was) $('details', el).open = true; } } }).catch(e => console.warn('피아 말 못 받음: ' + e.message));
 }
 export function initChat() { draw(); document.addEventListener('rerender', draw);
