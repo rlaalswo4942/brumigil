@@ -10,7 +10,9 @@ h1, h2, h3, p, ol { margin: 0; padding: 0; }
 svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 button, input, .btn { font: inherit; color: inherit; letter-spacing: inherit; border: 0; border-radius: .9rem; }
 button, .btn { font-weight: 600; cursor: pointer; background: #fff; }
-button:focus, a:focus, input:focus, summary:focus { outline: .14rem solid #1e63d8; outline-offset: .1rem; }
+/* 손가락으로 누를 때는 테두리가 없고, 키보드로 옮겨 다닐 때만 진초록 테두리가 보여요. 두 줄을 합치면 :focus-visible을 모르는 옛 폰에서 테두리가 다시 나와요 */
+button:focus, a:focus, input:focus, summary:focus { outline: none; }
+button:focus-visible, a:focus-visible, summary:focus-visible { outline: .14rem solid #0a5540; outline-offset: .1rem; }
 #out:focus { outline: none; }
 /* 위 줄 */
 header { display: flex; align-items: center; min-height: 3.4rem; padding-top: .3rem; }
@@ -41,6 +43,7 @@ form { display: flex; align-items: center; margin: 1.1rem 0 0; background: #fff;
 #q { flex: 1; min-width: 0; background: none; padding: 0 .6rem; min-height: 2.5rem; border-radius: 1.2rem; }
 #q::placeholder { color: #5a6570; opacity: 1; }
 #find { background: #e6f4ec; color: #0a5540; min-height: 2.45rem; padding: 0 1.1rem; border-radius: 1.22rem; }
+form:focus-within { box-shadow: 0 0 0 .1rem #0a5540; }
 .type form { box-shadow: 0 0 0 .1rem #b3261e; }
 #under h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); } /* 그림과 이름만으로 알 수 있어서 제목은 읽어 주기만 해요 */
 #quick { display: flex; flex-wrap: wrap; margin: .9rem 0 0; padding: .5rem .3rem; background: #fff; border-radius: 1.2rem; box-shadow: 0 0 0 1px rgba(16,60,44,.055), 0 2px 6px rgba(16,60,44,.045); }
