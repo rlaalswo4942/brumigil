@@ -28,10 +28,11 @@
   }
   function close() { quiet(); frame?.remove(); frame = null; APP.classList.remove('on'); show('home'); }
   function back() {
-    if (!$('sheet').hidden) return sheet(); if (!$('shade').hidden) return shade(false); if (at() !== 'app') return show('home');
+    if (!$('sheet').hidden) return sheet(); if (!$('shade').hidden) return shade(false); if (at() !== 'app') return home();
     // 앱 안에서 앞 화면이 있을 때만 뒤로 가요. 모르는 브라우저에서는 이 사이트 밖으로 나가 버리지 않게 홈으로 가요
-    const n = frame.contentWindow.navigation; if (n?.canGoBack) n.back(); else show('home');
+    const n = frame.contentWindow.navigation; if (n?.canGoBack) n.back(); else home();
   }
+  function home() { if (!BARE.matches) show('home'); } // 진짜 휴대폰에서는 폰 홈 화면을 안 그려서, 앱을 닫으면 빈 화면만 남아요
   // 앱이 뒤로 가면 듣기와 읽기를 멈춰요 (MainActivity의 onStop)
   function quiet() { ears?.stop(true, 'aborted'); try { frame?.contentWindow.speechSynthesis?.cancel(); } catch {} mouth.clear(); }
 
@@ -45,7 +46,7 @@
   }
   function paint() { $('dot').toggleAttribute('hidden', !notes.size); $('shade').replaceChildren(...[...notes].reverse().map(([id, n]) => card(id, n))); if (!notes.size) { const p = document.createElement('p'); p.textContent = '새 알림이 없어요'; $('shade').append(p); } }
   function drop(id) { notes.delete(id); paint(); }
-  function notify(id, n) { notes.delete(id); notes.set(id, n); paint(); if (n.stay) return; $('heads').replaceChildren(card(id, n)); clearTimeout(headT); headT = setTimeout(() => $('heads').replaceChildren(), 8000); }
+  function notify(id, n) { notes.delete(id); notes.set(id, n); paint(); if (n.stay) return; $('heads').replaceChildren(card(id, n)); $('heads').dataset.id = id; clearTimeout(headT); headT = setTimeout(() => $('heads').replaceChildren(), 8000); }
   function shade(on) { $('shade').hidden = !on; $('status').classList.toggle('up', on); $('status').setAttribute('aria-expanded', on); if (on) $('heads').replaceChildren(); }
   function toast(t) { $('toast').textContent = t; $('toast').classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => $('toast').classList.remove('on'), 3000); }
   function sheet(t, b, img) { const s = $('sheet'), was = !s.hidden; s.hidden = !t; if (!t) { if (was && at() === 'app') frame?.focus(); return; } $('sheet-t').textContent = t; $('sheet-b').textContent = b; for (const k of ['sheet-i', 'sheet-a']) $(k).hidden = !img; if (img) { $('sheet-i').src = img; $('sheet-a').href = img; } $('sheet-x').focus(); }
@@ -66,7 +67,7 @@
       me.t = setTimeout(beat, o.gps === 'fast' ? 5000 : 15000);
     })();
   }
-  function rideEnd() { if (!ride) return; clearTimeout(ride.t); if (ride.w !== undefined) navigator.geolocation.clearWatch(ride.w); ride.f.remove(); ride = null; notes.delete('line'); notes.delete('say'); paint(); }
+  function rideEnd() { if (!ride) return; clearTimeout(ride.t); if (ride.w !== undefined) navigator.geolocation.clearWatch(ride.w); ride.f.remove(); ride = null; if ($('heads').dataset.id === 'say') $('heads').replaceChildren(); notes.delete('line'); notes.delete('say'); paint(); }
   function rideOff() { try { ride?.f.contentWindow.BrumiRide?.stop(); } catch {} rideEnd(); }
 
   // ---------- 앱에 내주는 기능: MainActivity.java의 Bridge와 이름이 같아요 ----------
@@ -88,7 +89,8 @@
       stopListen(drop) { ears?.stop(drop); },
       speak(id, text, rate) {
         if (!syn) return void setTimeout(() => tell('said', id)); const u = new Utter(text); u.lang = 'ko-KR'; u.rate = rate; u.voice = syn.getVoices().find(v => /^ko/i.test(v.lang)) || null;
-        mouth.set(id, u); u.onend = u.onerror = () => { mouth.delete(id); tell('said', id); }; syn.speak(u); // mouth에 담아 두지 않으면 크롬이 말하는 중에 지워 끝난 줄 몰라요
+        mouth.set(id, u); u.onend = u.onerror = e => { mouth.delete(id); if (!/^(canceled|interrupted)$/.test(e.error)) tell('said', id); }; // 끊은 말은 다 읽었다고 알리지 않아요(폰 앱과 같아요)
+        syn.speak(u); // mouth에 담아 두지 않으면 크롬이 말하는 중에 지워 끝난 줄 몰라요
       },
       hush() { syn?.cancel(); mouth.clear(); },
       share(png, title) { sheet(title || '그림 보내기', '휴대폰에서는 여기서 카카오톡이나 문자로 보내요.', 'data:image/png;base64,' + png); },
@@ -101,7 +103,7 @@
   // ---------- 단추 ----------
   $('icon').onclick = () => open(); $('gohome').onclick = () => show('home'); $('back').onclick = back; $('recent').onclick = () => show(at() === 'recent' ? frame ? 'app' : 'home' : 'recent');
   $('close').onclick = close; APP.onclick = () => { if (at() === 'recent') show('app'); }; $('status').onclick = () => shade($('shade').hidden); $('sheet-x').onclick = () => sheet();
-  $('reset').onclick = () => { sessionStorage.clear(); location.reload(); }; // 앱이 적어 둔 것은 이 탭에만 있어요(native.js)
+  $('reset').onclick = () => { Object.keys(sessionStorage).filter(k => /^(brumigil|brumigil-ride|brumigo\..+)$/.test(k)).forEach(k => sessionStorage.removeItem(k)); location.reload(); }; // 앱이 적어 둔 것만 지워요. 같은 탭에서 연 담당자 사이트의 로그인(brumigil.sb.staff)은 남겨요
   addEventListener('keydown', e => { if (e.key === 'Escape') back(); }); addEventListener('resize', fit); BARE.addEventListener('change', () => { fit(); if (BARE.matches) open(); });
   fit(); clock(); setInterval(clock, 1000); paint();
   fetch('app.json', { cache: 'no-cache' }).then(r => r.json()).then(j => { start = j.start; if (BARE.matches) open(); }).catch(() => toast('앱을 불러오지 못했어요. 새로 고침해 주세요.'));
