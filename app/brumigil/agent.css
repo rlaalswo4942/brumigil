@@ -329,7 +329,7 @@ body:has(.mapp),body:has(.mapp) .app{background:#fff}.dock{box-shadow:var(--e3),
 /* 아래 홈바: 더 높게, 아이폰 아래쪽 여백은 따로 더해요 */
 :root{--tab:calc(104px + env(safe-area-inset-bottom))}html.large{--tab:calc(112px + env(safe-area-inset-bottom))}
 .tabbar a{gap:5px;font-size:var(--t-small)}.tabbar a i{width:60px;height:38px;border-radius:19px}.tabbar a i .ic,.tabbar a i svg{width:27px;height:27px}/* 가운데 단추는 동그랗게 위로 올리고, 올린 만큼 아래를 띄워 글씨 줄을 다른 탭과 맞춰요 (60 - 28 + 6 = 38) */
-.tabbar .ai i{width:60px;height:60px;border-radius:50%;margin:-28px 0 6px;box-shadow:0 0 0 5px #fff,0 6px 14px rgba(10,85,64,.18)}.tabbar .ai i .ic,.tabbar .ai i svg{width:31px;height:31px}
+.tabbar .ai:not([aria-current=page]){color:#4E5968;font-weight:600}.tabbar .ai i{width:60px;height:60px;border-radius:50%;margin:-28px 0 6px;box-shadow:0 0 0 5px #fff,0 6px 14px rgba(10,85,64,.18)}.tabbar .ai i .ic,.tabbar .ai i svg{width:31px;height:31px}
 @media (max-width:374px){.tabbar a{font-size:var(--t-cap)}}
 .askstart .qrow:first-of-type{border-top:0;margin-top:6px}.askstart .qrow{gap:12px;min-height:58px}
 .askstart .qrow .aic .ic{color:var(--brand)}

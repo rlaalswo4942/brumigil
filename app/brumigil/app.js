@@ -21,7 +21,7 @@ const save = () => { try { localStorage.setItem('brumigil', JSON.stringify({ own
 let chat = [], draft = null, segOn = -1;
 
 // 계산
-const workPct = () => Math.round(WORK_SEC.reduce((a, x) => a + x.pct * x.len, 0) / WORK_SEC.reduce((a, x) => a + x.len, 0));
+const workRange = () => { const p = WORK_SEC.map(x => Math.round(x.pct)); return `${Math.min(...p)}~${Math.max(...p)}%`; }; // 누리집에는 구간별 공정률만 있어요. 전체를 하나로 계산해 보여 주지 않아요
 const OPEN = new Date('2027-02-01T00:00:00+09:00');
 const dday = () => Math.max(0, Math.ceil((OPEN - Date.now()) / 86400000));
 const stopBy = n => CENTRAL.find(c => c.n === +n) || CENTRAL[0];
@@ -35,9 +35,9 @@ const walkMin = () => AG.rules.walkMin; // 메뉴 > 브루미 설정에서 바�
 
 // ---------- 공통 조각 ----------
 function depRow(a, small = false, plain = false) { // plain: 위에 이미 "시간표 추정"이라고 적혀 있으면 줄마다 또 적지 않아요
-  return `<div class="dep"><span class="rb${a.low === false ? ' l' : ''}">${a.r}</span><div class="grow"><b>${a.d}</b><span class="cap">${plain && a.low == null ? '' : lowText(a)}</span></div><div class="t"><b>${a.m < 1 ? '<span class="soon">곧 도착</span>' : inMin(a.m)}</b>${small || farOff(a.m) ? '' : `<span class="cap" style="justify-content:flex-end">${clock(a.m)}쯤</span>`}</div></div>`;
+  return `<div class="dep"><span class="rb${a.low === false ? ' l' : ''}">${a.r}</span><div class="grow"><b>${a.d}</b><span class="cap">${plain && a.low == null && !S.low ? '' : lowText(a)}</span></div><div class="t"><b>${a.m < 1 ? '<span class="soon">곧 도착</span>' : inMin(a.m)}</b>${small || farOff(a.m) ? '' : `<span class="cap" style="justify-content:flex-end">${clock(a.m)}쯤</span>`}</div></div>`;
 }
-const lowText = a => a.low ? ico('wheelchair', 's') + '저상버스' : a.low === false ? '일반버스' : a.live ? '실시간' : '시간표 기준';
+const lowText = a => a.low ? ico('wheelchair', 's') + '저상버스' : a.low === false ? '일반버스' : S.low ? '저상 확인 안 됨' : a.live ? '실시간' : '시간표 기준';
 function clock(min) {
   const d = new Date(Date.now() + min * 60000), h = d.getHours();
   return `${h < 12 ? '오전' : '오후'} ${h % 12 || 12}시 ${d.getMinutes()}분`;
@@ -64,7 +64,7 @@ const NOW = 2; // 지금 단계: 중앙 정류장·차로 공사 (전주시 발�
 function wkCard() {
   const head = `<div class="row"><span class="tag r">${ico('traffic-cone', 's')}공사 중</span><span class="sub">전주시 누리집 ${checked} 확인</span></div>
       <p class="big mt"><em>2월</em> 임시 개통 예정</p>
-      <p class="sub">개통까지 ${dday()}일 · 전체 약 ${workPct()}% (추정)</p>`;
+      <p class="sub">개통까지 ${dday()}일 · 구간별 ${workRange()} 진행</p>`;
   const foot = `<div class="go2"><i></i>지금 <b style="color:var(--ink);margin-left:4px">정류장 공사 중</b><strong>지도 ${ico('chevron-right', 's')}</strong></div>`;
   if (WKV === 'C') return `<a class="card wk wkc" href="#map" aria-label="공사 진행 상황, 지도에서 보기">${head}
       <div class="sbar5" role="img" aria-label="5단계 중 3단계 정류장 공사 진행 중">${STAGE.map((_, i) => `<i class="${i < NOW ? 'd' : i === NOW ? 'n' : ''}"></i>`).join('')}</div>
@@ -79,7 +79,7 @@ const pages = {};
 pages.home = () => {
   const c = stopBy(S.stop), my = cityMine(), a = my ? cityArr(my) : arrivals(c.n), f = a[0], own = favOwn(); // my: 기린대로 밖의 내 정류장
   const can = a.find(x => x.m >= walkMin(c.n)) || f, two = can && can !== f ? can : a[1]; // 걸어가서 탈 수 있는 버스를 둘째 줄에
-  const pct = workPct(), allT = !a.some(x => x.live); // allT: 모두 시간표로 낸 추정
+  const allT = !a.some(x => x.live); // allT: 모두 시간표로 낸 추정
   const notices = [
     ['alert-triangle', '1월 10일 밤 금암광장 차로 통제', '밤 10시 ~ 새벽 5시 · 우회해 주세요', '30915', true, 'brumi-map.webp', '#notice-road'],
     ['bus-stop', '임시 개통 2027년 2월 목표', `전주시 12월 8일 발표 · ${dday()}일 남았어요`, '31083', false, 'brumi-wave.webp', SRC.open],
@@ -93,10 +93,11 @@ pages.home = () => {
   </section>
   <section class="card next" aria-labelledby="h-next">
     <div class="hd">${own ? '<span class="tag y">내 정류장</span>' : '<a class="tag y" href="#stops">정류장 정하기</a>'}<span id="h-next">${my ? esc(cityFavName(my)) : `<i class="no">${c.n}번 · </i>${esc(nameParts(c.near)[0])}`}</span><button class="live" data-act="relook" aria-label="${a.some(x => x.live) ? '실시간' : '시간표 추정'}, 다시 확인">${a.some(x => x.live) ? '실시간' : '시간표 추정'}${ico('refresh', 's')}</button></div>
-    ${f ? `<div class="main"><span class="rb">${f.r}</span><div class="grow"><b>${f.d}</b><br><span class="cap">${allT && f.low == null ? '' : lowText(f)}</span></div><span class="n${f.m < 1 ? " now" : ""}">${f.m < 1 ? "곧 도착" : inMin(f.m)}</span></div>
+    ${f ? `<div class="main"><span class="rb">${f.r}</span><div class="grow"><b>${f.d}</b><br><span class="cap">${allT && f.low == null && !S.low ? '' : lowText(f)}</span></div><span class="n${f.m < 1 ? " now" : ""}">${f.m < 1 ? "곧 도착" : inMin(f.m)}</span></div>
     ${f.live && f.stops ? `<div class="way" role="img" aria-label="${f.stops}정거장 전"><p><i class="bs">${ico('bus', 's')}</i>${'<i></i>'.repeat(Math.min(f.stops - 1, 5))}<i class="me2"></i></p><span>${f.stops}정거장 전</span><span>내 정류장</span></div>` : ''}` : `<p class="sub mt">${my ? cityNone(my) : noBus()}</p>`}
     ${two ? depRow(two, true, allT) : ''}
     ${can ? goBox(c.n, can) : ''}
+    ${S.low && !my ? `<button class="pill mt" data-act="low">${ico('wheelchair', 's')}모든 버스 보기</button>` : ''}
     <p class="cap src1">지금 길가 정류장 기준이에요</p>
   </section>
   <div class="wrap mt">
@@ -118,7 +119,7 @@ pages.home = () => {
 };
 
 // 내 정류장: 사진·이름·방향·오는 버스를 카드 하나로 이어서 보여 줘요
-const busRow = (a, i, all) => { const w = a.low ? ico('wheelchair', 's') + '저상버스' : a.low == null && !a.live && all.some(x => x.live) ? '시간표 추정' : ''; return `<div class="msr${i ? '' : ' one'}"><span class="rb">${a.r}</span><span class="msr-t"><b>${a.d}</b>${w ? `<small>${w}</small>` : ''}</span><span class="msr-n">${a.m < 1 ? '곧 도착' : inMin(a.m, '분')}</span></div>`; };
+const busRow = (a, i, all) => { const w = a.low ? ico('wheelchair', 's') + '저상버스' : S.low && a.low == null ? '저상 확인 안 됨' : a.low == null && !a.live && all.some(x => x.live) ? '시간표 추정' : ''; return `<div class="msr${i ? '' : ' one'}"><span class="rb">${a.r}</span><span class="msr-t"><b>${a.d}</b>${w ? `<small>${w}</small>` : ''}</span><span class="msr-n">${a.m < 1 ? '곧 도착' : inMin(a.m, '분')}</span></div>`; };
 pages.mystop = () => {
   const c = stopBy(S.stop), id = D && sideOf(c.n), a = arrivals(c.n, id), j = jamAt(c.axis), live = a.some(x => x.live), t = live ? '실시간' : '시간표 추정', my = cityMine();
   return `${topBar('정류장', '', `<a class="pill" href="#stops">${ico('list-details', 's')}전체 보기</a>`)}
@@ -183,7 +184,7 @@ pages.ask = () => {
 // 지도 안내 창: [접어도 보이는 것, 올리면 보이는 것]
 const mapInfo = {
   now: () => { if (!DET) return ['<p class="lead2">지도를 불러오고 있어요</p>', '']; const secs = DET.sections.map((_, i) => secInfo(i)), know = secs.some(s => s.kmh), ask = T.as === 'car' ? '어디로 운전하세요?' : '버스로 어디 가세요?'; // 막힘을 모르면 모른다고 적지 않고 어디 가는지부터 물어요
-    return [`${asSeg()}<div class="row"><p class="lead2 grow">${esc(know ? AG.roadAdvice(secs, T.as === 'car').text : ask)}</p><button class="ref" data-act="relook" aria-label="다시 확인">${ico('refresh', 's')}</button></div>${secStrip(secs)}`,
+    return [`${asSeg()}<div class="row"><p class="lead2 grow">${esc(know ? AG.roadAdvice(secs, T.as === 'car').text : ask)}</p><button class="ref" data-act="relook" aria-label="다시 확인">${ico('refresh', 's')}</button></div>${know ? secStrip(secs) : `<p class="cap">${RD.busy ? '길이 막히는지 확인하고 있어요' : noBusHour() ? '막힘은 버스가 다니는 시간에 색으로 보여요' : '지금은 막힘 정보를 받지 못했어요'}</p>`}`,
       `${know ? `<h3 class="h3">${ask}</h3>` : ''}<div class="chips">${QUICK.map(q => `<button class="chip" data-act="mapgo" data-q="${q}">${q}</button>`).join('')}</div><p class="cap">${know ? `버스 속도로 본 추정${RD.t ? ' · ' + clockOf(RD.t) : ''}<br>` : ''}지도를 크게 보고 회색 점을 누르면 오는 버스가 나와요.</p>`]; },
   work: () => [`<div class="row"><p class="lead2 grow">정류장 공사 중이에요</p><span class="cap">${checked} 확인</span></div>
       <div class="sbar5" role="img" aria-label="5단계 중 3단계 정류장 공사 진행 중">${STAGE.map((_, i) => `<i class="${i < NOW ? 'd' : i === NOW ? 'n' : ''}"></i>`).join('')}</div>
@@ -229,7 +230,7 @@ pages.menu = () => `${topBar('메뉴')}
 
 pages.first = () => `${topBar('BRT 처음 타는 법', '#home')}
   <div class="wrap">
-    <section class="card"><p class="big">버스 정류장이<br><em>길 가운데</em>로 옮겨 가요</p><p class="sub mt">길가에서 기다리지 말고 횡단보도로 건너가 타요.</p></section>
+    <section class="card"><p class="big">버스 정류장이<br><em>길 가운데</em>로 옮겨 가요</p><p class="sub mt"><b>${RIDE_NOW}</b> 개통하면 횡단보도로 건너가 타요. (2027년 2월 목표)</p></section>
     <section class="card">${crossPic()}</section>
     <div class="warn">${ico('alert-triangle', 's')}차도로 바로 건너지 말고 꼭 신호를 기다려요.</div>
     <section class="card"><h2 class="h2">영상으로 보기</h2><p class="sub">전주시BRT 유튜브 '슬기로운 전주 BRT 생활'</p><div class="list mt">${YT.map(([v, t]) => `<a class="li" href="https://www.youtube.com/watch?v=${v}" target="_blank" rel="noopener"><span class="ii r">${ico('player-play')}</span><b class="grow">${t}</b>${ico('external-link', 's')}</a>`).join('')}</div></section>
@@ -410,7 +411,7 @@ function reply(q) {
     return bot(`<p>${esc(shortNear(hit.near))} 근처는 <em>${hit.n}번 중앙정류장</em>이에요.</p><p>개통하면 길 가운데에서 타요. 횡단보도로 건너가세요.</p>${a ? `<div class="mini">${depRow(a, true)}</div><p class="cap mt">도착 시간은 예시예요</p>` : ''}`,
       `<a href="#stop-${hit.n}">${ico('map-pin', 's')}정류장 보기</a><button data-act="mystop" data-n="${hit.n}" class="y">${ico('check', 's')}내 정류장으로</button><a href="#family" class="g">${ico('share', 's')}공유하기</a>${say}`);
   }
-  if (/공사|막혀|혼잡|우회|통제/.test(q)) return bot(`<p>지금 공사·혼잡 구간은 <em>${JAM.length}곳</em>이에요.</p><p>${JAM.slice(0, 3).map(j => esc(j[2])).join(', ')} 등이에요. 전체 공정률은 ${workPct()}%예요.</p>`, `<a href="#map">${ico('map', 's')}지도에서 보기</a>${say}`);
+  if (/공사|막혀|혼잡|우회|통제/.test(q)) return bot(`<p>지금 공사·혼잡 구간은 <em>${JAM.length}곳</em>이에요.</p><p>${JAM.slice(0, 3).map(j => esc(j[2])).join(', ')} 등이에요. 공정률은 구간마다 ${workRange()}예요.</p>`, `<a href="#map">${ico('map', 's')}지도에서 보기</a>${say}`);
   if (/개통|언제|끝나/.test(q)) return bot(`<p>임시 개통은 <em>2027년 2월</em>이 목표예요. 약 ${dday()}일 남았어요.</p><p>정확한 날짜는 전주시 발표 뒤 알려 드려요.</p>`, `<a href="#notice">${ico('speakerphone', 's')}공지 보기</a>${say}`);
   if (/어떻게|건너|타요|타는|가운데|처음/.test(q)) return bot(`<p>길 가운데 정류장은 <em>횡단보도로 건너서</em> 가요.</p>${steps(RIDE.slice(0, 2), 0)}`, `<a href="#first">${ico('walk', 's')}4단계 모두 보기</a>${say}`);
   if (/저상|휠체어|유모차/.test(q)) return bot(`<p>내 정류장 화면에서 <em>저상버스만 보기</em>를 켜면 저상버스만 보여요.</p>`, `<a href="#mystop">${ico('wheelchair', 's')}내 정류장 보기</a>${say}`);
@@ -459,12 +460,14 @@ function render(keep) {
   if (helloOn && S.seen && !/^(hello|stop)/.test(page)) helloOn = false; // 다시 보던 안내에서 뒤로 나왔을 때
   document.body.classList.toggle('hello-on', helloOn && page === 'stops');
   if (keep) favKeep(main);
+  const q0 = keep && page === 'ask' && $('#q'), typed = q0 && q0.value && [q0.value, document.activeElement === q0, q0.selectionEnd]; // 다시 그려도 쓰던 글은 그대로 둬요
   main.innerHTML = pages[page](arg) + (page === 'ask' ? '' : foot());
+  if (typed) { const q = $('#q'); q.value = typed[0]; if (typed[1]) { q.focus({ preventScroll: true }); q.setSelectionRange(typed[2], typed[2]); } }
   if (keep) main.querySelector('.hero')?.classList.add('still0');
   favPlace(main); watchBars(main, bars); motionAfter(main, keep, mo);
   if (vid && main.querySelector('.hero .scn')) keepWalking(main, vid, hey);
   if (hs.some(Boolean)) main.querySelectorAll('.hs,.chips').forEach((e, i) => { if (hs[i] && !e.matches('.ftabs')) e.scrollLeft = hs[i]; });
-  if (!keep && page === 'map') MV = null; // 지도는 열 때마다 전체 길이 보이게
+  if (!keep && page === 'map') MV = null; // 지도는 열 때마다 내 정류장 둘레부터 (realmap.js의 homePts)
   paintMap();
   if (page === 'family') fillShare($('#shpage'), S.stop);
   if (!keep) onShow(page, arg);
@@ -545,7 +548,7 @@ document.addEventListener('input', e => {
 });
 document.addEventListener('submit', e => {
   const f = e.target, a = f.dataset.act; if (!a) return; e.preventDefault();
-  if (a === 'ask') { const q = $('#q').value; $('#q').value = ''; ask(q); }
+  if (a === 'ask') { const q = $('#q').value; if (!q.trim()) return $('#q').focus(); $('#q').value = ''; ask(q); }
   if (a === 'report') { const { loc, bad } = repRead($('#rep-text').value); if (!bad) { $('#rep-status').textContent = '불편한 점을 적거나 위에서 골라 주세요.'; return; } draft = Object.assign({ text: loc ? `${loc} · ${bad}` : bad, photo }, guess(bad, loc)); photo = ''; location.hash = '#report-confirm'; }
   if (a === 'notice') { $('#notice-status').textContent = '공지를 올렸어요 (시연: 이 화면에서만 보여요).'; f.reset(); }
 });

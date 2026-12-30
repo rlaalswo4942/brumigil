@@ -62,7 +62,7 @@ function beforeAfter(c, id) {
   return `<div class="ba" role="group" aria-label="정류장이 바뀌는 모습">
     <figure class="a"><figcaption><small>지금</small><b>길가</b></figcaption><span class="gm"><img src="ride-now.webp" alt="지금은 길가 인도의 정류장에서 타요" loading="lazy"><svg viewBox="0 0 400 300" aria-hidden="true">${pinS(173, 172, '#FFCF4D', '#4A2C00')}</svg></span></figure>
     <span class="to">${ico('arrow-right')}</span>
-    <figure class="b"><figcaption><small>개통 뒤</small><b>길 가운데 ${c.n}번</b></figcaption><span class="gm"><img src="ride-after.webp" alt="개통 뒤에는 횡단보도를 건너 길 가운데 정류장에서 타요" loading="lazy"><svg viewBox="0 0 400 300" aria-hidden="true">
+    <figure class="b"><figcaption><small>개통 뒤</small><b>길 가운데 ${c.n}번</b></figcaption><span class="gm"><img src="ride-after-card.webp" alt="개통 뒤에는 횡단보도를 건너 길 가운데 정류장에서 타요" loading="lazy"><svg viewBox="0 0 400 300" aria-hidden="true">
       <circle cx="190" cy="274" r="13" fill="none" stroke="#4E5968" stroke-width="4" stroke-dasharray="7 5"/><path class="wk0" d="M172 274H40Q26 274 30 262L56 178Q60 168 72 168H132"/><path class="wk1" d="M172 274H40Q26 274 30 262L56 178Q60 168 72 168H132"/><path d="M130 156l19 12-19 12z" fill="#191F28" stroke="#fff" stroke-width="3"/>${pinS(216, 82, '#0A5540', '#fff')}</svg></span></figure></div>
     <p class="bam">${ico('walk', 's')}${m ? `지금보다 <b>약 ${m}m</b> 옮겨요${est('pos')}` : '거의 같은 자리에서 길 가운데로 옮겨요' + est('pos')}</p>`;
 }

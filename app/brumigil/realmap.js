@@ -26,7 +26,8 @@ const lng2t = (lng, z) => (lng + 180) / 360 * 2 ** z, t2lng = (x, z) => x / 2 **
 const lat2t = (lat, z) => { const r = lat * Math.PI / 180; return (1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * 2 ** z; };
 const t2lat = (y, z) => 180 / Math.PI * Math.atan(Math.sinh(Math.PI - 2 * Math.PI * y / 2 ** z));
 let TILE = false;
-{ const p = new Image(); p.onload = () => { TILE = true; paintMap(); }; p.src = `https://tile.openstreetmap.org/12/${Math.floor(lng2t(127.15, 12))}/${Math.floor(lat2t(35.82, 12))}.png`; }
+let tileAsk = false; // 실제 지도를 받을 수 있는지 한 조각으로 확인해요. 첫 화면을 여는 데는 필요 없어서 지도를 열 때나 첫 화면이 다 뜬 뒤에 해요
+function needTile() { if (tileAsk) return; tileAsk = true; const p = new Image(); p.onload = () => { TILE = true; paintMap(); }; p.src = `https://tile.openstreetmap.org/12/${Math.floor(lng2t(127.15, 12))}/${Math.floor(lat2t(35.82, 12))}.png`; }
 function tiles(u, vx, vy, vw, vh) {
   let z = Math.max(11, Math.min(18, Math.round(Math.log2(156543 * COS0 / u)) + 1)), x0, x1, y0, y1;
   const [la0, ln0] = unpx(vx, vy), [la1, ln1] = unpx(vx + vw, vy + vh), o = [];
@@ -53,7 +54,7 @@ function baseNode(u) {
 }
 const LVC = { jam: '#E5483D', slow: '#F6A11B', ok: '#1DB45A', none: '#8B95A1' };
 const LVN = { ok: '안 막힘', slow: '조금 막힘', jam: '많이 막힘' }, LVB = { ok: '#0E7A3B', slow: '#F6A11B', jam: '#D32F24', none: '#6B7684' };
-let chgTight = false, chgKey = '', MV = null, fitV = null, mapMode = 'now'; // MV: 지금 보이는 범위 [x, y, w, h], fitV: 길에 저절로 맞춘 범위(손으로 움직이면 MV와 달라져요)
+let chgTight = false, chgKey = '', MV = null, fitV = null, firstV = null, mapMode = 'now'; // MV: 지금 보이는 범위 [x, y, w, h], fitV: 길에 저절로 맞춘 범위(손으로 움직이면 MV와 달라져요), firstV: 길을 찾기 전에 처음 보여 준 범위
 // opt: { trip: [m0, m1], pins: [{ lat, lng, label, kind }], stops }
 let mapOpt = {};
 function mapBox(opt = {}) {
@@ -104,6 +105,12 @@ function fitMap(pts, pad) {
   const s = Math.max((Math.max(...xs) - Math.min(...xs) + pad * 2) / (W - side), (Math.max(...ys) - Math.min(...ys) + pad * 2) / H), cx = (Math.min(...xs) + Math.max(...xs)) / 2, cy = (Math.min(...ys) + Math.max(...ys)) / 2;
   MV = [cx - (W - side) * s / 2, cy - (it + H / 2) * s, W * s, full * s];
 }
+// 처음 여는 자리: 내 정류장(없으면 기본 정류장) 앞뒤 1.3km. 전체를 보여 주면 정류장이 모두 숨어서 빈 지도처럼 보여요
+function homePts() {
+  const c = cityMine(); if (c) return [px(c.lat, c.lng)]; // 기린대로 밖의 내 정류장은 둘레 정류장 점까지 보이게 가까이
+  const end = D.axis.at(-1)[0], a = Math.min(Math.max(stopBy(S.stop).axis - 1300, 0), end - 2600);
+  return [0, 650, 1300, 1950, 2600].map(m => roadAt(a + m).slice(0, 2));
+}
 function fullU(box) { const v = MV; fitMap(D.axis.map(a => px(a[1], a[2])), 500); const u = MV[2] / (box.clientWidth || 358); MV = v; return u; } // 기린대로 전체가 보일 때의 축척
 function clampMap() {
   const g = cityBox || BM?.bbox || [35.8, 127.06, 35.88, 127.17], [a, b] = [px(g[0], g[1]), px(g[2], g[3])], r = MV[3] / MV[2], cx = MV[0] + MV[2] / 2, cy = MV[1] + MV[3] / 2;
@@ -112,7 +119,7 @@ function clampMap() {
 }
 function zoomMap(z) { const [x, y, w, h] = MV; MV = [x + w / 2 - w / z / 2, y + h / 2 - h / z / 2, w / z, h / z]; clampMap(); paintMap(); }
 function paintMap() {
-  const box = $('#rmap'); placeSheet(); if (!box || !D) return; if (!BM) needBase();
+  const box = $('#rmap'); placeSheet(); if (!box) return; needTile(); if (!D) return; if (!BM) needBase();
   const svg = box.firstElementChild, o = mapOpt, go = !!o.pins?.length, bus = go ? tripBus() : null; // go: 길을 찾은 지도. 가는 길, 출발지, 도착지, 지금 버스만 그려요
   if (mapMode === 'chg' && chgKey !== chgStop().n + '/' + sideAt(chgStop().n)) { chgKey = chgStop().n + '/' + sideAt(chgStop().n); MV = null; }
   if (!MV) mapSel = null;
@@ -120,7 +127,7 @@ function paintMap() {
   if (!MV && mapMode === 'chg') { const c = chgStop(), id = sideOf(c.n), p = roadAt(c.axis), q = id ? px(D.stops[id][1], D.stops[id][2]) : p, [it, ib] = mapInset(box), z = S.big ? 1.35 : 1, room = box.clientHeight - it - ib, g = z * ((chgTight = room < 260 * z) ? 64 : 92); // 이름표가 들어갈 자리만큼 비우고 두 곳이 가장 크게 보이게
     fitMap([p.slice(0, 2), q], g * Math.max(.45, Math.abs(p[0] - q[0]) / Math.max(60, box.clientWidth - 40 - 2 * g), Math.abs(p[1] - q[1]) / Math.max(60, box.clientHeight - it - ib - 2 * g))); }
   if (!MV && o.near) fitMap([o.near, ...o.near.list].map(p => px(p.lat, p.lng)), 420);
-  if (!MV) { const pts = o.trip ? [o.trip[0], (o.trip[0] + o.trip[1]) / 2, o.trip[1]].map(m => px(...axisPoint(m))).concat((o.pins || []).map(p => px(p.lat, p.lng))) : o.path ? o.path.map(p => px(...p)).concat(o.pins.map(p => px(p.lat, p.lng))) : D.axis.map(a => px(a[1], a[2])); if (bus) pts.push(px(bus.lat, bus.lng)); fitMap(pts, o.trip ? 700 : 500); fitV = go ? MV : null; }
+  if (!MV) { const pts = o.trip ? [o.trip[0], (o.trip[0] + o.trip[1]) / 2, o.trip[1]].map(m => px(...axisPoint(m))).concat((o.pins || []).map(p => px(p.lat, p.lng))) : o.path ? o.path.map(p => px(...p)).concat(o.pins.map(p => px(p.lat, p.lng))) : mapMode === 'now' ? homePts() : D.axis.map(a => px(a[1], a[2])); if (bus) pts.push(px(bus.lat, bus.lng)); fitMap(pts, o.trip ? 700 : pts.length === 1 ? 300 : mapMode === 'now' && !go ? 250 : 500); fitV = go ? MV : null; firstV = go ? null : MV; }
   const [vx, vy, vw, vh] = MV, u = vw / (box.clientWidth || 358), k = S.big ? 1.35 : 1, out = [], lab = [];
   if (!fly) svg.setAttribute('viewBox', MV.join(' '));
   marks = new Map(); const wide = u > (o.trip ? 14 : fullU(box) * WIDE);
@@ -130,13 +137,13 @@ function paintMap() {
   const text = (x, y, t, s, c = '#191F28', a = 'middle') => `<text x="${x}" y="${y}" text-anchor="${a}" font-size="${s * k * u}" font-weight="800" fill="${c}" paint-order="stroke" stroke="#fff" stroke-width="${4 * u}" pointer-events="none">${esc(t)}</text>`;
   out.push(`<rect x="${vx - vw}" y="${vy - vh}" width="${vw * 3}" height="${vh * 3}" fill="#EEF1EC"/><g></g>`, TILE ? tiles(u, vx, vy, vw, vh) : ''); // 지도 조각을 받는 동안은 저장해 둔 지도가 보여요
   if (mapMode === 'plan' && PLAN) for (const p of PLAN.plans) for (const l of p.lines) { const q = []; for (let i = 0; i < l.length; i += 2) q.push(px(l[i], l[i + 1]).map(v => v.toFixed(1)).join(',')); out.push(line(q.join(' '), '#fff', 9), line(q.join(' '), p.stage === 2 ? '#3182F6' : '#7B3FB5', 5, `stroke-dasharray="${9 * u} ${7 * u}"`)); }
-  const all = axisLine(0, D.axis.at(-1)[0]);
-  if (!go) out.push(line(all, '#fff', 14), line(all, mapMode === 'now' ? '#AEB8BF' : mapMode === 'chg' ? '#BFD3C8' : '#0A5540', 8));
+  const all = axisLine(0, D.axis.at(-1)[0]), knowRoad = mapMode === 'now' && !!DET?.sections.some((_, i) => secSpeed(i)); // 막힘을 하나도 모르면 회색 대신 BRT 노선 색으로 그려요
+  if (!go) out.push(line(all, '#fff', 14), line(all, mapMode === 'now' && knowRoad ? '#AEB8BF' : mapMode === 'chg' ? '#BFD3C8' : '#0A5540', 8));
   if (o.trip) out.push(line(axisLine(...o.trip), '#fff', 13), line(axisLine(...o.trip), '#0A5540', 8));
   if (o.path) { const q = o.path.map(p => px(...p).map(v => v.toFixed(1)).join(',')).join(' '); out.push(line(q, '#fff', 12), line(q, '#0A5540', 7)); } // 기린대로 밖 길: 서는 정류장을 이은 선
   if (mapMode === 'now' && DET && mapSel?.startsWith('sec:')) { const s = DET.sections[+mapSel.slice(4)]; out.push(line(axisLine(Math.max(s.m0, o.trip?.[0] ?? 0), Math.min(s.m1, o.trip?.[1] ?? D.axis.at(-1)[0])), '#FFCF4D', 28, 'stroke-opacity=".75"')); } // 고른 구간
   if (segOn >= 0 && !go) out.push(line(axisLine(...SEC_RANGE[segOn]), '#0A5540', 30, 'stroke-opacity=".18"'));
-  if (mapMode === 'now' && DET && (!go || (T.as === 'car' && o.trip))) for (const [i, s] of DET.sections.entries()) for (const d of o.dir ? [o.dir] : ['down', 'up']) { if (go && !secSpeed(i, d)) continue; const a = Math.max(s.m0, o.trip ? o.trip[0] : 0), b = Math.min(s.m1, o.trip ? o.trip[1] : 1e9), f = o.dir ? 0 : (d === 'down' ? 4.8 : -4.8) * u; if (a < b) out.push(line(axisLine(a, b, f), '#fff', o.dir ? 13 : 11), line(axisLine(a, b, f), LVC[AG.level(secSpeed(i, d))], o.dir ? 9 : 7)); if (a < b && AG.level(secSpeed(i, d)) === 'jam') out.push(line(axisLine(a, b, f), '#fff', 2, `stroke-dasharray="${3 * u} ${9 * u}"`)); }
+  if (mapMode === 'now' && DET && (go ? T.as === 'car' && o.trip : knowRoad)) for (const [i, s] of DET.sections.entries()) for (const d of o.dir ? [o.dir] : ['down', 'up']) { if (go && !secSpeed(i, d)) continue; const a = Math.max(s.m0, o.trip ? o.trip[0] : 0), b = Math.min(s.m1, o.trip ? o.trip[1] : 1e9), f = o.dir ? 0 : (d === 'down' ? 4.8 : -4.8) * u; if (a < b) out.push(line(axisLine(a, b, f), '#fff', o.dir ? 13 : 11), line(axisLine(a, b, f), LVC[AG.level(secSpeed(i, d))], o.dir ? 9 : 7)); if (a < b && AG.level(secSpeed(i, d)) === 'jam') out.push(line(axisLine(a, b, f), '#fff', 2, `stroke-dasharray="${3 * u} ${9 * u}"`)); }
   if (mapMode === 'work') for (const [a, b, n] of JAM) {
     out.push(line(axisLine(a, b), '#F6A11B', 8)); const [x, y] = roadAt((a + b) / 2);
     lab.push(`<g transform="translate(${x + 12 * u} ${y - 24 * u}) scale(${u * k})" pointer-events="none"><rect width="22" height="22" rx="7" fill="#F6A11B" stroke="#fff" stroke-width="2"/><path d="M11 5l5 12H6zM8.5 12h5" stroke="#fff" stroke-width="1.8" fill="none" stroke-linejoin="round"/></g>${u < 6 ? text(x + 40 * u * k, y - 8 * u, n, 13, '#6B3E00', 'start') : ''}`);
@@ -155,7 +162,7 @@ function paintMap() {
       lab.push(mark('stop:' + c.n, [x, y], `${c.n}번 ${stopShort(c.n)}${isFav(c.n) ? ', 내 정류장' : ''}`, stopSub(c.n), `<circle cx="${x}" cy="${y}" r="${22 * u}" fill="${on ? '#FFCF4D' : 'transparent'}"/>` + (isFav(c.n) ? mySpot(x, y, wide ? .65 : .85) : `<circle cx="${x}" cy="${y}" r="${z * u}" fill="#fff" stroke="#0A5540" stroke-width="${2.5 * u}"/><text x="${x}" y="${y + 4.8 * k * u}" text-anchor="middle" font-size="${13.5 * k * u}" font-weight="800" fill="#0A5540">${c.n}</text>`))); continue;
     }
     const r = u < 8 ? 11 : 5; out.push(`<a href="#stop-${c.n}"${mapMode === 'chg' ? ` data-act="chgsel" data-n="${c.n}"` : ''} aria-label="${c.n}번 ${esc(shortNear(c.near))}${isFav(c.n) ? ', 내 정류장' : ''}">${isFav(c.n) ? mySpot(x, y, .65) + '</a>' : `<circle cx="${x}" cy="${y}" r="${r * u}" fill="#fff" stroke="#0A5540" stroke-width="${2.5 * u}"/>${r > 5 ? `<text x="${x}" y="${y + 4.2 * u}" text-anchor="middle" font-size="${12 * u}" font-weight="800" fill="#0A5540">${c.n}</text>` : ''}</a>`}`); }
-  const pin = (x, y, t, bg, fg, dot) => { const w = (txtW(t, 14) + 24) * k, left = x + (w + 24) * u > vx + vw - side; boxes.push([left ? x - (w + 22) * u : x - 16 * u, y - 17 * k * u, (w + 38) * u, 34 * k * u]); return `<g pointer-events="none">${dot === 'my' ? mySpot(x, y) : spot(x, y, dot, '#0A5540')}<g transform="translate(${left ? x - (w + 20) * u : x + 20 * u} ${y - 15 * k * u}) scale(${u})"><rect width="${w}" height="${30 * k}" rx="${15 * k}" fill="${bg}"/><text x="${w / 2}" y="${20 * k}" text-anchor="middle" font-size="${14 * k}" font-weight="800" fill="${fg}">${esc(t)}</text></g></g>`; };
+  const pin = (x, y, t, bg, fg, dot, alt) => { let w = (txtW(t, 14) + 24) * k; if (alt && x + (w + 24) * u > vx + vw - side && x - (w + 24) * u < vx) { t = alt; w = (txtW(t, 14) + 24) * k; } /* 양쪽 다 잘리면 짧은 이름으로 */ const left = x + (w + 24) * u > vx + vw - side; boxes.push([left ? x - (w + 22) * u : x - 16 * u, y - 17 * k * u, (w + 38) * u, 34 * k * u]); return `<g pointer-events="none">${dot === 'my' ? mySpot(x, y) : spot(x, y, dot, '#0A5540')}<g transform="translate(${left ? x - (w + 20) * u : x + 20 * u} ${y - 15 * k * u}) scale(${u})"><rect width="${w}" height="${30 * k}" rx="${15 * k}" fill="${bg}"/><text x="${w / 2}" y="${20 * k}" text-anchor="middle" font-size="${14 * k}" font-weight="800" fill="${fg}">${esc(t)}</text></g></g>`; };
   if (go) for (const p of o.pins) lab.push(pin(...px(p.lat, p.lng), p.label, p.kind === 'to' || p.mine ? '#0A5540' : '#191F28', '#fff', p.mine ? 'my' : p.kind === 'to' ? '#8ED3AA' : '#fff'));
   else if (o.near) {
     for (const p of o.near.list) { const [x, y] = px(p.lat, p.lng), z = 17 * u * k; boxes.push([x - z, y - z, 2 * z, 2 * z]); } // 이름이 번호를 피하게
@@ -163,10 +170,10 @@ function paintMap() {
     for (const [i, p] of [...o.near.list.entries()].reverse()) { const [x, y] = px(p.lat, p.lng); lab.push(`<g data-act="${p.i == null ? 'nearfrom' : 'cityopen'}" data-n="${esc(p.n)}" data-i="${p.i ?? ''}" class="slb" role="button" tabindex="0" aria-label="${i + 1}. ${esc(p.n)} ${mText(p.m)}, ${p.i == null ? '여기서 출발' : '오는 버스 보기'}"><circle cx="${x}" cy="${y}" r="${15 * u * k}" fill="#0A5540" stroke="#fff" stroke-width="${3 * u}"/><text x="${x}" y="${y + 5 * u * k}" text-anchor="middle" font-size="${15 * u * k}" font-weight="800" fill="#fff">${i + 1}</text></g>`); }
     const [x, y] = px(o.near.lat, o.near.lng); lab.push(`<g pointer-events="none"><circle cx="${x}" cy="${y}" r="${20 * u}" fill="#2F7DD1" opacity=".2"/><circle cx="${x}" cy="${y}" r="${8 * u}" fill="#2F7DD1" stroke="#fff" stroke-width="${3 * u}"/></g>`);
   }
-  else if (!o.pins && mapMode !== 'chg' && !myC) { const [x, y] = roadAt(mine.axis), n = stopShort(mine.n), key = 'stop:' + mine.n; lab.push(mark(key, [x, y], `${S.own ? '내 정류장 ' : ''}${n}`, stopSub(mine.n), `<circle cx="${x}" cy="${y}" r="${26 * u}" fill="${mapSel === key ? '#FFCF4D' : 'transparent'}" opacity=".55"/>` + (mapSel === key ? (boxes.push([x - 20 * k * u, y - 20 * k * u, 40 * k * u, 40 * k * u]), S.own ? mySpot(x, y, k) : spot(x, y, '#fff', '#0A5540', k)) : pin(x, y, S.own ? (wide ? '내 정류장' : `내 정류장 ${n}`) : n, S.own ? '#0A5540' : '#191F28', '#fff', S.own ? 'my' : '#FFCF4D').replace('<g pointer-events="none">', '<g>')))); }
+  else if (!o.pins && mapMode !== 'chg' && !myC) { const [x, y] = roadAt(mine.axis), n = stopShort(mine.n), key = 'stop:' + mine.n; lab.push(mark(key, [x, y], `${S.own ? '내 정류장 ' : ''}${n}`, stopSub(mine.n), `<circle cx="${x}" cy="${y}" r="${26 * u}" fill="${mapSel === key ? '#FFCF4D' : 'transparent'}" opacity=".55"/>` + (mapSel === key ? (boxes.push([x - 20 * k * u, y - 20 * k * u, 40 * k * u, 40 * k * u]), S.own ? mySpot(x, y, k) : spot(x, y, '#fff', '#0A5540', k)) : pin(x, y, S.own ? (wide ? '내 정류장' : `내 정류장 ${n}`) : n, S.own ? '#0A5540' : '#191F28', '#fff', S.own ? 'my' : '#FFCF4D', S.own && '내 정류장').replace('<g pointer-events="none">', '<g>')))); }
   if (!go && !o.near && mapMode !== 'chg') for (const c of S.cities) { // 기린대로 밖에서 담은 곳
     const i = cityId(c), [x, y] = px(c.lat, c.lng), key = 'city:' + i, n = cityFavName(c); if (i == null || !inV(x, y)) continue; boxes.push([x - 17 * k * u, y - 17 * k * u, 34 * k * u, 34 * k * u]);
-    lab.push(mark(key, [x, y], `내 정류장 ${n}`, { name: `${n} 정류장`, city: i, pts: [[x, y]], pad: 0 }, `<circle cx="${x}" cy="${y}" r="${24 * u}" fill="${mapSel === key ? '#FFCF4D' : 'transparent'}"/>` + (c === myC && mapSel !== key ? pin(x, y, `내 정류장 ${n}`, '#0A5540', '#fff', 'my') : mySpot(x, y, .85 * k)))); }
+    lab.push(mark(key, [x, y], `내 정류장 ${n}`, { name: `${n} 정류장`, city: i, pts: [[x, y]], pad: 0 }, `<circle cx="${x}" cy="${y}" r="${24 * u}" fill="${mapSel === key ? '#FFCF4D' : 'transparent'}"/>` + (c === myC && mapSel !== key ? pin(x, y, `내 정류장 ${n}`, '#0A5540', '#fff', 'my', '내 정류장') : mySpot(x, y, .85 * k)))); }
   const mp = { u, k, vx, vy, vw, vh, side, topY, boxes, inV, o, wide, low: box.closest('.mapp') ? box.closest('.mapp').querySelector('.mpk').offsetHeight + 26 + (mapSel ? 52 : 0) : 26 };
   if (bus) lab.push(busHere(mp, bus));
   if (mapMode === 'now' && DET && !o.near && !go) { lab.push(...secMarks(mp)); out.push(...busMarks(mp), ...crossMarks(mp)); }
@@ -205,5 +212,5 @@ document.addEventListener('click', e => {
   if (a === 'sheettoggle') setLv(sheetUp || (sheetLv() === 1 && !$('.mapp .mmore')) ? 0 : sheetLv() + 1); // 누르면 한 칸씩 올라가고, 끝까지 올라가면 한 줄로 내려가요
   if (a === 'mapzoom') zoomMap(+t.dataset.z);
   if (a === 'chgsel') e.preventDefault(); // 다른 화면으로 넘어가지 않고 지도에서 고르기만
-  if (a === 'mapmode') { NEAR = null; if (mapMode === 'chg' || t.dataset.k === 'chg') { MV = null; chgN = null; } mapMode = t.dataset.k; sheetUp = false; render(true); if (mapMode === 'now') roadLook().then(() => { if (location.hash === '#map' && document.activeElement?.tagName !== 'INPUT') render(true); }); }
+  if (a === 'mapmode') { NEAR = null; if (mapMode === 'chg' || t.dataset.k === 'chg') { MV = null; chgN = null; } if (MV === firstV) MV = null; /* 지도를 안 움직였으면 고른 것에 맞는 범위로: 공사와 예정 노선은 전체 */ mapMode = t.dataset.k; sheetUp = false; render(true); if (mapMode === 'now') roadLook().then(() => { if (location.hash === '#map' && document.activeElement?.tagName !== 'INPUT') render(true); }); }
 });

@@ -96,6 +96,11 @@
     direct.sort(function (a, b) { return a.get - b.get; }); var d = direct[0] || null; direct.forEach(function (x) { if (x.get <= direct[0].get + 3 && x.foot < d.foot) d = x; });
     return { direct: d, swap: swap, more: direct.filter(function (x) { return x !== d && x.legs[0].r.no !== d.legs[0].r.no; }).slice(0, 2) };
   }
+  // 걸리는 시간. 버스가 한 시간 넘게 남았으면(long) 기다리는 시간은 빼고 나서서 도착할 때까지만 세요. 전주 버스는 모두 5시 뒤에 나서니 그 전이면 첫차(first)예요
+  function span(o, now, tomorrow) {
+    var a = o.legs[0]; o.long = !tomorrow && a.at - now >= 60; o.first = o.long && now < 300;
+    o.min = Math.max(1, Math.round(o.get - (tomorrow || o.long ? a.at - a.walk : now)));
+  }
   // 지금(없으면 내일 첫차) 갈 수 있는 길. 앞의 것이 추천이에요
   function find(D, starts, ends, date) {
     var now = date.getHours() * 60 + date.getMinutes(), p = plan(D, starts, ends, now, dayType(date)), tomorrow = false, l = [];
@@ -103,7 +108,7 @@
     if (p.direct) l.push(p.direct);
     if (p.swap && (!p.direct || p.swap.get + 3 < p.direct.get)) { if (p.direct && p.swap.get + SLOWER < p.direct.get) l.unshift(p.swap); else l.push(p.swap); }
     var min = Math.min.apply(null, l.map(function (x) { return x.get; }));
-    l.forEach(function (x) { x.straight = x.legs.length === 1; x.fast = x.get === min; x.min = Math.max(1, Math.round(x.get - (tomorrow ? x.legs[0].at - x.walk : now))); x.wait = tomorrow ? null : Math.floor(x.legs[0].at - now); });
+    l.forEach(function (x) { x.straight = x.legs.length === 1; x.fast = x.get === min; span(x, now, tomorrow); x.wait = tomorrow ? null : Math.floor(x.legs[0].at - now); });
     return { list: l, more: p.more, tomorrow: tomorrow };
   }
   // 정류장에 오는 버스: 번호와 방향마다 하나씩, 빠른 순서로. at은 다음 버스(오늘 끝났으면 null), late는 아직 첫 정류장을 떠나지 않은 버스가 오는 시각
@@ -125,7 +130,7 @@
   function shift(o, now, c, at) {
     var a = o.legs[0], b = o.legs[1], t; if (at == null) return false;
     if (b) { t = next(b.r, b.i, at + c.ride + b.walk + SWAP); if (t == null) return false; b.get += t - b.at; b.at = t; } else o.last = c.last;
-    o.legs[0] = { r: c.r, on: a.on, walk: a.walk, at: at, off: c.off, get: at + c.ride, i: c.i, j: c.j }; o.get = (b || o.legs[0]).get + o.last; o.min = Math.max(1, Math.round(o.get - now)); return true;
+    o.legs[0] = { r: c.r, on: a.on, walk: a.walk, at: at, off: c.off, get: at + c.ride, i: c.i, j: c.j }; o.get = (b || o.legs[0]).get + o.last; span(o, now, false); return true;
   }
   root.BrumiGo = { close: close, seek: seek, mates: mates, board: board, rides: rides, due: due, shift: shift, find: find, plan: plan, trip: trip, placeIn: placeIn, similar: similar, near: near, around: around, clock: clock, dayType: dayType, dist: dist };
 })(typeof window === 'undefined' ? globalThis : window);

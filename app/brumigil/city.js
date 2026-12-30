@@ -14,6 +14,16 @@ const cityName = i => CITY.stops[i][0].split('.').map(s => s.trim()).filter(Bool
 const cityShort = i => nameParts(CITY.stops[i][0])[0].split(/[·(]/)[0].trim(); // 출발·도착 칸에 넣는 짧은 이름
 const cityNos = i => [...new Set(BrumiGo.board(CITY, i, new Date()).map(x => x.no))];
 
+// 어느 쪽으로 가는 버스인지. 여기서 떠나 한 바퀴 돌아오는 버스는 끝 이름이 이 정류장이라, 가장 멀리 가는 곳을 적어요
+function cityTo(i, no, to) {
+  const here = CITY.stops[i]; if (here[0].split('.')[0].trim() !== to) return to;
+  const r = CITY.routes.find(r => r[0] === no && r[1] === to && r[5][0] === i); if (!r) return to;
+  const m = k => farM(here[1], here[2], CITY.stops[k][1], CITY.stops[k][2]);
+  return cityShort(r[5].filter((_, k) => k % 2 === 0).reduce((a, b) => m(b) > m(a) ? b : a));
+}
+// 이 정류장에 서는 저상버스 노선 (번호로만 견줘요)
+const cityLow = i => { const has = new Set((D?.lowfloor || []).filter(x => +x[3] > 0).map(x => x[0])); return [...new Set(cityNos(i).map(n => n.split('-')[0]))].filter(n => has.has(n)); };
+
 // ---------- 지도: 가까이서만 눌러 볼 수 있는 점 ----------
 function cityDots(p) {
   if (!CITY) { needCity(); return []; }
@@ -34,10 +44,10 @@ function cityShow(i) { // 찾은 정류장을 지도 가운데에 놓고 오는 
 }
 
 // ---------- 정류장 안내 창 ----------
-const cityRow = x => `<div class="dep"><span class="rb">${esc(x.no)}</span><div class="grow"><b>${esc(x.to)} 방향</b><span class="cap">${x.live ? `실시간${x.stops ? ` · 정류장 ${x.stops}개 전` : ''}` : '시간표 추정'}</span></div><div class="t"><b>${x.left < 1 ? '<span class="soon">곧 도착</span>' : inMin(x.left)}</b></div></div>`;
+const cityRow = i => x => `<div class="dep"><span class="rb">${esc(x.no)}</span><div class="grow"><b>${esc(cityTo(i, x.no, x.to))} 방향</b><span class="cap">${x.live ? `실시간${x.stops ? ` · 정류장 ${x.stops}개 전` : ''}` : '시간표 추정'}</span></div><div class="t"><b>${x.left < 1 ? '<span class="soon">곧 도착</span>' : inMin(x.left)}</b></div></div>`;
 function citySheet(i) {
   const at = Date.now(), nos = cityNos(i), mate = BrumiGo.mates(CITY, i)[0], src = l => l.some(x => x.live);
-  const buses = d => BrumiLive.mix(CITY, BrumiGo.board(CITY, i, new Date()), d, Date.now(), nowMin()).slice(0, 6), list = d => { const l = buses(d); return l.map(cityRow).join('') || `<p class="sub mt">${nos.length ? '오늘은 더 오는 버스가 없어요.' : '여기는 버스가 끝나는 곳이라 내리기만 해요. 탈 때는 길 건너편으로 가세요.'}</p>`; };
+  const buses = d => BrumiLive.mix(CITY, BrumiGo.board(CITY, i, new Date()), d, Date.now(), nowMin()).slice(0, 6), list = d => { const l = buses(d); return l.map(cityRow(i)).join('') || `<p class="sub mt">${nos.length ? '오늘은 더 오는 버스가 없어요.' : '여기는 버스가 끝나는 곳이라 내리기만 해요. 탈 때는 길 건너편으로 가세요.'}</p>`; };
   sheet(esc(cityName(i)), `<h3 class="h3">오는 버스</h3><div id="city-bus" data-i="${i}" aria-live="polite">${list(null)}</div>
     ${nos.length ? kv([['서는 버스', esc(nos.join(', '))]]) : ''}
     ${mate == null ? '' : `<button class="btn s mt" data-act="cityopen" data-i="${mate}">길 건너편 정류장 보기</button>`}
@@ -82,9 +92,9 @@ function lookMine(force) { // 지금 내 정류장에 오는 버스를 물어요
   BrumiLive.ask(i, '').then(d => { if (cityLv[i] === d) return; cityLv[i] = d; if (['', '#home', '#mystop', '#ask'].includes(location.hash)) render(true); }).catch(() => {});
 }
 // arrivals()와 같은 모양으로, 내 정류장에 오는 버스
-function cityArr(c) {
+function cityArr(c, no = '') {
   const i = cityId(c); if (i == null) return []; const d = cityLv[i];
-  return BrumiLive.mix(CITY, BrumiGo.board(CITY, i, new Date()), d && Date.now() - d.at < 600000 ? d : null, Date.now(), nowMin()).filter((x, k) => !k || x.left < 120).slice(0, 5).map(x => ({ r: esc(x.no), d: esc(x.to) + ' 방향', low: null, m: Math.max(0, x.left), stops: x.stops, live: x.live }));
+  return BrumiLive.mix(CITY, BrumiGo.board(CITY, i, new Date()), d && Date.now() - d.at < 600000 ? d : null, Date.now(), nowMin()).filter(x => !no || sameNo(x.no, no)).filter((x, k) => !k || x.left < 120).slice(0, 5).map(x => ({ r: esc(x.no), d: esc(cityTo(i, x.no, x.to)) + ' 방향', low: null, m: Math.max(0, x.left), stops: x.stops, live: x.live }));
 }
 const cityNone = c => CITY ? (cityId(c) == null ? '이 정류장을 자료에서 못 찾았어요. 별표를 빼고 다시 담아 주세요.' : '오늘은 더 오는 버스가 없어요.') : cityErr ? '버스 정보를 못 받았어요. 인터넷을 확인하고 다시 열어 주세요.' : '버스 정보를 불러오고 있어요.';
 function cityStop(c) { // 정류장 화면의 카드
@@ -107,16 +117,23 @@ const cityLast = {}; // 지도에서 고른 정류장: 짧은 이름 → 차례
 const cityPlace = i => onAxis({ name: cityShort(i), ids: [], city: i, lat: CITY.stops[i][1], lng: CITY.stops[i][2] });
 const cityExact = t => { if (!CITY) return null; const i = cityLast[t] ?? CITY.stops.findIndex((s, k) => s[0] === t || cityShort(k) === t); return i < 0 ? null : cityPlace(i); };
 const cityLike = t => { const x = CITY && t.length > 1 && BrumiGo.seek(CITY, t, 1)[0]; return x ? cityPlace(x.id) : null; };
+// 시민이 부르는 이름(경기전, 객사, 전주역, 전북대병원)을 '말로 길 찾기'와 같은 이름표로 찾아요
+function cityNames(t) {
+  if (!CITY?.names) return null; const k = String(t).normalize('NFC').toLowerCase().replace(/[^가-힣a-z0-9]/g, ''), ids = CITY.names[k]; if (!ids) return null;
+  const mine = D ? Object.keys(D.stops).filter(id => ids.some(i => CITY.stops[i][0] === D.stops[id][0] && farM(CITY.stops[i][1], CITY.stops[i][2], D.stops[id][1], D.stops[id][2]) < 60)) : [], [, lat, lng] = CITY.stops[ids[0]], p = onAxis({ name: String(t).trim(), ids: mine, cids: ids, lat, lng });
+  return mine.length && p.off < 500 ? p : { ...p, city: ids[0] };
+}
 // 장소 하나 → 전주 전체 자료의 정류장들. 길 건너편도 같이 봐요
 function cityEnds(p, base = 0) {
-  let l = p.city != null ? [p.city, ...BrumiGo.mates(CITY, p.city)] : [...new Set(p.ids.map(id => D.stops[id]).map(s => s && CITY.stops.findIndex(c => c[0] === s[0] && farM(c[1], c[2], s[1], s[2]) < 60)).filter(i => i >= 0))];
+  let l = p.cids?.length ? p.cids : p.city != null ? [p.city, ...BrumiGo.mates(CITY, p.city)] : [...new Set(p.ids.map(id => D.stops[id]).map(s => s && CITY.stops.findIndex(c => c[0] === s[0] && farM(c[1], c[2], s[1], s[2]) < 60)).filter(i => i >= 0))];
   if (!l.length) l = CITY.stops.map((s, i) => [farM(s[1], s[2], p.lat, p.lng), i]).filter(x => x[0] < 400).map(x => x[1]);
   return BrumiGo.around(CITY, l).map(x => ({ id: x.id, walk: x.walk + base }));
 }
 function cityTrip(A, B) {
   const f = BrumiGo.find(CITY, cityEnds(A, A.mine ? AG.rules.walkMin : 2), cityEnds(B), new Date());
-  const opts = [...f.list, ...f.more].map(x => { const [a, b] = x.legs; return { no: a.r.no, id: cityShort(a.on), at: a.at, get: x.get, walk: a.walk, on: a.on, rid: a.r.id, near: cityShort(a.on) !== A.name, ...(b ? { no2: b.r.no, via: cityShort(b.on), at2: b.at } : {}), path: x.legs.flatMap(g => Array.from({ length: g.j - g.i + 1 }, (_, k) => CITY.stops[g.r.s[(g.i + k) * 2]].slice(1, 3))) }; });
-  return optPick({ A, B, dir: null, secs: [], onRoad: false, part: true, city: true, tomorrow: f.tomorrow, opts, own: null, slowMin: null, t: Date.now(), trip: null }, 0);
+  const opts = [...f.list, ...f.more].map(x => { const [a, b] = x.legs; return { no: a.r.no, id: cityShort(a.on), at: a.at, get: x.get, walk: a.walk, on: a.on, rid: a.r.id, near: cityShort(a.on) !== A.name && !A.cids?.includes(a.on), off: cityShort((b || a).off), last: x.last, main: (l => l.filter(i => citySkip.has(i)).length / l.length)(x.legs.flatMap(g => Array.from({ length: g.j - g.i + 1 }, (_, k) => g.r.s[(g.i + k) * 2]))), ...(b ? { no2: b.r.no, via: cityShort(b.on), at2: b.at } : {}), path: x.legs.flatMap(g => Array.from({ length: g.j - g.i + 1 }, (_, k) => CITY.stops[g.r.s[(g.i + k) * 2]].slice(1, 3))) }; });
+  const m = farM(A.lat, A.lng, B.lat, B.lng), foot = m < 1000 ? Math.ceil(m * 1.3 / 50) : null; // 가까우면 걷는 시간도 알려요 (어르신 걸음 1분 50m)
+  return optPick({ A, B, foot, dir: null, secs: [], onRoad: false, part: true, city: true, tomorrow: f.tomorrow, opts, own: null, slowMin: null, t: Date.now(), trip: null }, 0);
 }
 // 기린대로 자료의 정류장 번호 → 전주 전체 자료의 차례 (없으면 -1)
 const cityOf = id => { // 길 양쪽 정류장이 이름도 같고 가까워서, 첫 번째가 아니라 가장 가까운 곳을 골라요

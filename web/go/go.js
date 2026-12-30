@@ -13,7 +13,7 @@
     tree: 'M12 21v-9M8 16a4 4 0 0 1-1-7.9 5 5 0 0 1 10 0A4 4 0 0 1 16 16z', hospital: 'M5 21V6a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v15M3 21h18M12 7.5v6M9 10.5h6M10 21v-3.5h4V21', train: 'M7 4h10a2 2 0 0 1 2 2v8a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3V6a2 2 0 0 1 2-2zM5 11h14M8 21l1.5-4M16 21l-1.5-4M9 14h.01M15 14h.01',
     hanok: 'M3 10.5c3.5 0 6.5-2 9-5.5 2.5 3.5 5.5 5.5 9 5.5M5.5 10.5V20h13v-9.5M10 20v-5.5h4V20', hall: 'M4 21h16M6 21V10h12v11M12 10V4h4.5v3H12M9.5 14h.01M14.5 14h.01M9.5 17.5h.01M14.5 17.5h.01', market: 'M4 9l1.5-5h13L20 9M4 9a2.7 2.7 0 0 0 5.3 0 2.7 2.7 0 0 0 5.4 0A2.7 2.7 0 0 0 20 9M5.5 12.5V20h13v-7.5',
     bus: 'M6 4h12a2 2 0 0 1 2 2v11H4V6a2 2 0 0 1 2-2zM4 11h16M7.5 17v2.5M16.5 17v2.5M7.5 14h.01M16.5 14h.01', walk: 'M13.5 3.5a1.2 1.2 0 1 0 .01 0M8.5 21l3-6M16 21l-1.5-5.5-3.5-3 1-5-3.5 2L7.5 13M12 7.5l2.5 3.5 3 1', pin: 'M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11zM12 12a2 2 0 1 0 0-4 2 2 0 0 0 0 4z',
-    on: 'M5 9.5v5h3.5L13 18V6L8.5 9.5zM16.5 9.5a4 4 0 0 1 0 5M19 7a8 8 0 0 1 0 10', off: 'M5 9.5v5h3.5L13 18V6L8.5 9.5zM17 10l4 4M21 10l-4 4', again: 'M19.5 12a7.5 7.5 0 1 1-2.2-5.3M19.5 3.5V8H15', next: 'M9 5l7 7-7 7'
+    on: 'M5 9.5v5h3.5L13 18V6L8.5 9.5zM16.5 9.5a4 4 0 0 1 0 5M19 7a8 8 0 0 1 0 10', off: 'M5 9.5v5h3.5L13 18V6L8.5 9.5zM17 10l4 4M21 10l-4 4', again: 'M19.5 12a7.5 7.5 0 1 1-2.2-5.3M19.5 3.5V8H15', next: 'M9 5l7 7-7 7', info: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 11v5M12 7.8v.1'
   };
   function icon(n) { return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + P[n] + '"/></svg>'; }
   function hm(m) { m = Math.floor(m) % 1440; var h = Math.floor(m / 60), n = m % 60; return (h < 12 ? '오전 ' : '오후 ') + (h % 12 || 12) + ':' + (n < 10 ? '0' : '') + n; } // 화면용 짧은 시각
@@ -28,8 +28,9 @@
   function buttons(l) { return l.map(function (n) { var i = X.places.indexOf(n); return '<button type="button" data-place="' + esc(n) + '">' + icon(i < 0 ? 'pin' : X.icons[i]) + '<span>' + esc(n) + '</span></button>'; }).join(''); }
   function choose(title, l) { document.body.className = 'choose'; $('back').hidden = false; $('quickname').textContent = title; $('quick').innerHTML = buttons(l) + '<button type="button" id="redo">' + icon('again') + '<span>' + X.redo + '</span></button>'; } // 여러 곳 가운데 고르기
   function home(kind, msg, loud) { // kind: 'to' 가는 곳 묻기, 'from' 떠나는 곳 묻기
+    $('title').textContent = X.title; $('title').removeAttribute('aria-label');
     var from = kind === 'from'; S.asking = kind; S.res = null; document.body.className = from ? 'start' : ''; $('out').innerHTML = ''; $('q').value = '';
-    $('ask').textContent = from ? X.askFrom : X.ask; $('hint').textContent = from ? X.exampleFrom : X.example; $('dest').textContent = from ? fill(X.dest, { name: S.to.name }) : ''; $('why').textContent = from ? msg : ''; // 왜 묻는지는 질문 바로 밑에
+    $('ask').textContent = from ? X.askFrom : X.ask; $('hint').textContent = from ? '' : X.example; $('dest').textContent = from ? fill(X.dest, { name: S.to.name }) : ''; $('why').textContent = from ? msg : ''; // 왜 묻는지는 질문 바로 밑에
     $('quickname').textContent = from ? X.quickFrom : X.quick; $('quick').innerHTML = (from ? '<button type="button" id="here">' + icon('pin') + '<span>' + X.mine + '</span></button>' : '') + buttons(from ? X.places.filter(function (n) { return n !== S.to.name; }).slice(0, 5) : X.places); $('back').hidden = !from; tell(from ? '' : msg || ''); if (loud) speak(msg + '. ' + $('ask').textContent);
   }
   function mic(on) { S.listening = on; $('mic').className = on ? 'on' : ''; $('mic').setAttribute('aria-pressed', on); $('mictext').textContent = on ? X.stop : X.mic; }
@@ -87,9 +88,9 @@
     S.ends = ends; V.hush(); document.body.className = 'done'; $('back').hidden = false; $('msg').textContent = ''; S.view = 'all';
     if (S.from) away = Math.min.apply(null, starts.filter(function (s) { return S.to.ids.indexOf(s.id) >= 0; }).map(function (s) { return s.walk * 50 / 1.3; }).concat(1e9)); else if (away == null) away = 1e9;
     var foot = Math.max(1, Math.ceil(away * 1.3 / 50)); // 걸어서 10분 안이면 버스를 권하지 않아요
-    if (foot <= 10) { S.res = null; var w = fill(X.walkOnly, { n: foot }); $('out').innerHTML = card(head(esc(S.to.name), fill(X.total, { n: foot }), '') + '<ol>' + step(['', '', 'walk', fill(X.goTo, { name: S.to.name }), fill(X.walkFor, { n: foot })]) + '</ol>' + hear2()) + mapCard() + foots(); speak(S.to.name + '. ' + w + ' ' + X.walkOnlySub); map(); return top(); }
-    S.res = G.find(D, starts, ends, new Date()); S.pick = 0;
-    if (!S.res.list.length) { var n = fill(X.noWay, { name: S.to.name }); $('out').innerHTML = card('<h2>' + esc(n) + '</h2><p>' + X.noWaySub + '</p><a class="btn" href="tel:' + X.tel + '">' + X.call + '</a>') + foots(); speak(n + ' ' + X.noWaySub); return top(); }
+    if (foot <= 10) { S.res = null; var w = fill(X.walkOnly, { n: foot }); $('out').className = 'm'; $('out').innerHTML = card(ends() + '<p class="ln">' + icon('walk') + '<strong>' + fill(X.walkFor, { n: foot }) + '</strong></p>' + acts()) + mapCard() + foots(); speak(S.to.name + '. ' + w + ' ' + X.walkOnlySub); map(); return top(); }
+    S.res = G.find(D, starts, ends, new Date()); S.pick = 0; S.info = false;
+    if (!S.res.list.length) { var n = fill(X.noWay, { name: S.to.name }); $('out').className = ''; $('out').innerHTML = card('<h2>' + esc(n) + '</h2><p>' + X.noWaySub + '</p><a class="btn" href="tel:' + X.tel + '">' + X.call + '</a>') + foots(); speak(n + ' ' + X.noWaySub); return top(); }
     draw(); top();
   }
   function top() { $('out').focus(); window.scrollTo(0, 0); }
@@ -97,50 +98,65 @@
   // 지도: 글이 먼저 나온 뒤에 받아서 그려요
   function mapData() { var o = S.res && S.res.list[S.pick]; return { D: D, legs: o ? o.legs : null, to: S.to.ids[0], me: S.pos && !S.from ? S.pos.at : null, view: S.view, X: X, ver: ver }; }
   function mapCard() {
-    var M = window.BrumiMap.marks(mapData()), v = [['all', X.mapAll]].concat(M.map(function (m, i) { return [i, m.n]; }));
-    return '<section class="card mapcard" aria-label="' + X.mapTitle + '"><div id="map"></div><div class="views">' + v.map(function (x) { return '<button type="button" data-view="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div><p id="mapname"></p>' + mapLink() + '</section>';
+    return '<section class="mapcard" aria-label="' + X.mapTitle + '"><div id="map"></div><small>' + X.mapBy + '</small><p id="mapname"></p><button type="button" id="see"></button></section>';
   }
   function map() {
-    var t = mapData(), box = $('map'), M = window.BrumiMap.marks(t), i, l = document.querySelectorAll('[data-view]'), leg = t.legs || [], at = S.view === 'all' ? (leg.length ? leg[0].on : t.to) : S.view < leg.length ? leg[S.view].on : leg.length ? leg[leg.length - 1].off : t.to; if (!box) return;
-    for (i = 0; i < l.length; i++) l[i].setAttribute('aria-pressed', l[i].getAttribute('data-view') === String(S.view));
+    var t = mapData(), box = $('map'), M = window.BrumiMap.marks(t), next = S.view === 'all' ? 0 : S.view + 1 < M.length ? S.view + 1 : 'all', leg = t.legs || [], at = S.view === 'all' ? (leg.length ? leg[0].on : t.to) : S.view < leg.length ? leg[S.view].on : leg.length ? leg[leg.length - 1].off : t.to; if (!box) return;
+    $('see').setAttribute('data-view', next); $('see').innerHTML = icon('pin') + '<span>' + fill(X.mapSee, { n: next === 'all' ? X.mapAll : M[next].n }) + '</span>';
     $('mapname').textContent = [S.view === 'all' ? '' : stopName(at), t.me && (S.view === 'all' || S.view === 0) ? X.mapFoot : ''].filter(Boolean).join(' · ');
     $('kakaomap').href = 'https://map.kakao.com/link/map/' + encodeURIComponent(stopName(at)) + ',' + D.stops[at][1] + ',' + D.stops[at][2];
     if (!box.firstChild) box.textContent = X.mapWait; var me = map.run = (map.run || 0) + 1;
     window.BrumiMap.draw(t).then(function (h) { if (me === map.run && $('map') === box) box.innerHTML = h; }, function (e) { log('지도를 못 받음: ' + e.message); if (me === map.run && $('map') === box) box.textContent = X.mapFail; });
   }
-  function mapLink() { return '<p class="mapby"><a class="link" id="kakaomap" target="_blank" rel="noopener">' + X.kakaoMap + '</a><small>' + X.mapBy + '</small></p>'; }
-  // s: [소리 문장, 소리 덧말, 그림, 화면 제목, 화면 덧말, 시각]
-  function step(s) { return '<li class="' + s[2] + '"><i>' + icon(s[2]) + '</i><div><b>' + esc(s[3]) + '</b>' + (s[4] ? '<span>' + esc(s[4]) + '</span>' : '') + '</div>' + (s[5] ? '<time>' + s[5] + '</time>' : '') + '</li>'; }
-  function head(name, big, tag) { return (S.from ? '<p class="from">' + esc(fill(X.fromName, { name: S.from.name })) + '</p>' : '') + '<div class="head"><h2>' + name + '</h2><strong>' + big + '</strong></div>' + (tag ? '<p class="tags">' + tag + '</p>' : ''); }
-  function hear2() { return '<button type="button" class="btn soft" id="again">' + icon('on') + X.again + '</button>'; }
-  function tags(o) { return (S.res.tomorrow ? '<em class="alt">' + X.tomorrowTag + '</em>' : '') + (o.straight ? '<em>' + X.tagDirect + '</em>' : '<em class="alt">' + X.tagChange + '</em>') + (o.fast ? '<em>' + X.fast + '</em>' : ''); }
+  function acts() { return '<div class="acts">' + hear2() + '<a id="kakaomap" target="_blank" rel="noopener">' + icon('pin') + X.kakaoMap + '</a></div>'; }
+  // steps의 한 줄: [소리 문장, 소리 덧말]. 화면의 순서 그림은 way가 따로 그려요
+  // 결과 화면은 구글맵·카카오맵처럼: 위에 지도, 아래는 흰 판 하나. 몇 번이 언제 → 모두 몇 분 → 정류장 순서. 칸 속에 칸을 넣지 않고 얇은 선으로만 나눠요
+  function ends() { $('title').innerHTML = '<span>' + esc(S.from ? S.from.name : X.mine) + '</span>' + icon('next') + '<b>' + esc(S.to.name) + '</b>'; $('title').setAttribute('aria-label', fill(X.route, { a: S.from ? S.from.name : X.mine, b: S.to.name })); return ''; } // 어디서 어디로 가는지는 맨 윗줄에 한 번만
+  function short(m) { return hm(m).replace(/^\S+ /, ''); } // 큰 글씨에서 오전·오후를 알려 줬으니 아래에서는 시각만
+  function row(c, title, sub, time) { return '<li class="' + c + '"><i>' + (c === 'w' ? icon('walk') : '') + '</i><time>' + time + '</time>' + (title ? '<b>' + esc(title) + '</b>' : '') + (sub ? '<span>' + sub + '</span>' : '') + '</li>'; }
+  function way(o) {
+    var h = o.walk > 1 ? row('w', fill(X.goTo, { name: stopName(o.legs[0].on) }), '', fill(X.min, { n: o.walk })) : '';
+    o.legs.forEach(function (g, i) {
+      var b = o.legs[i + 1], p = o.legs[i - 1], same = p && stopName(p.off) === stopName(g.on), left = b ? Math.round(b.at - g.get) : 0; // 같은 정류장에서 갈아타면 이름은 한 번만 적어요
+      h += row('on b' + i, same ? '' : stopName(g.on), '<em class="no b' + i + '">' + esc(g.r.no) + '</em>' + esc(fill(X.to, { to: g.r.to })), short(g.at))
+        + row('off b' + i, b ? stopName(g.off) : offName(g.off), b && left > 0 && stopName(b.on) === stopName(g.off) ? fill(X.offWait, { n: left }) : '', short(g.get));
+    });
+    return '<ol>' + h + (o.last > 1 ? row('w', fill(X.goTo, { name: S.to.name }), '', fill(X.min, { n: o.last })) : '') + '</ol>';
+  }
+  function hear2() { return '<button type="button" id="again">' + icon('on') + '<span>' + X.again + '</span></button>'; }
+  function total(o) { return fill(S.res.tomorrow || o.long ? X.totalNext : X.total, { n: o.min }); }
+  function when(o) { return o.long ? [fill(o.first ? X.firstTag : X.longTag, { time: hm(o.legs[0].at) })] : []; } // 다른 방법 줄: 오래 기다리는 버스는 언제 오는지도 적어요
+  function tags(o, l) { l = l || []; if (o.fast) l.push('<em>' + (S.res.tomorrow || o.long ? X.fastLong : X.fast) + '</em>'); l.push(o.straight ? '<em>' + X.tagDirect + '</em>' : X.tagChange); return l.join(' · '); }
   function steps(o) {
     var l = [], a = o.legs[0], b = o.legs[1], last = o.legs[o.legs.length - 1];
-    l.push(o.walk > 1 ? [fill(X.walk, { stop: stopName(a.on) }), fill(X.walkMin, { n: o.walk }), 'walk', stopName(a.on), fill(X.walkFor, { n: o.walk })] : [fill(X.here, { stop: stopName(a.on) }), '', 'walk', stopName(a.on), X.wait]);
-    l.push([fill(X.ride, { no: a.r.no }), fill(X.rideSub, { time: G.clock(a.at), to: a.r.to }), 'bus', fill(X.getOn, { no: a.r.no }), fill(X.to, { to: a.r.to }), hm(a.at)]);
-    if (b) { l.push([fill(X.off, { stop: stopName(a.off) }), fill(X.offSub, { time: G.clock(a.get) }), 'pin', stopName(a.off), X.getOff, hm(a.get)]); l.push([fill(X.rideNext, { no: b.r.no }), fill(X.rideSub, { time: G.clock(b.at), to: b.r.to }), 'bus', fill(X.getSwap, { no: b.r.no }), fill(X.to, { to: b.r.to }), hm(b.at)]); }
-    l.push([fill(X.off, { stop: offName(last.off) }), fill(X.offSub, { time: G.clock(last.get) }), 'pin', offName(last.off), X.getOff, hm(last.get)]);
-    if (o.last > 1) l.push([fill(X.last, { name: S.to.name }), fill(X.walkMin, { n: o.last }), 'walk', fill(X.goTo, { name: S.to.name }), fill(X.walkFor, { n: o.last })]);
+    l.push(o.walk > 1 ? [fill(X.walk, { stop: stopName(a.on) }), fill(X.walkMin, { n: o.walk })] : [fill(X.here, { stop: stopName(a.on) }), '']);
+    l.push([fill(X.ride, { no: a.r.no }), fill(X.rideSub, { time: G.clock(a.at), to: a.r.to })]);
+    if (b) { l.push([fill(X.off, { stop: stopName(a.off) }), fill(X.offSub, { time: G.clock(a.get) })]); l.push([fill(X.rideNext, { no: b.r.no }), fill(X.rideSub, { time: G.clock(b.at), to: b.r.to })]); }
+    l.push([fill(X.off, { stop: offName(last.off) }), fill(X.offSub, { time: G.clock(last.get) })]);
+    if (o.last > 1) l.push([fill(X.last, { name: S.to.name }), fill(X.walkMin, { n: o.last })]);
     return l;
   }
   function sound2(o) { // 소리로는 꼭 필요한 것만 짧게
-    return (S.res.tomorrow ? X.tomorrow + ' ' : '') + S.to.name + (o.straight ? ', ' + X.direct + '. ' : ', ' + X.change + '. ') + (o.said ? o.said + ' ' : '') + steps(o).map(function (s) { return s[0] + (s[1] ? ', ' + s[1].split(' · ')[0] : ''); }).join('. ') + '.';
+    return (S.res.tomorrow ? X.tomorrow + ' ' : o.first ? X.firstSay + ' ' : '') + S.to.name + (o.straight ? ', ' + X.direct + '. ' : ', ' + X.change + '. ') + (o.said ? o.said + ' ' : '') + steps(o).map(function (s) { return s[0] + (s[1] ? ', ' + s[1].split(' · ')[0] : ''); }).join('. ') + '.';
   }
   function draw() {
     var r = S.res, o = r.list[S.pick];
-    $('out').innerHTML = card('<div id="plan">' + planCard(o) + '</div>' + hear2()) + '<p class="more" id="more"></p>' + mapCard()
-      + (r.list.length > 1 ? '<h3>' + X.other + '</h3>' : '') + r.list.map(function (x, i) { return i === S.pick ? '' : '<button type="button" class="card other" data-pick="' + i + '"><span><b>' + x.legs.map(function (l) { return l.r.no + '번'; }).join(' → ') + '</b><span class="tags">' + tags(x) + '</span></span><strong>' + fill(r.tomorrow ? X.totalNext : X.total, { n: x.min }) + '</strong>' + icon('next') + '</button>'; }).join('')
+    $('out').className = 'm'; $('out').innerHTML = card('<div id="plan">' + planCard(o) + '</div>' + acts()) + '<div class="more" id="more"></div>' + mapCard()
+      + (r.list.length > 1 ? '<h3>' + X.other + '</h3>' : '') + r.list.map(function (x, i) { return i === S.pick ? '' : '<button type="button" class="other" data-pick="' + i + '"><span>' + x.legs.map(function (l) { return '<b class="no soft">' + esc(l.r.no) + '</b>'; }).join(icon('next')) + '<span class="tags">' + tags(x, when(x)) + '</span></span><strong>' + total(x) + '</strong>' + icon('next') + '</button>'; }).join('')
       + foots();
     more(r.more.map(function (x) { return [x.legs[0].r.no, hm(x.legs[0].at)]; })); map(); live(o, true);
   }
   function more(l) { // [[번호, 언제]]: 같이 탈 수 있는 다른 버스
-    var no = S.res.list[S.pick].legs[0].r.no, seen = [no], t = l.filter(function (x) { return seen.indexOf(x[0]) < 0 && seen.push(x[0]); }).slice(0, 3).map(function (x) { return '<span><b>' + esc(x[0]) + '번</b> ' + esc(x[1]) + '</span>'; }); $('more').innerHTML = t.length ? '<em>' + X.others + '</em>' + t.join('') : ''; $('more').hidden = !t.length;
+    var no = S.res.list[S.pick].legs[0].r.no, seen = [no], t = l.filter(function (x) { return seen.indexOf(x[0]) < 0 && seen.push(x[0]); }).slice(0, 3).map(function (x) { return '<span><b>' + esc(x[0]) + '번</b>' + esc(x[1]) + '</span>'; }); $('more').innerHTML = t.length ? '<h3>' + X.others + '</h3><p>' + t.join('') + '</p>' : ''; $('more').hidden = !t.length;
   }
-  function planCard(o) { return head(esc(S.to.name), fill(S.res.tomorrow ? X.totalNext : X.total, { n: o.min }), tags(o)) + '<div id="live" class="live">' + (o.box || bus(o, '')) + '</div><ol>' + steps(o).map(step).join('') + '</ol><p class="guess">' + (o.real ? X.guessLive : X.guess) + '</p>'; }
+  function planCard(o) { // 추정이라는 설명은 ⓘ를 누르면 보여요
+    return ends() + '<p class="tags">' + tags(o) + '</p><div id="live" class="live">' + (o.box || bus(o, '')) + '</div>' + way(o) + '<p class="sum"><b>' + total(o) + '</b><span>' + fill(X.arrive, { time: short(o.get) }) + '</span><button type="button" id="info" aria-label="' + X.info + '" aria-expanded="' + !!S.info + '" aria-controls="note">' + icon('info') + '</button></p><p id="note"' + (S.info ? '' : ' hidden') + '>' + (o.real ? X.guessLive : X.guess) + '</p>';
+  }
   // 타는 버스 한 칸: 몇 번이 언제 오는지만 크게. v = {label, big, sub, warn, again}
   function bus(o, v) {
-    v = v || { sub: '' }; return '<p class="lt"><em' + (v.label ? ' class="on"' : '') + '>' + (v.label || X.table) + '</em><span>' + esc(v.sub) + '</span></p><p class="ln"><b>' + esc(fill(X.no, { no: o.legs[0].r.no })) + '</b><strong>' + esc(v.big || fill(X.about, { time: hm(o.legs[0].at) })) + '</strong></p>'
-      + (v.warn || []).map(function (s) { return '<p class="warn">' + esc(s) + '</p>'; }).join('') + (v.again ? '<p class="la"><button type="button" id="liveagain">' + icon('again') + '<span>' + X.liveAgain + '</span></button><span>' + (v.again === true ? '' : esc(v.again)) + '</span></p>' : '');
+    v = v || { sub: '' }; var tag = v.label || (S.res.tomorrow ? X.tomorrowTag : o.first ? X.first : X.table);
+    return '<div class="ln"><b class="no b0">' + esc(fill(X.no, { no: o.legs[0].r.no })) + '</b><strong>' + esc(v.big || fill(X.about, { time: hm(o.legs[0].at) })) + '</strong>' + (v.again ? '<button type="button" id="liveagain" aria-label="' + X.liveAgain + (v.again === true ? '' : ', ' + esc(v.again)) + '">' + icon('again') + '</button>' : '') + '</div>'
+      + '<p class="lt"><em' + (v.label ? ' class="on"' : '') + '>' + tag + '</em>' + (v.sub ? ' · ' + esc(v.sub) : '') + '</p>' + (v.warn || []).map(function (s) { return '<p class="warn">' + esc(s) + '</p>'; }).join('');
   }
   // 실시간: 글과 시간표를 먼저 보여 주고, 답이 오면 바꿔요. 소리는 3초까지 기다렸다가 읽고, 그 뒤에 답이 오면 바뀐 버스를 다시 말해요
   function live(o, loud) {
@@ -160,9 +176,9 @@
       h = c.hit; e = c.early; no = { no: c.r.no }; ok = G.shift(o, now, c, c.at); o.real = !!(h && ok);
       big = !h ? fill(X.liveNone, no) : h.left < 60 ? fill(X.liveSoon, no) : fill(X.liveIn, { no: c.r.no, n: mins(h) });
       if (e) { sub.push(fill(X.liveEarly, { n: mins(e) })); warn.push(fill(X.liveSkip, { n: mins(e) })); } if (!h && ok) sub.push(fill(X.liveNext, { time: G.clock(o.legs[0].at) })); if (!ok) { sub.push(X.liveNoSwap); warn.push(X.liveBreak); }
-      o.said = big + '. ' + sub.join(' ');
+      o.said = big.replace(/\.$/, '') + '. ' + sub.join(' ');
       S.res.list.forEach(function (x) { x.fast = x.get === Math.min.apply(null, S.res.list.map(function (y) { return y.get; })); });
-      o.box = bus({ legs: [{ r: c.r, at: c.at == null ? o.legs[0].at : c.at }] }, h ? { label: X.live, big: h.left < 60 ? X.now : fill(X.in, { n: mins(h) }), sub: h.stops ? fill(X.stops, { k: h.stops }) : '', warn: warn, again: fill(X.checked, { time: hm(now) }) } : { sub: X.liveMiss, warn: warn, again: fill(X.checked, { time: hm(now) }) });
+      o.box = bus({ first: o.first, legs: [{ r: c.r, at: c.at == null ? o.legs[0].at : c.at }] }, h ? { label: X.live, big: h.left < 60 ? X.now : fill(X.in, { n: mins(h) }), sub: h.stops ? fill(X.stops, { k: h.stops }) : '', warn: warn, again: fill(X.checked, { time: hm(now) }) } : { warn: warn, again: fill(X.checked, { time: hm(now) }) });
       $('plan').innerHTML = planCard(o); live.at = Date.now();
       if (!two) more(hits.filter(function (x) { return x !== c && x.get < c.get + 15; }).map(function (x) { return [x.r.no, x.hit.left < 60 ? X.soon : fill(X.after, { n: mins(x.hit) })]; }));
       if (o.legs[0].r.id !== was) map(); say(true);
@@ -176,7 +192,8 @@
     var b = e.target; while (b && b !== document && b.tagName !== 'BUTTON') b = b.parentNode; if (!b || b === document) return;
     if (b.id === 'mic') return listen();
     if (b.id === 'again') return V.say(talk);
-    if (b.id === 'liveagain') { b.lastChild.textContent = X.liveWait; return live(S.res.list[S.pick], true); }
+    if (b.id === 'info') { S.info = !S.info; b.setAttribute('aria-expanded', S.info); $('note').hidden = !S.info; return; } // 추정이라는 설명은 눌렀을 때만
+    if (b.id === 'liveagain') { $('live').querySelector('.lt').textContent = X.liveWait; return live(S.res.list[S.pick], true); }
     if (b.id === 'here') { V.stop(); mic(false); V.wake(); S.from = null; return go(++run); } // 위치를 허용한 뒤 다시 찾기
     if (b.id === 'redo') { run++; V.hush(); home(S.asking); return $('mic').focus(); }
     if (b.id === 'retry' || b.id === 'back') { run++; V.hush(); S.to = S.from = S.pos = null; home('to'); window.scrollTo(0, 0); return $('mic').focus(); }

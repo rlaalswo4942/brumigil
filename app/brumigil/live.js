@@ -34,8 +34,10 @@ const passes = id => (routesAt[id] || []).flatMap(({ r, i }) => i === r.stops.le
 // ---------- 실시간 도착 ----------
 const LV = {}; // 정류장별 마지막 응답 { t, list }
 let liveBusy = false;
+let noApi = false; // 폰 앱과 공개 사이트에는 이 통로가 없어요. 없다는 답(404)을 한 번 받으면 이번에는 더 묻지 않아요
 async function lookStop(id, who = 'view') {
-  try { const r = await fetch(`/api/arrivals?${who === 'view' ? '' : `for=${who}&`}stop=${id}`), j = r.ok ? await r.json() : null; return j?.live ? j.list : null; } catch { return null; }
+  if (noApi) return null;
+  try { const r = await fetch(`/api/arrivals?${who === 'view' ? '' : `for=${who}&`}stop=${id}`), j = r.ok ? await r.json() : null; if (r.status === 404) noApi = true; return j?.live ? j.list : null; } catch { return null; }
 }
 async function lookArrivals(n, force) {
   const ids = roadside(n), old = ids.filter(id => Date.now() - (LV[id]?.t || 0) > (force ? 60000 : 300000));
@@ -45,8 +47,13 @@ async function lookArrivals(n, force) {
   while (Date.now() - favMove < 250) await new Promise(r => setTimeout(r, 120)); // 정류장을 미는 중이면 끝난 뒤에 그려요
   liveBusy = false; render(true);
 }
-// 곧 오는 버스 3대. live면 실시간, 아니면 시간표로 계산한 추정
-function arrivals(n, only) {
+// 저상버스만 볼 때: 저상인 차와, 저상인지 아직 모르지만 저상버스가 다니는 노선을 남겨요. 모르는 차는 화면에 '저상 확인 안 됨'으로 적어요
+const lowOk = x => x.low || (x.low == null && hasLow(x.r));
+// 물어본 버스 번호: '970번 아직 멀었어?' → '970'. '12번 정류장'은 버스가 아니에요. '5번'은 5-1 같은 갈래도 함께 봐요
+const busNo = q => (q.match(/(?:^|[^\d-])(\d{1,4}(?:-\d{1,2})?) ?번(?! ?(?:중앙)?정류장|째)/) || [])[1] || '';
+const sameNo = (r, no) => r === no || r.split('-')[0] === no;
+// 곧 오는 버스 3대. no를 주면 그 번호만. live면 실시간, 아니면 시간표로 계산한 추정
+function arrivals(n, only, low = S.low, no = '') {
   if (!D) return [];
   const out = [], now = nowMin();
   for (const id of roadside(n).filter(id => !only || id === only)) {
@@ -57,15 +64,16 @@ function arrivals(n, only) {
     out.push(...Object.values(best));
   }
   out.sort((a, b) => a.m - b.m || b.live - a.live);
-  return (S.low ? out.filter(x => x.low) : out).slice(0, 3);
+  return out.filter(x => (!low || lowOk(x)) && (!no || sameNo(x.r, no))).slice(0, 3);
 }
 const liveTag = a => a.some(x => x.live) ? '<span class="tag g">실시간</span>' : '<span class="tag">시간표 추정</span>';
 const arrivalSrc = a => a.some(x => x.live) ? (a.some(x => x.by === 'tago') ? '국토교통부 버스도착정보 (공공데이터포털)' : '전주시 실시간 운행정보 (공공데이터포털)') : '전주시 노선정보 시간표로 계산한 추정';
-const noBus = () => !D ? '버스 정보를 불러오고 있어요.' : S.low ? '지금은 저상버스 소식이 없어요. 스위치를 끄면 다른 버스도 보여요.' : '오늘은 더 오는 버스가 없어요.';
+const noBus = () => !D ? '버스 정보를 불러오고 있어요.' : S.low ? '저상버스가 다니는 노선이 지금은 없어요. 저상버스만 보기를 끄면 다른 버스도 보여요.' : '오늘은 더 오는 버스가 없어요.';
 // 첫차·막차, 배차 간격 (시간표로 계산)
 function firstLast(n) { const m = roadside(n).flatMap(id => passes(id).map(x => x.m)); return m.length ? [Math.min(...m), Math.max(...m)] : null; }
 function gapNow(n) { const id = roadside(n)[0], now = nowMin(), c = id ? passes(id).filter(x => x.m >= now && x.m < now + 60).length : 0; return c ? Math.max(1, Math.round(60 / c)) : null; }
 function lowRoutes(n) { const has = new Set(D.lowfloor.filter(x => +x[3] > 0).map(x => x[0])); return [...new Set(roadside(n).flatMap(id => (routesAt[id] || []).map(x => x.r.no.split('-')[0])))].filter(x => has.has(x)); }
+const stopsHere = (n, no) => roadside(n).some(id => (routesAt[id] || []).some(x => sameNo(x.r.no, no)));
 const directNos = (from, to) => [...new Set(roadside(from).flatMap(id => AG.direct(D, id, to).map(w => w.r.no)))];
 
 const loadJson = f => fetch('../' + f).then(r => r.ok ? r.json() : null).catch(() => null);
@@ -79,5 +87,5 @@ async function boot() {
   [D, PLAN, DET] = await Promise.all(got);
   requestAnimationFrame(() => setTimeout(needFont)); if (!D) return;
   D.axis.sort((a, b) => a[0] - b[0]); indexData(); render(0); agTick(); // 0: 새로 그리되 걷는 장면은 이어 써요
-  if (!LITE) setTimeout(() => { needBase(); needCity(); }, 4000); // 지도 바탕은 첫 화면이 다 뜬 뒤에 미리 받아 둬요 (느린 기기는 지도를 열 때)
+  if (!LITE) setTimeout(() => { needBase(); needCity(); needTile(); }, 4000); // 지도 바탕은 첫 화면이 다 뜬 뒤에 미리 받아 둬요 (느린 기기는 지도를 열 때)
 }

@@ -7,29 +7,72 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://unpkg.com/leaflet@1.9.4/dist/leaflet.js https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.js; style-src 'self' 'unsafe-inline' https://unpkg.com/leaflet@1.9.4/dist/leaflet.css https://cdn.jsdelivr.net/npm/pretendard@1.3.9/; font-src 'self' https://cdn.jsdelivr.net/npm/pretendard@1.3.9/; img-src 'self' data: blob: https://tile.openstreetmap.org https://i.ytimg.com; connect-src 'self' https://fqgslikgqdwyzgdmsizu.supabase.co wss://fqgslikgqdwyzgdmsizu.supabase.co; frame-src https://www.youtube-nocookie.com; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>브루미길 · 전주 기린대로 BRT 안내</title>
-<meta name="description" content="전주 기린대로 BRT 새 소식과 공사 진행, 바뀌는 점을 알려 주는 시민 안내 시연판이에요.">
+<meta name="description" content="전주 기린대로 BRT 새 소식과 공사 진행, 바뀌는 점을 알리는 시민 안내 시연판">
 <link rel="icon" href="img/brumi-smile.webp">
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable.min.css" media="print" id="font">
-<link rel="stylesheet" href="v-1872bede/styles/base.css">
-<link rel="stylesheet" href="v-1872bede/styles/header.css">
-<link rel="stylesheet" href="v-1872bede/styles/map.css">
-<link rel="stylesheet" href="v-1872bede/styles/blocks.css">
-<link rel="stylesheet" href="v-1872bede/styles/news.css">
-<link rel="stylesheet" href="v-1872bede/styles/chat.css">
-<link rel="stylesheet" href="v-1872bede/styles/glow.css">
-<link rel="stylesheet" href="v-1872bede/styles/editor.css">
-<script src="v-1872bede/lib/log.js"></script>
+<link rel="manifest" href="app.webmanifest">
+<link rel="apple-touch-icon" href="img/app-192.png">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" media="print" id="font">
+<link rel="stylesheet" href="v-6e238a5a/styles/base.css">
+<link rel="stylesheet" href="v-6e238a5a/styles/header.css">
+<link rel="stylesheet" href="v-6e238a5a/styles/map.css">
+<link rel="stylesheet" href="v-6e238a5a/styles/blocks.css">
+<link rel="stylesheet" href="v-6e238a5a/styles/news.css">
+<link rel="stylesheet" href="v-6e238a5a/styles/chat.css">
+<link rel="stylesheet" href="v-6e238a5a/styles/glow.css">
+<link rel="stylesheet" href="v-6e238a5a/styles/editor.css">
+<script src="v-6e238a5a/lib/log.js"></script>
+<!-- 첫 화면에 쓰는 코드와 글을 차례로 기다리지 않고 한꺼번에 받아요. 빠지거나 남는 것은 시험이 알려 줘요 -->
+<link rel="modulepreload" href="v-6e238a5a/main.js">
+<link rel="modulepreload" href="v-6e238a5a/lib/store.js">
+<link rel="modulepreload" href="v-6e238a5a/lib/ui.js">
+<link rel="modulepreload" href="v-6e238a5a/lib/logview.js">
+<link rel="modulepreload" href="v-6e238a5a/lib/editor.js">
+<link rel="modulepreload" href="v-6e238a5a/lib/chat.js">
+<link rel="modulepreload" href="v-6e238a5a/lib/motion.js">
+<link rel="modulepreload" href="v-6e238a5a/lib/notices.js">
+<link rel="modulepreload" href="v-6e238a5a/lib/install.js">
+<link rel="modulepreload" href="v-6e238a5a/lib/ask.js">
+<link rel="modulepreload" href="v-6e238a5a/lib/db.js">
+<link rel="modulepreload" href="v-6e238a5a/lib/pic.js">
+<link rel="modulepreload" href="v-6e238a5a/lib/city.js">
+<link rel="modulepreload" href="v-6e238a5a/lib/road.js">
+<link rel="modulepreload" href="v-6e238a5a/lib/stopcard.js">
+<link rel="modulepreload" href="v-6e238a5a/blocks/newstop.js">
+<link rel="modulepreload" href="v-6e238a5a/blocks/minimap.js">
+<link rel="modulepreload" href="v-6e238a5a/blocks/mapmain.js">
+<link rel="modulepreload" href="v-6e238a5a/blocks/lookaround.js">
+<link rel="modulepreload" href="v-6e238a5a/blocks/board.js">
+<link rel="modulepreload" href="v-6e238a5a/blocks/roadline.js">
+<link rel="modulepreload" href="v-6e238a5a/blocks/changes.js">
+<link rel="modulepreload" href="v-6e238a5a/blocks/getapp.js">
+<link rel="modulepreload" href="v-6e238a5a/blocks/city.js">
+<link rel="preload" href="v-6e238a5a/content/site.json" as="fetch" crossorigin>
+<link rel="preload" href="v-6e238a5a/content/map.json" as="fetch" crossorigin>
+<link rel="preload" href="v-6e238a5a/content/home.json" as="fetch" crossorigin>
+<link rel="preload" href="v-6e238a5a/content/work.json" as="fetch" crossorigin>
+<link rel="preload" href="v-6e238a5a/content/stops.json" as="fetch" crossorigin>
+<link rel="preload" href="v-6e238a5a/content/brt.json" as="fetch" crossorigin>
+<link rel="preload" href="v-6e238a5a/content/trees.json" as="fetch" crossorigin>
+<link rel="preload" href="v-6e238a5a/content/notices.json" as="fetch" crossorigin>
+<link rel="preload" href="v-6e238a5a/content/chat.json" as="fetch" crossorigin>
+<link rel="preload" href="v-6e238a5a/content/faq.json" as="fetch" crossorigin>
+<link rel="preload" href="v-6e238a5a/content/report.json" as="fetch" crossorigin>
+<link rel="preload" href="v-6e238a5a/content/admin.json" as="fetch" crossorigin>
+<link rel="preload" href="v-6e238a5a/content/icons.json" as="fetch" crossorigin>
+<link rel="preload" href="v-6e238a5a/content/edits.json" as="fetch" crossorigin>
+<link rel="preload" href="v-6e238a5a/content/supabase.json" as="fetch" crossorigin>
+<link rel="preload" href="v-6e238a5a/content/geo.json" as="fetch" crossorigin>
 </head>
 <body>
 <a class="skip" href="#main">본문으로 바로 가기</a>
 <div id="bar"></div>
 <header id="top"></header>
-<main id="main" tabindex="-1"><p class="loading">소식을 준비하고 있어요</p></main>
+<main id="main" tabindex="-1"><p class="loading">소식 준비 중</p></main>
 <footer id="foot"></footer>
 <div id="chat"></div>
 <div id="layer"></div>
 <div id="toast" role="status" aria-live="polite"></div>
 <noscript>이 사이트는 자바스크립트가 켜져 있어야 보여요. 급하면 전주시 대표 전화 063-222-1000으로 물어보세요.</noscript>
-<script type="module" src="v-1872bede/main.js"></script>
+<script type="module" src="v-6e238a5a/main.js"></script>
 </body>
 </html>

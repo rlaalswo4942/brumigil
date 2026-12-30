@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>기린대로 BRT 체험</title>
+<meta name="claude:search" content="전주 기린대로 BRT 조감도를 바탕으로 만든 3D 체험 공간. 거리를 걸어 횡단보도를 건너고 중앙정류장에서 버스를 타거나, 버스·승용차를 운전하며 버스 전용 신호를 익힌다. 마스코트 브루미가 걸을 때는 다음 갈 곳에서 기다리고 차에는 같이 타며 말풍선으로 할 일을 알려 준다. 360도로 둘러보는 시뮬레이터이며 흰 안내 카드와 진초록 버튼, 브루미길 이름표가 보인다. 실제 전주 사진으로 만든 외벽과 보도블록, 사람 모델, 도로 표지판이 있다. BRT simulator, 3D street view.">
+<link rel="icon" href="a/brumi.webp">
+<link rel="preload" as="script" href="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js">
+<link rel="preload" as="image" href="a/poster_p.webp" media="(orientation:portrait)">
+<link rel="preload" as="image" href="a/poster_l.webp" media="(orientation:landscape)">
+<link rel="preload" as="font" type="font/woff2" href="a/font/ui.woff2" crossorigin>
+<script>
+// 화면을 그리는 동안 자료를 미리 받는다. 터치만 되는 기기(휴대폰·태블릿)는 가벼운 그림(a/lo)을 받는다. 주소 뒤에 ?q=low, ?q=high 를 붙이면 고를 수 있다
+var PRE = (function () {
+  var q = location.search, low = /[?&]q=low/.test(q) || (!/[?&]q=high/.test(q) && matchMedia('(pointer:coarse)').matches && !matchMedia('(any-pointer:fine)').matches), lo = low ? ['facade', 'paver', 'asphalt', 'plain', 'grass', 'leaf', 'people', 'signs'] : [], got = {};
+  var P = { low: low, pics: ['facade', 'facade_e', 'facade_r', 'paver', 'asphalt', 'plain', 'grass', 'leaf', 'brumi', 'sky_day'].concat(low ? ['signs'] : ['facade_n', 'paver_n', 'asphalt_n'], ['people']), raw: {}, url: function (k) { return (lo.indexOf(k) < 0 ? 'a/' : 'a/lo/') + k + (k === 'signs' ? '.avif' : '.webp'); }, pic: function (k) { if (!got[k]) { got[k] = new Image(); got[k].src = P.url(k); } return got[k]; } };
+  P.pics.forEach(function (k) { if (/facade|paver|plain|grass|signs|people|_n$/.test(k) && window.createImageBitmap) { P.raw[k] = fetch(P.url(k), { priority: k === 'people' ? 'low' : 'auto' }).then(function (r) { if (!r.ok) throw 0; return r.blob(); }); P.raw[k].catch(function () { }); } else P.pic(k); }); ['solid.json', 'brumi.bin', 'people.bin'].forEach(function (k) { P[k] = fetch((low && k[0] === 'p' ? 'a/lo/' : 'a/') + k, { priority: k[0] === 'p' ? 'low' : 'auto' }).then(function (r) { if (!r.ok) throw 0; return r; }); P[k].catch(function () { }); }); return P;
+})();
+</script>
+<style>
+/* 페이지에 나오는 글자만 남긴 글꼴. 본문은 Pretendard, 표지판은 IBM Plex Sans KR, 간판은 Do Hyeon 에서 뽑았다 (a/font/OFL.txt) */
+@font-face{font-family:"BRT UI";src:url(a/font/ui.woff2) format("woff2");font-weight:400 800;font-display:swap}
+@font-face{font-family:"BRT Sign";src:url(a/font/sign5.woff2) format("woff2");font-weight:500;font-display:swap}
+@font-face{font-family:"BRT Sign";src:url(a/font/sign7.woff2) format("woff2");font-weight:700;font-display:swap}
+@font-face{font-family:"BRT Mark";src:url(a/font/mark5.woff2) format("woff2");font-weight:500;font-display:swap}
+@font-face{font-family:"BRT Mark";src:url(a/font/mark7.woff2) format("woff2");font-weight:700;font-display:swap}
+@font-face{font-family:"BRT Shop";src:url(a/font/shop.woff2) format("woff2");font-display:swap}
+/* 브루미길 홈페이지와 같은 색·글꼴·모서리를 쓴다 (web/styles/base.css 의 이름 그대로) */
+:root{--brand:#0A5540;--brand-soft:#E6F4EC;--bg:#F4F6F8;--card:#fff;--ink:#191F28;--sub:#3D4651;--line:#DDE2E7;--my:#FFCF4D;--me:#1E63D8;--danger:#8A1414;--radius:12px;--lift:0 2px 14px rgba(20,40,32,.16);color-scheme:light}
+*{box-sizing:border-box;min-width:0}
+html,body{-webkit-user-select:none;user-select:none;height:100%;margin:0;overflow:hidden;background:#a9b7bd;color:var(--ink);font:400 16px/1.6 "BRT UI",Pretendard,"Malgun Gothic","Apple SD Gothic Neo",sans-serif;word-break:keep-all;overflow-wrap:anywhere}
+#view{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}#view:active{cursor:grabbing}
+button,a{font:inherit;-webkit-tap-highlight-color:transparent}button{cursor:pointer;border:0;border-radius:14px;min-height:44px;color:inherit}a{color:var(--brand)}
+:focus-visible{outline:3px solid var(--me);outline-offset:2px}
+@media(hover:hover){button:not(:disabled):hover{filter:brightness(.95)}}
+[hidden]{display:none!important}
+h1,h2{font-weight:700;line-height:1.3;letter-spacing:-.02em;margin:0;text-wrap:balance}
+/* 시작 화면 */
+#menu{position:fixed;inset:0 auto 26px 0;width:min(440px,100%);background:var(--card);border-right:1px solid var(--line);padding:16px 26px 8px;overflow-y:auto;display:flex;flex-direction:column;gap:10px}#menu>*{flex:none}
+.logo{display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink);line-height:1.25}.logo img{width:44px;height:auto}.logo b{display:block;font-size:19.5px;color:var(--brand)}.logo small{display:block;font-size:13px;color:var(--sub)}
+#menu h1{font-size:30px;margin-top:4px;white-space:nowrap}#menu p{margin:0;color:var(--sub)}
+#menu #by b{color:var(--brand)}
+#roles{display:grid;gap:10px}
+#roles button{display:grid;grid-template-columns:46px 1fr;gap:14px;align-items:center;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:12px 15px;min-height:76px}
+#roles b{display:block;font-size:17.5px;line-height:1.4}#roles span{font-size:14.5px;line-height:1.45;display:block;color:var(--sub)}#roles b{color:var(--ink)}
+#roles svg{width:46px;height:46px;padding:9px;border-radius:var(--radius);background:var(--brand-soft);fill:var(--brand)}
+#roles button.look{background:var(--brand-soft);border-color:var(--brand-soft)}#roles button.look svg{background:var(--card)}
+#roles button.wait{border-color:var(--brand);box-shadow:0 0 0 2px var(--brand) inset}
+#menu footer{font-size:14.5px;line-height:1.6;color:var(--sub)}
+#refs{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:6px}#refs a{display:flex;align-items:center;justify-content:center;gap:8px;min-height:48px;border:1px solid var(--line);border-radius:var(--radius);color:var(--ink);font-weight:700;font-size:15.5px;text-decoration:none;white-space:nowrap}#refs a:hover{border-color:var(--brand)}#refs svg{width:21px;height:21px;fill:none;stroke:var(--brand);stroke-width:2;stroke-linejoin:round;flex:none}
+#menu details+details{border-top:1px solid var(--line)}#menu details[open]{padding-bottom:12px}#menu summary{cursor:pointer;min-height:46px;display:flex;align-items:center;justify-content:space-between;font-weight:600;font-size:15.5px;color:var(--ink);list-style:none}#menu summary::-webkit-details-marker{display:none}#menu summary:after{content:"";width:8px;height:8px;margin:-4px 5px 0 0;border:solid var(--sub);border-width:0 2px 2px 0;transform:rotate(45deg);flex:none}#menu details[open] summary:after{transform:rotate(-135deg);margin-top:4px}#menu footer ul{margin:0;padding-left:18px;display:grid;gap:4px}#menu footer li::marker{color:var(--brand)}
+/* 준비 상황은 사진 위 작은 알약으로. 메뉴 안에 두면 사라질 때 버튼이 움직인다 */
+#load{position:fixed;z-index:3;left:calc(50% + 220px);top:calc(18px + env(safe-area-inset-top));transform:translateX(-50%);margin:0;padding:9px 18px 12px;border-radius:999px;overflow:hidden;white-space:nowrap;font-weight:700;font-size:15px;line-height:1.4;font-variant-numeric:tabular-nums;color:var(--ink);background:linear-gradient(var(--brand) 0 0) 0 100%/var(--p,3%) 4px no-repeat,var(--card);box-shadow:var(--lift);transition:background-size .3s}
+/* 거리가 다 될 때까지는 미리 찍어 둔 사진을 보여 준다 */
+#poster img{position:fixed;inset:0;width:100%;height:100%;object-fit:cover}#view{opacity:0;transition:opacity .5s}.ready #view{opacity:1}
+#note{position:fixed;left:0;right:0;bottom:0;height:26px;background:var(--bg);color:var(--sub);border-top:1px solid var(--line);font-size:13px;line-height:25px;text-align:center;white-space:nowrap;overflow:hidden;z-index:2}
+/* 체험 화면 */
+.hud{position:fixed;pointer-events:none}.hud>*{pointer-events:auto}
+#task,#sig,#info,#dash,#help{background:var(--card);border-radius:var(--radius);box-shadow:var(--lift)}
+#top{left:14px;right:14px;top:14px;display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+#task{padding:14px 18px;max-width:470px;display:grid;gap:4px;justify-items:start}
+#task small{font-size:13.5px;font-weight:700;color:var(--brand)}#task b{font-size:20px;line-height:1.35;letter-spacing:-.01em}#task p{margin:0;font-size:15px;line-height:1.5;color:var(--sub)}
+#goal{display:flex;align-items:center;gap:7px;font-weight:700;color:var(--brand);background:var(--brand-soft);border-radius:99px;font-size:15px;line-height:1.4;padding:4px 14px 4px 9px;margin-top:5px}#goal svg{width:19px;height:19px;fill:var(--brand);flex:none}
+#sig{padding:12px 14px 13px;width:272px;flex:none;display:grid;gap:7px;font-size:14.5px}
+#sig h3{margin:0;font-size:14.5px;font-weight:700}
+.row{display:grid;grid-template-columns:72px auto 1fr;align-items:center;gap:8px;color:var(--sub)}.row div{display:flex;gap:2px;background:#10161c;border-radius:8px;padding:3px}.row canvas{width:30px;height:30px;border-radius:5px}.row b{text-align:right;font-variant-numeric:tabular-nums;font-size:16px;color:var(--ink)}
+.row.main span,.row.main b{color:var(--brand);font-weight:700}
+#tools{right:14px;bottom:40px;display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;max-width:calc(100% - 28px)}
+#tools button{background:var(--card);padding:0 16px;font-weight:700;font-size:15px;box-shadow:var(--lift);min-height:48px}#tools .seg{background:var(--card);border-radius:14px;padding:4px;display:flex;box-shadow:var(--lift)}#tools .seg button{border-radius:11px;min-height:44px;margin:-2px 0;box-shadow:none;font-weight:600}#tools .seg button[aria-pressed=true]{background:var(--brand);color:#fff;font-weight:700}
+#act{left:50%;bottom:124px;transform:translateX(-50%);z-index:3}#act button{background:var(--brand);color:#fff;font-weight:700;font-size:19px;padding:12px 28px;min-height:56px;box-shadow:0 0 0 3px #fff,var(--lift);white-space:nowrap}
+#msg{left:50%;top:44%;transform:translate(-50%,-50%);width:min(440px,calc(100% - 32px));background:var(--danger);color:#fff;border-radius:16px;padding:18px 22px;text-align:center;box-shadow:var(--lift);z-index:5}#msg.ok{background:var(--ink);top:30%}#msg b{display:block;font-size:21px;line-height:1.35;margin-bottom:4px}
+#help{left:14px;bottom:40px;color:var(--sub);padding:11px 15px;font-size:14px;max-width:min(430px,calc(100% - 28px))}#help kbd{font:inherit;font-weight:700;color:var(--brand)}
+#dash{left:50%;bottom:40px;transform:translateX(-50%);display:flex;gap:10px;align-items:center;padding:9px 20px}#dash b{font-size:34px;line-height:1;font-variant-numeric:tabular-nums;min-width:2ch;text-align:right}#dash span{font-size:13.5px;line-height:1.35;color:var(--sub);white-space:nowrap}#dash.over b{color:var(--danger)}#dash #d-h{font-weight:700;font-size:15.5px;color:var(--brand);background:var(--brand-soft);border-radius:99px;padding:5px 13px}#dash.ped #d-h{background:var(--danger);color:#fff}#dash #d-h:empty{display:none}
+#stick{left:20px;bottom:98px;width:124px;height:124px;border-radius:50%;background:rgba(255,255,255,.34);border:2px solid rgba(255,255,255,.85);touch-action:none}#stick i{position:absolute;left:50%;top:50%;width:52px;height:52px;margin:-26px;border-radius:50%;background:#fff;box-shadow:var(--lift)}
+#walkb{display:none}#pedals svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.6}#pedals{right:14px;bottom:102px;display:flex;gap:10px;align-items:flex-end}#pedals button{width:80px;height:88px;background:var(--card);font-weight:700;box-shadow:var(--lift);touch-action:none;user-select:none;-webkit-user-select:none}#pedals .go{background:var(--brand);color:#fff;height:112px}#pedals .ln{width:52px;height:60px;font-size:22px}#pedals button.on{filter:brightness(.85)}
+.pin{position:fixed;left:0;top:0;background:var(--card);border-radius:12px;padding:7px 13px;font-weight:700;font-size:15px;min-height:42px;white-space:nowrap;box-shadow:var(--lift);will-change:transform}.pin:after{content:"";position:absolute;left:50%;top:100%;width:2px;height:20px;background:#fff}.pin:hover{background:var(--brand);color:#fff;filter:none!important}
+#b-back{left:14px;top:14px;pointer-events:auto;display:flex;align-items:center;gap:6px;min-height:52px;padding:0 20px 0 13px;background:var(--brand);color:#fff;font-weight:700;font-size:18px;border-radius:14px;box-shadow:var(--lift);z-index:3}#b-back[hidden]{display:none}#b-back svg{width:24px;height:24px;fill:none;stroke:#fff;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}.look360 #top,.look360 #info{top:78px}
+#info{left:14px;top:14px;padding:18px 20px;width:min(380px,calc(100% - 28px));display:grid;gap:9px}#info b{font-size:19px;line-height:1.35}#info p{margin:0;font-size:15px;color:var(--sub)}#info div{display:flex;gap:8px;flex-wrap:wrap}#info button{background:var(--brand);color:#fff;padding:0 16px;font-weight:700;min-height:48px}#info .soft{background:var(--brand-soft,#E6F3EB);color:var(--brand)}
+#end{position:fixed;inset:0;margin:auto;width:min(460px,calc(100% - 28px));height:max-content;max-height:calc(100% - 60px);overflow:auto;background:var(--card);border-radius:var(--radius);padding:26px 26px 14px;box-shadow:0 0 0 100vmax rgba(15,25,30,.55);z-index:6}
+#end h2{font-size:26px}#end ul{padding-left:20px;margin:16px 0;display:grid;gap:7px}#end li::marker{color:var(--brand)}#end .score{display:flex;margin:16px 0 4px;border:1px solid var(--line);border-radius:var(--radius)}#end .score span{flex:1;padding:12px 18px;font-size:14.5px;color:var(--sub)}#end .score span+span{border-left:1px solid var(--line)}#end .score b{display:block;font-size:25px;line-height:1.3;color:var(--brand)}
+#end .btns,#share .btns{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:18px}#end .btns button,#share .btns button{background:var(--brand-soft);color:var(--brand);padding:8px 10px;min-height:52px;font-weight:700}#end .btns .pri,#share .btns .pri{background:var(--brand);color:#fff}.more{display:flex;justify-content:center;gap:8px;margin-top:8px}.plain{background:none;color:var(--sub);font-weight:600;font-size:15px;padding:0 16px}
+#say{left:0;top:0;display:flex;gap:10px;align-items:center;max-width:min(330px,calc(100% - 20px));background:var(--card);border-radius:16px;box-shadow:var(--lift);padding:9px 15px 9px 10px;z-index:2;will-change:transform}#say p{font-variant-numeric:tabular-nums;margin:0;font-size:15.5px;line-height:1.42;font-weight:600}#say img{flex:none}#say button{background:var(--brand-soft);color:var(--brand);font-weight:700;font-size:14.5px;padding:0 14px;margin-top:7px}
+#say.up{padding:10px 16px}#say.up img{display:none}#say.up:after{content:"";position:absolute;left:var(--tail);top:100%;margin:-7px 0 0 -7px;width:14px;height:14px;background:var(--card);transform:rotate(45deg);border-radius:0 0 4px 0}
+#m-share{display:flex;align-items:center;justify-content:center;gap:9px;background:var(--brand);color:#fff;font-weight:700;min-height:50px;flex:none}#m-share svg{width:20px;height:20px;fill:#fff}
+#share{position:fixed;inset:0;margin:auto;width:min(440px,calc(100% - 28px));height:max-content;max-height:calc(100% - 20px);overflow:auto;background:var(--card);border-radius:var(--radius);padding:22px 24px 22px;box-shadow:0 0 0 100vmax rgba(15,25,30,.55);z-index:8}#share h2{font-size:22px}#share p{margin:8px 0 12px;color:var(--sub)}#share textarea{-webkit-user-select:text;user-select:text;width:100%;font:inherit;font-size:16px;line-height:1.5;border:1px solid var(--line);border-radius:var(--radius);padding:12px;resize:none;background:var(--bg);color:var(--ink)}#share img{display:block;margin:14px auto 0;max-width:100%;max-height:min(52vh,520px);border-radius:var(--radius);box-shadow:0 0 0 1px var(--line);-webkit-touch-callout:default;user-select:auto}#share button:disabled{opacity:.45}#sh-x{position:absolute;right:10px;top:10px;width:46px;height:46px;background:none;padding:0}#sh-x svg{width:24px;height:24px;stroke:var(--sub);stroke-width:2.4;stroke-linecap:round;display:block;margin:auto}
+#tags{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:1}#tags[hidden]{display:none}#tags span{position:absolute;left:0;top:0;padding:4px 11px;border-radius:999px;background:rgba(10,85,64,.92);color:#fff;font-size:14px;font-weight:600;white-space:nowrap}
+#fade{position:fixed;inset:0;background:#0f191e;opacity:0;pointer-events:none;transition:opacity .28s;z-index:4}#fade.on{opacity:1}
+@media(max-width:1280px){#dash{bottom:100px}}
+.ph{display:none}
+/* 휴대폰: 거리가 넓게 보이도록 안내는 위쪽 한 줄로, 조작 버튼은 두 엄지가 닿는 아래 양쪽 구석에 둔다 */
+@media(max-width:760px),(max-height:500px){
+ :root{--g:rgba(14,22,28,.62);--b:max(18px,env(safe-area-inset-bottom))}
+ .ph{display:flex}.pc,#help{display:none!important}
+ #menu{inset:auto 0 26px 0;width:100%;max-height:72%;padding:14px 14px 10px;gap:10px;border:0;border-radius:22px 22px 0 0}.logo img{width:34px}.logo b{font-size:17px}#menu h1{font-size:23px;margin:0}#menu #by{font-size:15.5px;line-height:1.4;margin:-6px 0 0}#load{left:50%}
+ #roles{grid-template-columns:1fr 1fr;gap:9px}#roles button{position:relative;grid-template-columns:1fr;gap:8px;padding:12px 13px 11px;min-height:0;border-radius:16px}#roles em{position:absolute;right:13px;top:23px}#refs{gap:9px}#refs a{border-radius:16px}#roles svg{width:44px;height:44px;border-radius:14px}#roles b{font-size:18px}#roles span span{display:none}#roles em{font-style:normal;font-size:15px;color:var(--sub);line-height:1.4}#m-share{min-height:52px;border-radius:16px;font-size:17px}
+ #menu[hidden]~#note{display:none}#note .ph{justify-content:center}
+ /* 위: 처음으로 | 할 일 | 시점, 시간대 */
+ #tools{left:auto;right:10px;top:10px;bottom:auto;gap:8px;flex-wrap:nowrap}
+ #tools button,#b-back{width:48px;height:48px;min-height:48px;padding:0;border-radius:50%;background:var(--g);color:#fff;box-shadow:none;display:flex;align-items:center;justify-content:center;font-size:0}#tools svg,#b-back svg{width:25px;height:25px;fill:none;stroke:#fff;stroke-width:2.1;stroke-linecap:round;stroke-linejoin:round;flex:none}
+ #b-home,#b-back{position:fixed;left:10px;top:10px}.look360 #b-home{display:none}
+ #tools #b-n,#tools #b-s{position:fixed;bottom:var(--b);width:auto;padding:0 18px;border-radius:99px;font-size:16px;white-space:nowrap}#b-n{right:calc(50% + 5px)}#b-s{left:calc(50% + 5px)}#info:not([hidden])~#tools #b-n,#info:not([hidden])~#tools #b-s,#stick:not([hidden])~#tools #b-n,#stick:not([hidden])~#tools #b-s{display:none}
+ #top{left:10px;right:10px;top:10px;flex-direction:column;align-items:stretch;gap:8px}
+ #task,#sig,#dash{background:var(--g);color:#fff;box-shadow:none}
+ #task{margin:0 112px 0 56px;max-width:none;min-height:48px;border-radius:24px;padding:6px 14px;gap:0;align-content:center;justify-items:center;text-align:center}#task b{font-size:16px;line-height:1.3}#task small,#task p{display:none}
+ #goal{background:none;color:#FFD766;font-size:14px;padding:0;margin:0;gap:4px}#goal svg{fill:#FFD766;width:16px;height:16px}
+ #sig{width:100%;grid-template-columns:repeat(3,1fr);gap:0;padding:6px 4px 7px;border-radius:18px}#sig h3{display:none}.row{grid-template-columns:1fr auto;gap:1px 4px;padding:0 9px;color:#D5DDE2}.row+.row{border-left:1px solid rgba(255,255,255,.18)}.row span{font-size:13.5px;line-height:1.35}.row b,.row.main b,.row.main span{color:#fff;font-size:14.5px;line-height:1.35}.row.main span{font-size:13.5px}.row.main span,.row.main b{color:#8FE3BC}.row div{grid-column:1/-1;grid-row:2;background:none;padding:0;gap:4px}.row canvas{width:24px;height:24px}
+ .look360 #top{top:66px}.look360 #task{margin:0;background:var(--card);color:var(--ink);border-radius:18px;text-align:left;justify-items:start;padding:10px 16px}.look360 #task p{display:block;font-size:14.5px}
+ .look360 #info,#info{left:10px;right:10px;top:auto;bottom:var(--b);width:auto;border-radius:20px;padding:15px 17px}#info button{flex:1}
+ #say{max-width:calc(100% - 20px);padding:7px 14px 7px 8px;border-radius:18px}#say p{font-size:15px}#say img{width:38px;height:38px}.tc #say-b{display:none}
+ /* 아래: 왼손은 방향, 오른손은 가속과 브레이크 */
+ #pedals{display:block;right:0;bottom:0}#pedals button{position:fixed;background:var(--g);color:#fff;box-shadow:none;border:2px solid rgba(255,255,255,.55);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:15px;line-height:1.2;padding:0}#pedals svg{width:30px;height:30px;fill:none;stroke:#fff;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+ #pedals .ln{width:72px;height:72px;border-radius:50%;bottom:var(--b)}#p-l{left:14px}#p-r{left:94px}#pedals .ln[hidden]{display:none}
+ #p-b{right:110px;bottom:var(--b);width:74px;height:74px;border-radius:50%!important}#pedals .go{right:14px;bottom:var(--b);width:88px;height:118px;border-radius:30px;background:rgba(10,120,84,.86);font-size:18px}
+ #pedals button.on{transform:scale(.93);filter:brightness(1.25)}
+ #dash{left:14px;bottom:var(--b);transform:none;padding:9px 16px;border-radius:20px;max-width:176px;flex-wrap:wrap;gap:4px 9px}#dash span{color:#D5DDE2}#dash b{font-size:32px}#dash.over b{color:#FF9C9C}#dash #d-h{font-size:14px;padding:3px 11px;background:#8FE3BC;color:#06382A}.car #dash{bottom:calc(var(--b) + 84px)}
+ #act{bottom:calc(var(--b) + 134px)}#act button{border-radius:99px;font-size:18px;min-height:54px;padding:10px 26px}
+ #stick{left:18px;bottom:var(--b);width:128px;height:128px;background:var(--g);border-color:rgba(255,255,255,.55)}#stick i{width:56px;height:56px;margin:-28px;background:rgba(255,255,255,.92)}
+ #walkb{right:14px;bottom:var(--b);gap:12px;align-items:flex-end;display:none}#stick:not([hidden])~#walkb{display:flex}#walkb button{width:76px;height:76px;border-radius:50%;background:var(--g);color:#fff;border:2px solid rgba(255,255,255,.55);font-size:14px;font-weight:700;line-height:1.15;padding:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;touch-action:none}#walkb svg{width:30px;height:30px;fill:none;stroke:#fff;stroke-width:2.3;stroke-linecap:round;stroke-linejoin:round}#walkb img{width:36px;height:auto}#walkb .on{background:rgba(10,120,84,.9);border-color:#8FE3BC}
+}
+@media(max-height:500px){
+ #menu{display:grid;grid-template:"logo h share" auto "roles roles roles" auto "foot foot foot" auto/auto 1fr auto;align-items:center;gap:9px 16px;max-height:194px;padding:11px max(16px,env(safe-area-inset-left)) 8px;border-radius:20px 20px 0 0}#menu .logo{grid-area:logo}#menu .logo small{display:none}#menu h1{grid-area:h;font-size:20px}#menu #by{display:none}#note .pc{display:inline!important}#note .ph{display:none}#roles em{position:static}#refs{margin:0}#refs a{min-height:44px}#roles{grid-area:roles;grid-template-columns:repeat(4,1fr)}#roles button{grid-template-columns:42px 1fr;gap:9px;padding:12px 10px;border-radius:16px}#roles svg{width:42px;height:42px;padding:8px}#roles b{font-size:16px;line-height:1.3}#roles em{font-size:14px}#m-share{grid-area:share;min-height:44px;padding:0 16px;font-size:15px;border-radius:99px}#menu footer{grid-area:foot}#sig .row{padding:0 7px}#sig .row span{white-space:nowrap;font-size:13px}#sig .row canvas{width:22px;height:22px}#top{flex-direction:row;justify-content:center}#task{margin:0 0 0 56px;flex:0 1 300px}#sig{width:auto;flex:0 0 340px;margin-right:112px}.look360 #top{top:10px;left:64px}.look360 #task{padding:6px 14px}.look360 #task p{display:none}.look360 #info{right:auto;width:min(400px,60%)}#act{bottom:calc(var(--b) + 20px)}
+ #end:not([hidden]){display:grid;grid-template-columns:1fr 1fr;gap:4px 22px;width:min(660px,calc(100% - 28px));max-height:calc(100% - 24px);padding:18px 20px 12px;align-content:center}#end h2{grid-column:1/-1;font-size:22px}#end ul{grid-column:1;grid-row:3/5;margin:8px 0;align-content:start;font-size:15px}#end .score{grid-column:1;margin:6px 0 0}#end .score span{padding:8px 14px}#end .score b{font-size:21px}#end .btns{grid-column:2;grid-row:2/4;margin:6px 0 0;grid-template-columns:1fr;align-content:center}#end .more{grid-column:2;margin:0}
+}
+@media(prefers-reduced-motion:reduce){#fade{transition:none}}
+</style>
+</head>
+<body>
+<picture id="poster"><source media="(orientation:portrait)" srcset="a/poster_p.webp"><img src="a/poster_l.webp" alt=""></picture>
+<canvas id="view" aria-label="기린대로 3D 거리"></canvas>
+<p id="load" role="status">거리를 준비하는 중</p>
+
+<main id="menu">
+  <a class="logo" href="https://rlaalswo4942.github.io/brumigil/web/" target="_blank" rel="noopener"><img src="a/brumi.webp" alt="" width="44" height="44"><span><b>브루미길</b><small>전주 기린대로 BRT 안내</small></span></a>
+  <h1>기린대로 BRT 미리 타보기</h1>
+  <p id="by"><b>전주시 조감도를 바탕으로 제작했어요.</b> <span class="pc">거리로 들어가 버스 전용 신호를 직접 겪어 보세요.</span></p>
+  <div id="roles">
+    <button id="r-ride"><svg viewBox="0 0 24 24"><path d="M6 2h12a3 3 0 0 1 3 3v12a2 2 0 0 1-2 2v2a1 1 0 0 1-1 1h-1a1 1 0 0 1-1-1v-2H8v2a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-2a2 2 0 0 1-2-2V5a3 3 0 0 1 3-3Zm-1 4v6h14V6H5Zm2.500 8.500a1.300 1.300 0 1 0 0 2.600 1.300 1.300 0 0 0 0-2.600Zm9 0a1.300 1.300 0 1 0 0 2.600 1.300 1.300 0 0 0 0-2.600Z"/></svg><span><b>버스 타기</b><span>중앙정류장에서 저상버스를 타고, 운동장 네거리에서 내리기 (약 1분)</span><em class="ph">약 1분</em></span></button>
+    <button id="r-bus"><svg viewBox="0 0 24 24"><path fill-rule="evenodd" d="M12 2a10 10 0 1 1 0 20 10 10 0 0 1 0-20Zm0 3a7 7 0 0 0-6.700 5h13.400A7 7 0 0 0 12 5Zm-7 8a7 7 0 0 0 5 5.700V15.500L7.500 13H5Zm9 5.700A7 7 0 0 0 19 13h-2.500L14 15.500v3.200Z"/></svg><span><b>버스 운전</b><span>전용 신호로 달리고, 휠체어 승객을 태우고, 전용 우회전하기 (약 1분)</span><em class="ph">약 1분</em></span></button>
+    <button id="r-car"><svg viewBox="0 0 24 24"><path d="M6.500 5h11a2 2 0 0 1 1.900 1.300L21 11a2 2 0 0 1 1 1.700V18a1 1 0 0 1-1 1h-1.500a1 1 0 0 1-1-1v-1h-13v1a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1v-5.300A2 2 0 0 1 3 11l1.600-4.700A2 2 0 0 1 6.500 5Zm.3 2-1.300 4h13l-1.300-4H6.800ZM6 12.800a1.300 1.300 0 1 0 0 2.600 1.300 1.300 0 0 0 0-2.600Zm12 0a1.300 1.300 0 1 0 0 2.600 1.300 1.300 0 0 0 0-2.600Z"/></svg><span><b>승용차 운전</b><span>버스전용차로를 피해 달리고, 신호에 맞춰 유턴하기 (약 30초)</span><em class="ph">약 30초</em></span></button>
+    <button id="r-look" class="look"><svg viewBox="0 0 24 24"><path d="M12 6c5.500 0 10 2.700 10 6 0 2.400-2.300 4.400-5.600 5.400l-.6-1.900c2.500-.8 4.200-2.100 4.200-3.500 0-2.100-3.600-4-8-4s-8 1.900-8 4c0 1.800 2.700 3.400 6 3.900V13.500l4.500 3.500-4.500 3.500V18C5.400 17.400 2 15 2 12c0-3.300 4.500-6 10-6Z"/></svg><span><b>360° 둘러보기</b><span>하늘, 정류장, 저상버스 안에서 자유롭게</span><em class="ph">시간 제한 없음</em></span></button>
+  </div>
+  <button id="m-share"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 2a4 4 0 1 1-3 6.600l-5 2.600a4 4 0 0 1 0 1.600l5 2.600a4 4 0 1 1-.9 1.800l-5-2.600a4 4 0 1 1 0-5.200l5-2.600A4 4 0 0 1 17 2Z"/></svg>이웃에게 체험 공유하기</button>
+  <footer>
+    <nav id="refs" aria-label="참고 자료">
+      <a href="https://sites.google.com/view/jbrt/%ED%99%88/%EC%A1%B0%EA%B0%90%EB%8F%84-%EB%B3%B4%EB%9F%AC%EA%B0%80%EA%B8%B0" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6l6-2.500 6 2.500 6-2.500V18l-6 2.500L9 18l-6 2.500zM9 3.500V18M15 6v14.500"/></svg>조감도 원본</a>
+      <a href="https://sites.google.com/view/jbrt/brt-%EC%9D%B4%EC%9A%A9%EB%B0%A9%EB%B2%95-%EC%98%81%EC%83%81%EC%8B%9C%EC%B2%AD" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10.500 9.200v5.600l4.500-2.800z"/></svg>이용방법 영상</a>
+    </nav>
+    <details><summary>실제와 다른 점</summary>
+      <ul><li>버스 디자인과 정류장 모양은 새로 그린 상상이에요.</li><li>건물 모양과 자리, 가게 이름, 정류장 안 노선도와 도착 시간은 실제와 달라요.</li><li>두 네거리 사이 거리는 줄였어요.</li><li>신호 순서와 시간, 우회전 신호 모양은 가정이에요.</li><li>개통은 2027년 2월 임시 개통 예정이에요 (<a href="https://www.kukinews.com/article/view/kuk202612080089" target="_blank" rel="noopener">쿠키뉴스 2026.12.8.</a>).</li></ul>
+    </details>
+    <details><summary>사진·모델 출처</summary>
+      외벽 유리, 석재, 보도블록은 전주에서 찍은 사진(<a href="https://commons.wikimedia.org/wiki/File:Jeonju_Deokjin-dong_Post_Office.jpg" target="_blank" rel="noopener">덕진동우체국</a>, <a href="https://commons.wikimedia.org/wiki/File:Roh_Hoe-chan_incense_altar_was_held_at_Dongwon_building.jpg" target="_blank" rel="noopener">동원빌딩</a>, <a href="https://commons.wikimedia.org/wiki/File:Lee_Jae-kyung_and_Hwang_Ho-jin%2C_preliminary_candidate_for_School_Superintendent_of_Jeollabuk-do%2C_banner_hanging_on_a_building.jpg" target="_blank" rel="noopener">건물 앞 보도</a>)에서 잘라 펴고 색을 보정했어요. © 고려, Wikimedia Commons, <a href="https://creativecommons.org/licenses/by/4.0/deed.ko" target="_blank" rel="noopener">CC BY 4.0</a>.
+      그 밖의 재질, 하늘, 실내 사진: <a href="https://polyhaven.com" target="_blank" rel="noopener">Poly Haven</a>, <a href="https://ambientcg.com" target="_blank" rel="noopener">ambientCG</a> (CC0). 브루미: 브루미길 팀 캐릭터. 사람 모델: <a href="https://github.com/microsoft/Microsoft-Rocketbox" target="_blank" rel="noopener">Microsoft Rocketbox</a> (MIT, © Microsoft Corporation). 글꼴: Pretendard, IBM Plex Sans KR, Do Hyeon에서 쓰는 글자만 뽑았어요 (<a href="a/font/OFL.txt" target="_blank" rel="noopener">OFL 1.1</a>).
+    </details>
+  </footer>
+</main>
+
+<div class="hud" id="top" hidden>
+  <section id="task" aria-live="polite"><small id="t-step"></small><b id="t-title"></b><p id="t-tip"></p><div id="goal"><svg viewBox="0 0 24 24" id="g-arrow"><path d="M12 2 20 21l-8-4.500L4 21Z"/></svg><span id="g-text"></span></div></section>
+  <section id="sig"><h3 id="s-name"></h3>
+    <div class="row main"><span>버스 전용</span><div id="s-brt"></div><b id="s-brtn"></b></div>
+    <div class="row"><span>일반 차량</span><div id="s-gen"></div><b id="s-genn"></b></div>
+    <div class="row"><span id="s-l3">보행자</span><div id="s-ped"></div><b id="s-pedn"></b></div>
+  </section>
+</div>
+<button class="hud" id="b-back" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>뒤로</button>
+<section class="hud" id="info" hidden><b id="i-title"></b><p id="i-text"></p><div><button id="i-go">여기 서 보기</button><button id="i-next" class="soft">다음 장소</button></div></section>
+<div class="hud" id="act" hidden><button id="act-b"></button></div>
+<div class="hud" id="msg" role="alert" hidden><b id="m-title"></b><span id="m-text"></span></div>
+<div class="hud" id="help" hidden></div>
+<div class="hud" id="dash" hidden><b id="d-v">0</b><span>km/h<br>제한 50</span><span id="d-h" role="status"></span></div>
+<div class="hud" id="stick" hidden><i></i></div>
+<div class="hud" id="walkb"><button id="w-run"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6l6 6-6 6M12 6l6 6-6 6"/></svg>달리기</button><button id="w-fol"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7.500"/><path d="M12 1.500v5M12 17.500v5M1.500 12h5M17.500 12h5"/></svg>목표 보기</button></div>
+<div class="hud" id="pedals" hidden><button class="ln" id="p-l" aria-label="왼쪽 차로"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4l-8 8 8 8"/></svg></button><button class="ln" id="p-r" aria-label="오른쪽 차로"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4l8 8-8 8"/></svg></button><button id="p-b">브레이크</button><button class="go" id="p-g"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 13l7-7 7 7M5 20l7-7 7 7"/></svg>가속</button></div>
+<div class="hud" id="tools" hidden><div class="seg pc" role="group" aria-label="시간대"><button id="tm-day">낮</button><button id="tm-dusk">노을</button><button id="tm-night">밤</button></div><button id="b-n">가련광장</button><button id="b-s">운동장 네거리</button><button id="b-cam"><svg class="ph" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.500"/></svg>시점 바꾸기</button><button id="b-time" class="ph" aria-label="시간대 바꾸기"><svg viewBox="0 0 24 24" aria-hidden="true"><path id="tm-i" d=""/></svg></button><button id="b-home"><svg class="ph" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7M6.500 9.500V20h11V9.500"/></svg>처음으로</button></div>
+<div id="pins" hidden></div>
+<div id="tags" aria-hidden="true" hidden></div>
+<div class="hud" id="say" hidden><img src="a/brumi.webp" alt="브루미" width="46" height="46"><div><p id="say-t"></p><button id="say-b">목표 보기</button></div></div>
+<section id="share" role="dialog" aria-labelledby="sh-h" hidden><button id="sh-x" aria-label="닫기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6 18 18M18 6 6 18"/></svg></button><h2 id="sh-h">체험 공유하기</h2><img id="sh-img" alt="정류장에서 브루미와 BRT 버스를 찍은 초대 카드" hidden><p id="sh-p" role="status"></p><textarea id="sh-t" readonly rows="3" aria-label="초대 글" hidden></textarea><div class="btns"><button class="pri" id="sh-pic">한 번에 복사</button><button id="sh-copy">글과 링크만</button></div></section>
+<section id="end" hidden><h2 id="e-title"></h2><div class="score"><span><b id="e-time"></b>걸린 시간</span><span><b id="e-bad"></b>위반</span></div><ul id="e-list"></ul><div class="btns"><button class="pri" id="e-next"></button><button id="e-share">공유하기</button></div><div class="more"><button class="plain" id="e-again">다시 하기</button><button class="plain" id="e-home">처음으로</button></div></section>
+<div id="note"><span class="pc">전주시 조감도를 바탕으로 제작한 체험용 모형이에요. 실제 도로 안내나 공식 자료는 아니에요.</span><span class="ph">조감도 바탕 체험용 모형 · 공식 자료 아님</span></div>
+<div id="fade"></div>
+
+<script src="mill.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="shade.js"></script>
+<script src="unpack.js"></script>
+<script src="plan.js"></script>
+<script src="city.js"></script>
+<script src="look.js"></script>
+<script src="bus.js"></script>
+<script src="flow.js"></script>
+<script src="traffic.js"></script>
+<script src="people.js"></script>
+<script src="brumi.js"></script>
+<script src="play.js"></script>
+</body>
+</html>
