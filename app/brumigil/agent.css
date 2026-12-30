@@ -492,8 +492,10 @@ html.large .dep b,html.large .msr-t b{white-space:normal;overflow:visible}
 .next .go,.msb .go{display:grid;grid-template-columns:auto 1fr auto;gap:0 10px;align-items:center;padding:12px 14px}.next .go>b,.msb .go>b{grid-column:2;text-wrap:nowrap;white-space:nowrap}.next .go>small,.msb .go>small{grid-column:2;padding:0}.next .go>.ic,.msb .go>.ic{grid-row:1/3}.next .go .est,.msb .go .est{grid-column:3;grid-row:1/3}
 html.large .next .go>b,html.large .msb .go>b{white-space:normal}
 .next .hd .no{display:none}
-:root{--tab:calc(90px + env(safe-area-inset-bottom))}html.large{--tab:calc(96px + env(safe-area-inset-bottom))}
-.tabbar .ai i{width:52px;height:52px;margin:-14px 0 0}.tabbar .ai i .ic,.tabbar .ai i svg{width:27px;height:27px}.tabbar{border-radius:0}
+/* 아래 홈바: 높이를 90에서 60으로(3분의 2) 줄였어요. 누르는 자리는 홈바 높이를 다 써요. 가운데 단추는 올린 만큼 빼서 글씨 줄이 맞아요 (38 - 10 = 28) */
+:root{--tab:calc(60px + env(safe-area-inset-bottom))}html.large{--tab:calc(64px + env(safe-area-inset-bottom))}
+.tabbar{border-radius:0;padding-top:0;padding-bottom:env(safe-area-inset-bottom)}.tabbar a{align-content:center;gap:2px;line-height:1.3}.tabbar a i{width:52px;height:28px;border-radius:14px}.tabbar a i .ic,.tabbar a i svg{width:24px;height:24px}
+.tabbar .ai i{width:38px;height:38px;margin:-10px 0 0}.tabbar .ai i .ic,.tabbar .ai i svg{width:22px;height:22px}
 .lis .li{min-height:64px}.lis .li small{line-height:1.4}
 .hero .bar .pill,.hero .bar .bell{box-shadow:var(--e1)}
 
