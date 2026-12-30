@@ -1,4 +1,0 @@
-import { T, icon, esc, on } from '../lib/ui.js';
-import { C } from '../lib/store.js';
-export default { html: () => `<div class="wrap"><h2>${T('brt.videosTitle')}</h2><div class="grid3">${C.brt.videos.filter(v => /^[\w-]{11}$/.test(v.id)).map((v, i) => `<div class="video"><button data-act="play" data-id="${v.id}" aria-label="${esc(v.title)} 재생"><img src="https://i.ytimg.com/vi/${v.id}/hqdefault.jpg" alt="" loading="lazy"><span class="pl">${icon('player-play', 30)}</span></button><b>${T(`brt.videos.${i}.title`)}</b></div>`).join('')}</div><p class="dim">${T('brt.videosNote')}</p></div>` };
-on('play', b => { const f = document.createElement('iframe'); f.src = `https://www.youtube-nocookie.com/embed/${b.dataset.id}?autoplay=1`; f.allow = 'autoplay; fullscreen'; f.allowFullscreen = true; f.title = b.getAttribute('aria-label'); f.referrerPolicy = 'strict-origin-when-cross-origin'; b.replaceWith(f); });

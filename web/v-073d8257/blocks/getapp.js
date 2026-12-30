@@ -1,5 +1,0 @@
-import { T, icon } from '../lib/ui.js';
-import { qr } from '../lib/install.js';
-// 앱 설치 칸. 첫 화면에서는 한 줄로 짧게, QR로 들어오는 #app 화면에서는 크게 보여요
-const small = () => `<div class="wrap"><div class="card ga-s"><img src="img/app-192.png" alt="" width="64" height="64"><div><h2>${T('home.app.name')}</h2><p>${T('home.app.lead')}</p></div><button class="btn soft" data-act="install">${icon('download', 20)}${T('home.app.btn')}</button></div></div>`;
-export default { html: () => location.hash !== '#app' ? small() : `<div class="wrap"><div class="card ga"><div class="ga-t"><p class="ga-n"><img src="img/app-192.png" alt="" width="64" height="64"><b>${T('home.app.name')}</b></p><h2>${T('home.app.title')}</h2><p class="lead">${T('home.app.lead')}</p><div class="row"><button class="btn" data-act="install">${icon('download', 20)}${T('home.app.btn')}</button><a class="btn soft" href="../?v=app">${T('home.app.open')}</a></div></div>${qr()}<div class="ga-p" aria-hidden="true"><img src="img/app-home.webp" alt="" width="585" height="1200" loading="lazy"></div></div></div>` };

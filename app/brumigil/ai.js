@@ -145,7 +145,7 @@ function reply(q) {
     const opts = /시장/.test(q) ? [['모래내시장', '모래내시장 가려면 어디서 내려?'], ['남부시장', '남부시장 가려면 어떻게 가?'], ['다른 곳', '']] : /병원/.test(q) ? [['전북대병원', '전북대병원 가려면 어디서 내려?'], ['원대한방병원', '원대한방병원 가려면 어디서 내려?'], ['청담한방병원', '청담한방병원 가려면 어디서 내려?']] : /언제 와|언제 오/.test(q) ? [[myTag, '우리 정류장에 지금 오는 버스 뭐 있어?'], ['시청 가는 버스', '시청 가는 버스 언제 와?'], ['전북대 가는 버스', '전북대 쪽 가는 거 금방 와?']] : [[myTag, '내 정류장 어디로 바뀌어?'], ['시청', '시청 가려면 어디서 내려?'], ['한옥마을', '한옥마을 가려면 어떻게 가?']];
     out = bot(card('clarify', `<p>${/언제 와|언제 오/.test(q) ? '어느 쪽 버스를 기다리세요?' : '어디를 말씀하시는지 골라 주세요.'}</p>${chipsQ(opts.filter(o => o[1]))}`), A_SAY);
   }
-  if (!out) out = bot(card('none', `<p class="cap">다르게 한 번 더 말씀해 주시면 다시 찾아볼게요.</p>${chipsQ([['내 정류장', '내 정류장 어디로 바뀌어?'], ['공사 구간', '오늘 막힌 길 있어?'], ['타는 법', '길 가운데 정류장 어떻게 가?']])}`, { src: '전화 063-222-1000 (전주시)' }), A_SAY);
+  if (!out) out = bot(card('none', `<p class="cap">다르게 한 번 더 말씀해 주시면 다시 찾아볼게요.</p><p class="cap">사람이 다쳤거나 위급하면 먼저 <b>119</b>에 전화해 주세요.</p>${chipsQ([['내 정류장', '내 정류장 어디로 바뀌어?'], ['공사 구간', '오늘 막힌 길 있어?'], ['타는 법', '길 가운데 정류장 어떻게 가?']])}`, { src: '전화 063-222-1000 (전주시)' }), A_SAY);
   lastAnswer = out;
   return out;
 }
@@ -174,19 +174,21 @@ pages.ask = () => {
 };
 
 // ---------- 묻기: 생각 중 → 답 → (소리 켬이면) 읽어 주기 ----------
+let askN = 0;
 function ask(q) {
   q = q.trim(); if (!q) return;
   if ($('#q')) $('#q').value = '';
   if (location.hash !== '#ask') { pending = q; location.hash = '#ask'; return; }
-  chat.push(`<div class="me">${esc(q)}</div>`, `<div class="bot thinking"><span class="av"><img src="brumi-front.webp" alt=""></span><div class="bb">${thinker()}</div></div>`);
+  const mark = `data-k="${++askN}"`; // 답을 기다리는 동안 또 물어도 제자리에 들어가게 표시해 둬요
+  chat.push(`<div class="me">${esc(q)}</div>`, `<div class="bot thinking" ${mark}><span class="av"><img src="brumi-front.webp" alt=""></span><div class="bb">${thinker()}</div></div>`);
   render(true);
   const st = $('#ask-status'); if (st) st.textContent = '';
   setTimeout(async () => {
     let a; try { a = await answer(q); } catch (e) { console.error(e); }
-    chat.pop(); chat.push(restyleHtml(a || reply(q)));
+    const at = chat.findIndex(h => h.includes(mark)); if (at < 0) return; chat[at] = restyleHtml(a || reply(q));
     if (location.hash !== '#ask') return; render(true);
     if (S.sound) speak([...document.querySelectorAll('#chat .bot')].pop());
-  }, matchMedia('(prefers-reduced-motion: reduce)').matches ? 150 : 1500); // 생각하는 모습이 한 번은 보이게
+  }, matchMedia('(prefers-reduced-motion: reduce)').matches || isSos(plain(q)) ? 150 : 1500); // 생각하는 모습이 한 번은 보이게. 위급한 말에는 바로 답해요
 }
 function speak(el) {
   if (!el) return;

@@ -1,0 +1,23 @@
+/* 그림자는 한 가지예요. 카드는 옅은 선만 두르고, 그림자는 다른 것 위에 실제로 떠 있는 부품(말풍선, 지도 위 단추, 창)에만 써요.
+   초록빛 번짐은 눈이 피로하다는 의견에 따라 모두 뺐어요 (2026-12-29). 세기는 아래 --glow-on 한 줄에서 바꿔요 */
+:root{--glow:none;--glow-btn:none;--glow-my:none;--glow-on:0 calc(2*var(--u)) calc(10*var(--u)) rgba(29,37,34,.1);--edge:var(--line)}
+/* 카드: 옅은 선만 */
+.card,.links a,.fold,.chg,.troom:not(:empty),.qm a,.wrap>.tiles .tile{border-color:var(--edge);box-shadow:var(--glow)}
+.steps li{border-top-color:var(--edge);border-right-color:var(--edge);border-bottom-color:var(--edge);box-shadow:var(--glow)}
+.rd,.video button,.mm .mapbox{box-shadow:var(--glow)}
+.wrap>.tiles .tile.my{border-color:var(--my);box-shadow:var(--glow-my)}
+/* 주 단추와 고른 단추 */
+.btn:not(.soft,.plain,.my,.danger,:disabled),.chip[aria-pressed=true],.seg [aria-pressed=true]{box-shadow:var(--glow-btn)}.tools .btn.btn,.msg .btn.btn{box-shadow:none}
+/* 지도 위에 뜬 것 */
+.leg,.secbar button,.lays>.chip,.tabs button[aria-pressed=true],.bub{box-shadow:var(--glow-on)}.mcard,.chatbox{box-shadow:0 calc(4*var(--u)) calc(24*var(--u)) rgba(29,37,34,.14)}
+@media(hover:hover){.links a:hover,.qm a:hover,.wrap>.tiles .tile:hover,.card.go:hover{border-color:rgba(10,85,64,.34);filter:none}}
+@media(prefers-reduced-motion:no-preference){.qm a,.links a,.tiles .tile{transition:box-shadow .3s,border-color .3s,transform .3s var(--spring)}.qm a:active,.links a:active,.tiles .tile:active{transform:scale(.96);transition-duration:.12s}}
+@media(hover:hover) and (prefers-reduced-motion:no-preference){.qm a:hover,.links a:hover,.wrap>.tiles .tile:hover{transform:translateY(calc(-2*var(--u)))}}
+@media(max-width:860px){.lays{padding-bottom:calc(20*var(--u))}}
+/* 움직임: 곡선(--spring)과 떠오르기는 lib/motion.js에서 정해요 */
+@media screen and (prefers-reduced-motion:no-preference){.hide-rise{opacity:0}.bar i{transform-origin:0 50%}
+.btn,.chip,.goapp,.seg button,.tabs button,.menu,.brumi img{transition:transform .3s var(--spring),background-color .25s,color .25s,box-shadow .3s}.btn:not(:disabled):active,.chip:active,.goapp:active,.seg button:active,.tabs button:active,.brumi:active img{transform:scale(.97);transition-duration:.12s}
+.fold summary .ic{transition:transform .3s var(--spring)}.fold[open]>div,#nav.open{animation:drop .6s var(--spring) both}@keyframes drop{from{opacity:0;transform:translateY(calc(-10*var(--u)))}}
+.dlg[open],.mcard:not([hidden]){animation:lift .6s var(--spring) both}@keyframes lift{from{opacity:0;transform:translateY(calc(18*var(--u))) scale(.97)}}
+.kinds span{transition:background-color .25s,border-color .25s,transform .3s var(--spring)}.kinds :checked+span .ic{animation:nod .6s var(--spring)}@keyframes nod{from{transform:scale(.6)}}}
+@media(hover:hover) and (prefers-reduced-motion:no-preference){.brumi:hover img{transform:translateY(calc(-3*var(--u)))}.more .ic,.bn-go .ic{transition:transform .5s var(--spring)}.more:hover .ic,.bn:hover .bn-go .ic{transform:translateX(calc(5*var(--u)))}}
