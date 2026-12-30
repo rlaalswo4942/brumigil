@@ -3,6 +3,8 @@
 <head>
 <meta name="robots" content="noindex">
 <meta charset="utf-8">
+<!-- 허락한 곳의 코드만 돌아요. 안드로이드 앱(MainActivity.java)의 CSP와 같은 글이에요. 새 바깥 주소를 쓰면 거기와 serve.mjs도 같이 고쳐요 -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; img-src 'self' data: blob: https://tile.openstreetmap.org; media-src 'self' blob:; connect-src 'self' https://fqgslikgqdwyzgdmsizu.supabase.co; font-src 'self' data: https://cdn.jsdelivr.net; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="text-scale" content="scale"><!-- 크롬이 휴대폰 글자 크기를 알려 주게 해요 (app.js의 phoneText) -->
 <meta name="theme-color" content="#0A5540">

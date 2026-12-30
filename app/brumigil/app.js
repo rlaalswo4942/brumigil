@@ -188,7 +188,7 @@ pages.ask = () => {
 // 지도 안내 창: [접어도 보이는 것, 올리면 보이는 것]
 const mapInfo = {
   now: () => { if (!DET) return ['<p class="lead2">지도를 불러오고 있어요</p>', '']; const secs = DET.sections.map((_, i) => secInfo(i)), know = secs.some(s => s.kmh), ask = T.as === 'car' ? '어디로 운전하세요?' : '버스로 어디 가세요?'; // 막힘을 모르면 모른다고 적지 않고 어디 가는지부터 물어요
-    return [`${asSeg()}<div class="row"><p class="lead2 grow">${esc(know ? AG.roadAdvice(secs, T.as === 'car').text : ask)}</p><button class="ref" data-act="relook" aria-label="다시 확인">${ico('refresh', 's')}</button></div>${know ? secStrip(secs) : `<p class="cap">${RD.busy ? '길이 막히는지 확인하고 있어요' : noBusHour() ? '막힘은 버스가 다니는 시간에 색으로 보여요' : '지금은 막힘 정보를 받지 못했어요'}</p>`}`,
+    return [`${asSeg()}<div class="row"><p class="lead2 grow">${esc(know ? AG.roadAdvice(secs, T.as === 'car').text : ask)}</p><button class="ref" data-act="relook" aria-label="다시 확인">${ico('refresh', 's')}</button></div>${know ? secStrip(secs) : `<p class="cap">${RD.busy || !RD.t ? '길이 막히는지 확인하고 있어요' : noBusHour() ? '막힘은 버스가 다니는 시간에 색으로 보여요' : '지금은 막힘 정보를 받지 못했어요'}</p>`}`,
       `${know ? `<h3 class="h3">${ask}</h3>` : ''}<div class="chips">${QUICK.map(q => `<button class="chip" data-act="mapgo" data-q="${q}">${q}</button>`).join('')}</div><p class="cap">${know ? `버스 속도로 본 추정${RD.t ? ' · ' + clockOf(RD.t) : ''}<br>` : ''}지도를 크게 보고 회색 점을 누르면 오는 버스가 나와요.</p>`]; },
   work: () => [`<div class="row"><p class="lead2 grow">정류장 공사 중이에요</p><span class="cap">${checked} 확인</span></div>
       <div class="sbar5" role="img" aria-label="5단계 중 3단계 정류장 공사 진행 중">${STAGE.map((_, i) => `<i class="${i < NOW ? 'd' : i === NOW ? 'n' : ''}"></i>`).join('')}</div>
