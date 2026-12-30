@@ -60,8 +60,9 @@ function placeOf(text) {
 // ---------- 길 살펴보기 ----------
 let T = { from: '', to: '', as: 'bus', busy: 0, res: null, err: '' };
 // 출발·도착을 받아 살펴보고 판단까지. on(단계)로 진행을 알림
-async function lookTrip(A, B, on = () => {}) {
+async function lookTrip(A, B, on = () => {}, when = null) {
   if (!CITY) await cityWait(4000);
+  if (when) return CITY ? cityTrip(A, B, when) : null; // 앞으로의 실시간과 막힘은 몰라서 시간표로만 찾아요
   if (A.city != null || B.city != null) { on(2); return cityTrip(A, B); }
   const a = Math.min(A.m, B.m), b = Math.max(A.m, B.m), dir = B.m > A.m ? 'down' : 'up';
   const onRoad = b - a > 200 && Math.min(A.off, B.off) < 1500, idx = onRoad ? DET.sections.map((_, i) => i).filter(i => DET.sections[i].m1 > a + 100 && DET.sections[i].m0 < b - 100) : [];
@@ -79,9 +80,10 @@ async function lookTrip(A, B, on = () => {}) {
   const base = A.walk ?? (A.mine ? AG.rules.walkMin : 2), boards = A.ids.map(id => ({ id, walk: base }));
   if (A.off < 500) for (const x of D.axis) { const d = Math.abs(x[0] - A.m); if (d <= 600 && !A.ids.includes(x[4])) boards.push({ id: x[4], walk: Math.round(base + d / 67), near: true }); }
   const dests = [...new Set([...B.ids, ...(B.off < 400 ? D.axis.filter(x => Math.abs(x[0] - B.m) <= 300).map(x => x[4]) : [])])].filter(id => !A.ids.includes(id));
-  let q = { D, boards, dests, now: nowMin(), deps: r => depsFor(r), kmh }, f = AG.tripOptions(q), tomorrow = false;
+  const no = skipNo, gone = r => no && sameNo(r.no, no); // "337번 말고"
+  let q = { D, boards, dests, now: nowMin(), deps: r => gone(r) ? [] : depsFor(r), kmh }, f = AG.tripOptions(q), tomorrow = false;
   if (!f.opts.length) { // 오늘 버스가 끝났으면 내일 요일의 시간표로 첫차를 찾아요. 지금 막힘은 내일과 상관없어서 빼요
-    const d = new Date(); d.setDate(d.getDate() + 1); q = { ...q, now: 0, deps: r => depsFor(r, dayType(d)), kmh: null }; f = AG.tripOptions(q); tomorrow = f.opts.length > 0;
+    const d = new Date(); d.setDate(d.getDate() + 1); q = { ...q, now: 0, deps: r => gone(r) ? [] : depsFor(r, dayType(d)), kmh: null }; f = AG.tripOptions(q); tomorrow = f.opts.length > 0;
   }
   const own = f.bus?.near ? AG.whereToBoard({ ...q, boards: boards.filter(x => !x.near) }) : null;
   const slowMin = kmh && !tomorrow ? Math.max(0, Math.round((b - a) / 1000 * 60 * (1 / Math.min(kmh, AG.rules.baseKmh) - 1 / AG.rules.baseKmh))) : null;
@@ -91,7 +93,7 @@ async function lookTrip(A, B, on = () => {}) {
 function optPick(r, i) { const o = r.opts[i] || null; return Object.assign(r, { sel: i, bus: o && !o.no2 && !r.city ? o : null, tr: o?.no2 ? o : null }); }
 const span = (a, b) => Math.max(1, Math.floor(b) - Math.floor(a)); // 화면에 보이는 시각끼리 뺀 값
 const optMin = o => span(o.at - (o.walk || 0), o.get);
-const dayOf = r => r.tomorrow ? '내일 ' : '';
+const dayOf = r => r.when ? r.when.next ? '다음 날 ' : r.when.day === '오늘' ? '' : esc(r.when.day) + ' ' : r.tomorrow ? '내일 ' : '';
 const optList = r => r.opts.length < 2 ? '' : `<h3 class="h3">다른 버스</h3><div class="opts">${r.opts.map((o, i) => i === r.sel ? '' : `<button type="button" class="rr" data-act="optsel" data-i="${i}">${ride(o.no, nameOf(o.id), dayOf(r) + rideLine(o), optMin(o))}</button>`).join('')}</div>`;
 // 지도에서 찾은 뒤: 상자 바로 아래에서 버스·운전을 골라요
 const tripModes = () => `<div class="mchips" role="group" aria-label="무엇으로 가세요?">${[['bus', '버스', 'bus'], ['car', '운전', 'road']].map(([k, l, i]) => `<button type="button" data-act="tripas" data-k="${k}" aria-pressed="${T.as === k}">${ico(i, 's')}${l}${k === 'bus' && T.res?.opts[0] ? ` ${optMin(T.res.opts[T.res.sel])}분` : ''}</button>`).join('')}</div>`;
@@ -105,6 +107,7 @@ function viaOf(r) {
 }
 const clockOf = ms => fmt(new Date(ms).getHours() * 60 + new Date(ms).getMinutes());
 function roadLine(r) { // 막힘 한마디
+  if (r.when) return '그때 길이 막힐지는 미리 알 수 없어요';
   if (!r.onRoad) return '기린대로를 지나지 않는 길이라 막히는지 확인할 수 없어요';
   return AG.roadAdvice(r.secs, false).text;
 }
@@ -129,7 +132,7 @@ function lastTime(o, r) {
 function rideMain(o, r) {
   const ld = lastTime(o, r), day = dayOf(r);
   const said = o.no2 ? trText({ tr: o }) : talk('board', { stop: nameOf(o.id) + (o.near ? '(옆 정류장)' : ''), bus: o.no });
-  return `${r.tomorrow ? '<p class="sub">오늘 버스는 끝났어요. <b>내일 첫차</b>예요.</p>' : ''}<div class="ride"><p class="sr">${esc(said)}. ${say(o.get)}쯤 도착해요.</p><div aria-hidden="true">
+  return `${r.when ? r.when.next ? `<p class="sub">${r.when.edge ? '막차는 이미 떠났어요' : '그때는 버스가 끝나요'}. <b>다음 날 첫차</b>예요.</p>` : r.when.edge ? `<p><b>${esc(r.when.day)} ${r.when.straight ? '갈아타지 않는 ' : ''}${r.when.edge}예요.</b></p>` : `<p><b>${esc(r.when.label)}에 나서면 이렇게 가요.</b></p>` : r.tomorrow ? '<p class="sub">오늘 버스는 끝났어요. <b>내일 첫차</b>예요.</p>' : ''}<div class="ride${r.when ? ' mt' : ''}"><p class="sr">${esc(said)}. ${say(o.get)}쯤 도착해요.</p><div aria-hidden="true">
     <div class="rr">${o.no2 ? ride(o.no, nameOf(o.id), `${day}${hs(o.at)} 타기`, optMin(o)) : ride(o.no, nameOf(o.id), day + rideLine(o), optMin(o))}</div>
     ${o.no2 ? `<div class="rr nx">${ride(o.no2, nameOf(o.via), `${hs(o.at2)} 갈아타고 ${hs(o.get)} 도착`)}</div>` : ''}</div>
     ${o.off && (o.off !== r.B.name || o.last) ? `<p class="sub">${esc(o.off)}에서 내려요${o.last ? ` · 걸어서 ${o.last}분` : ''}</p>` : ''}${r.foot ? `<p class="sub">처음부터 걸어가도 약 ${r.foot}분이에요</p>` : ''}
@@ -226,45 +229,51 @@ async function goTo(q) {
 }
 function goCard(A, B, r) {
   const link = askTrip({ from: A.mine ? '' : A.name, to: B.name, as: 'bus', busy: 0, res: r, err: '' }), o = r.opts[r.sel], n = findPlace(B.name), after = n && !n.transfer && !n.guess ? [['개통하면', `길 가운데 ${n.n}번 정류장에서 내려요 (추정)`]] : [];
-  return bot(card('dest', `<p class="cap">${esc(A.name)} → ${esc(B.name)}</p>${o ? rideMain(o, r) + (after.length ? kv(after) : '') : `<p>${esc(talk('nobus'))}</p>`}`, { src: `전주시 시간표로 계산한 추정 · ${clockOf(r.t)}` }), `<a href="#trip" ${link}>${ico('map', 's')}지도로 자세히</a>${A_SAY}`);
+  return bot(card('dest', `<p class="cap">${esc(A.name)} → ${esc(B.name)}</p>${o ? rideMain(o, r) + (after.length && !r.when ? kv(after) : '') + (r.when ? whenNote(r.when) : '') : `<p>${esc(r.when?.only ? `${r.when.only}번은 여기서 ${B.name}까지 바로 가지 않아요.` : talk('nobus'))}</p>`}`, { src: r.when ? WHEN_SRC(r.when) : `전주시 시간표로 계산한 추정 · ${clockOf(r.t)}` }), `<a href="#trip" ${link}>${ico('map', 's')}지도로 자세히</a>${A_SAY}`);
 }
 // "우리 집 가려면 뭐 타?": 집은 등록한 내 정류장으로 봐요. 출발은 지금 계신 곳이에요
 const HOME_Q = /((^|[\s,.])(우리 ?|저희 ?)?집|(^|[\s,.])(내|우리|등록한) ?정류장)(에|으로|까지)? ?(가려|가는|가야|가고|가자|갈|돌아가)/;
 const noHome = t => /(^|\s)집$/.test(t.trim()) && !favOwn(); // 등록한 곳이 없으면 집이 어디인지 몰라요
-async function homeAnswer(q) {
+async function homeAnswer(q, when) {
   if (!favOwn()) return bot(card('dest', `<p><b>내 정류장을 아직 등록하지 않으셔서 어디로 가실지 몰라요.</b></p><p class="cap">한 번 등록해 두시면 어디서든 가는 버스를 찾아 드려요. "시청 가는 버스"처럼 물어보셔도 돼요.</p>`), A_MAP('#mystop', '내 정류장 등록하기') + A_SAY);
   if (ROAD_Q.test(q)) return null;
   const p = q.split('에서'), A = p.length > 1 ? placeOf(p[0]) : await basePlace(), B = myPlace(); if (!A || !B) return null;
   if (A.mine) return needHere(q); // 위치를 못 받았는데 집 근처라고 말하지 않아요
   if (A.name === B.name) return bot(card('dest', `<p>지금 가까운 정류장이 바로 내 정류장, <b>${esc(B.name)}</b>${(B.name.charCodeAt(B.name.length - 1) - 0xAC00) % 28 ? '이에요' : '예요'}.</p>`), A_MAP('#mystop', '정류장 보기') + A_SAY);
-  return goCard(A, B, hereTrip(A, await lookTrip(A, B)));
+  return goTrip(A, B, when);
+}
+async function goTrip(A, B, when) { // 길을 찾아 카드로
+  const r = await lookTrip(A, B, undefined, when); return r ? goCard(A, B, hereTrip(A, r)) : null;
 }
 // 답에 나온 길은 그 답의 '지도로 보기'를 누를 때 지도에 올려요. 답을 기다리다 다른 화면에서 적은 출발·도착은 덮지 않아요
 const askTrips = [];
 const askTrip = t => { if (location.hash === '#ask') { T = { ...t, res: t.res && { ...t.res } }; MV = null; mapMode = 'now'; } return `data-trip="${askTrips.push(t) - 1}"`; };
 document.addEventListener('click', e => { const t = askTrips[e.target.closest('[data-trip]')?.dataset.trip]; if (t) { T = { ...t, res: t.res && { ...t.res } }; MV = null; mapMode = 'now'; } }, true); // 지도에서 다른 버스를 골라도 답에 적힌 버스는 그대로 있어요
-async function askAgent(q) {
+async function askAgent(q, when = null) { // when: 때를 정한 질문 (when.js). q에는 때를 뺀 말이 와요
   if (!D) return null;
   const t = AG.parseArrive(q);
   if (t) return agAsk(t);
-  const home = HOME_Q.test(q) && await homeAnswer(q); if (home) return home;
+  const home = HOME_Q.test(q) && await homeAnswer(q, when); if (home) return home;
   const go = await goTo(q);
-  if (go) { const ft = fromTo(q), A = ft ? ft[0] : await basePlace(), B = ft ? ft[1] : go; if (A && A.name !== B.name) { return goCard(A, B, hereTrip(A, await lookTrip(A, B))); } }
+  if (go) { const ft = fromTo(q), A = ft ? ft[0] : await basePlace(), B = ft ? ft[1] : go; if (A && A.name !== B.name) return goTrip(A, B, when); }
   const ft = !ROAD_Q.test(q) && fromTo(q);
   if (intent(q) === 'dest' && !ft) await findHere();
   if (!(ROAD_Q.test(q) || ft || (baseCity() && intent(q) === 'dest')) || intent(q) === 'report') return null; // 내 정류장이 기린대로 밖이면 '어디서 내려?'도 전주 전체에서 찾아요
   const as = CAR_Q.test(q) ? 'car' : 'bus', p = q.split('에서'), hasFrom = p.length > 1;
   const B = ft ? ft[1] : placeOf(clean(hasFrom ? p.slice(1).join(' ') : q)), A = ft ? ft[0] : hasFrom ? placeOf(p[0]) : B && await basePlace();
   if (B && A && A.name !== B.name) {
-    const r = hereTrip(A, await lookTrip(A, B)), link = askTrip({ from: A.mine ? '' : A.name, to: B.name, as, busy: 0, res: r, err: '' });
-    return bot(card('road', `<p class="cap">${esc(A.name)} → ${esc(B.name)}</p>${as === 'car' || ROAD_Q.test(q) ? `<p><b>${esc(roadLine(r))}.</b></p>` : ''}${as === 'car' ? (r.onRoad ? `${secStrip(r.secs)}${carShort(r)}` : '') : r.opts[r.sel] ? rideMain(r.opts[r.sel], r) : `<p>${esc(talk('nobus'))}</p>`}${r.part && !r.city ? '<p class="cap mt">기린대로 밖 길은 확인하지 못했어요.</p>' : ''}`, { src: `${r.city ? '전주시 시간표로 계산한 추정' : ROAD_SRC} · ${clockOf(r.t)}` }), `<a href="#trip" ${link}>${ico('map', 's')}지도로 자세히</a>${A_SAY}`);
+    const got = await lookTrip(A, B, undefined, when); if (!got) return null; when = got.when;
+    const r = hereTrip(A, got), link = askTrip({ from: A.mine ? '' : A.name, to: B.name, as, busy: 0, res: r, err: '' });
+    return bot(card(when ? 'dest' : 'road', `<p class="cap">${esc(A.name)} → ${esc(B.name)}</p>${as === 'car' || ROAD_Q.test(q) ? `<p><b>${esc(roadLine(r))}.</b></p>` : ''}${as === 'car' ? (r.onRoad ? `${secStrip(r.secs)}${carShort(r)}` : '') : r.opts[r.sel] ? rideMain(r.opts[r.sel], r) : `<p>${esc(talk('nobus'))}</p>`}${r.part && !r.city ? '<p class="cap mt">기린대로 밖 길은 확인하지 못했어요.</p>' : ''}${when ? whenNote(when) : ''}`, { src: when ? WHEN_SRC(when) : `${r.city ? '전주시 시간표로 계산한 추정' : ROAD_SRC} · ${clockOf(r.t)}` }), `<a href="#trip" ${link}>${ico('map', 's')}지도로 자세히</a>${A_SAY}`);
   }
+  if (when) return ROAD_Q.test(q) ? whenRoad(when) : null;
   await roadLook(); const secs = DET.sections.map((_, i) => secInfo(i));
   return bot(card('road', `<p><b>${esc(AG.roadAdvice(secs, as === 'car').text)}.</b></p>${secStrip(secs)}`, { src: ROAD_SRC }), `<a href="#trip">${ico('route', 's')}출발·도착 넣기</a>${A_SAY}`);
 }
 const carShort = r => { const ad = AG.roadAdvice(r.secs, true); return ad.sec ? `<p class="ok mt">${esc(talk('detour', { road: ad.sec.roads[0] }))} (후보)</p>` : ''; };
 // "9시까지 전북대 가야 해" 한마디로 출근 알림 켜기
 async function agAsk(t) {
+  if (t.once) return bot(card('alert', '<p><b>하루만 울리는 알림은 아직 없어요.</b></p><p class="cap">"내일 아침 8시에 시청 가는 버스"처럼 나설 때를 말씀하시면 그때 길을 찾아 드려요. 평일마다 울리는 알림은 "9시까지 전북대 가야 해"라고 말씀해 주세요.</p>'), A_SAY);
   const p = t.rest.split('에서'), A = p.length > 1 && !noHome(p[0]) ? placeOf(p[0]) : favOwn() && !HOME_Q.test(t.rest) ? myPlace() : await basePlace(), B = placeOf(clean(p.at(-1)) || p.at(-1)); // 날마다 울리는 알림이라 등록한 내 정류장에서 출발해요. 등록한 곳이 없을 때만 지금 계신 곳
   const no = m => bot(card('alert', `<p><b>${esc(m)}.</b></p>`), `<button data-act="agset">${ico('settings', 's')}직접 고르기</button>`);
   if (!B || !A) return no('어디로 가는지 다시 말해 주세요');
@@ -399,7 +408,7 @@ document.addEventListener('submit', e => {
 setInterval(async () => {
   if (document.hidden || !['#map', '#trip'].includes(location.hash) || T.busy) return;
   const t0 = RD.t;
-  if (T.res) { if (Date.now() - T.res.t > 300000) { const r = T.res, n = await lookTrip(r.A, r.B); if (T.res === r) T.res = n; } }
+  if (T.res) { if (!T.res.when && Date.now() - T.res.t > 300000) { const r = T.res, n = await lookTrip(r.A, r.B); if (T.res === r) T.res = n; } }
   else if (location.hash === '#map' && mapMode === 'now') await roadLook();
   if (RD.t !== t0 && document.activeElement?.tagName !== 'INPUT') render(true);
 }, 20000);

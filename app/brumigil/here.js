@@ -32,7 +32,7 @@ const basePlace = async () => { await findHere(); return HERE ? herePlace() : my
 // 걸어가는 동안 지나갈 버스는 빼요. 정류장에 거의 다 왔으면 그대로, 탈 수 있는 버스가 없으면 전부 보여 줘요
 const hereCan = l => { if (!HERE) return l; const c = l.filter(x => x.m >= (HERE.m < 40 ? 0 : HERE.walk)); return c.length ? c : l; };
 // 가는 길: 가장 가까운 정류장에서 타는 버스를 먼저 골라요. 15분 넘게 늦어지면 옆 정류장이 나아요
-const hereTrip = (A, r) => { const i = A.here ? r.opts.findIndex(o => !o.near && o.get <= r.opts[0].get + 15) : 0; return i > 0 ? optPick(r, i) : r; };
+const hereTrip = (A, r) => { const i = A.here && !r.when?.edge ? r.opts.findIndex(o => !o.near && o.get <= r.opts[0].get + 15) : 0; return i > 0 ? optPick(r, i) : r; };
 // 버스 시각을 묻는 말이면 그 정류장의 실시간도 먼저 받아요. 5초 안에 못 받으면 시간표로 답해요
 async function hereLive() {
   if (!HERE) return;

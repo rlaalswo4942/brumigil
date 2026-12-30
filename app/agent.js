@@ -32,8 +32,48 @@ function parseArrive(text) {
   if (/오후|저녁|밤/.test(m[1] || '') && h < 12) h += 12;
   else if (/오전|아침/.test(m[1] || '')) h %= 12;
   else if (!m[1] && h >= 1 && h <= 5) h += 12; // "2시까지"는 오후로 봄
-  return { arrive: fmt(h * 60 + n), rest: text.replace(m[0], ' ').trim() };
+  const rest = text.replace(m[0], ' ').trim(), d = DAYS.exec(' ' + rest); return { arrive: fmt(h * 60 + n), rest, once: !!d && d[1] !== '평일' }; // once: "토요일 9시까지"처럼 하루만 말한 것. 알림은 평일마다 울려요
 }
+// "내일 아침 8시에 시청 가는 버스" → { date, day, label, rest: '시청 가는 버스' }. 때를 정한 말이 아니면 null
+//   timed: 시각을 말했는지. false면 날만 말한 것. guess: '아침'처럼 시각 없이 말해서 우리가 고른 때. past: 오늘 이미 지난 때
+const HOURN = ['한', '두', '세', '네', '다섯', '여섯', '일곱', '여덟', '아홉', '열', '열한', '열두'], WEEK = '일월화수목금토';
+const DAYS = /(?:^|[\s,.])(오늘|내일 ?모레|내일|낼(?=\s)|모레|평일|공휴일|휴일|(이번 ?주 ?|다음 ?주 ?|담주 ?|다음 (?=주말))?(?:([월화수목금토일])요일|주말)|(\d{1,2})월 ?(\d{1,2})일)(?:에는|에도|에|은|는|날)?(?=[\s,.?!]|새벽|아침|오전|점심|낮|오후|저녁|밤|막차|첫차|$)/;
+const PART = '새벽|아침|오전|점심|낮|오후|저녁|밤', CLOCK = new RegExp(`(?:(${PART})에? ?|[\\s,.])(\\d{1,2}|열한|열두|열|한|두|세|네|다섯|여섯|일곱|여덟|아홉)(?: ?시(?![간내외장청])(?: ?(반)| ?(\\d{1,2}|[이삼사오]?십[일이삼사오육칠팔구]?|오) ?분)?|:(\\d{2}))(?: ?(?:쯤|경|정도|이후|넘어서?|지나서?))?(?:에는|에도|에|엔)?`);
+const VAGUE = new RegExp(`(?:^|[\\s,.]|요일|오늘|내일)(${PART})(?:에는|에도|에|때)?(?=[\\s,.?!]|$)`), VAGUE_AT = { 새벽: 5, 아침: 8, 오전: 10, 점심: 12, 낮: 12, 오후: 14, 저녁: 18, 밤: 21 };
+const sinoMin = s => { const D = ' 일이삼사오육칠팔구', [a, b] = s.includes('십') ? s.split('십') : ['', s]; return (s.includes('십') ? (a ? D.indexOf(a) : 1) * 10 : 0) + (b ? D.indexOf(b) : 0); }; // '사십오' → 45
+// off(날): 평일 시간표로 다니지 않는 날인지. 앱은 공휴일도 알려 줘요
+function parseWhen(text, now = new Date(), off = d => [0, 6].includes(d.getDay())) {
+  let s = ' ' + String(text).replace(/\s+/g, ' ').trim(); if (/어제|그저께|아까|방금|지난 ?(주|번)|(시|분|반|\d) ?까지|[시분] ?(전에|이전|전(?=[\s?!.]|$))/.test(s)) return null;
+  const d = DAYS.exec(s); if (d) s = s.replace(d[0], ' ');
+  const c = CLOCK.exec(s), v = !c && VAGUE.exec(s); if (c) s = s.replace(c[0], ' '); else if (v) s = s.replace(v[0], ' ');
+  if (!c && !v && (!d || d[1] === '오늘')) return null;
+  const at = (n, h = 0, m = 0) => new Date(now.getFullYear(), now.getMonth(), now.getDate() + n, h, m), dow = now.getDay(); let n = 0, again = 0; // again: 오늘 지났으면 며칠 뒤로 미루는지
+  if (/모레/.test(d?.[1] || '')) n = 2; else if (/^(내일|낼)$/.test(d?.[1] || '')) n = 1;
+  else if (d?.[1] === '평일') { while (off(at(n))) n++; } else if (/휴일$/.test(d?.[1] || '')) { n = (7 - dow) % 7; again = 7; } // 휴일 시간표는 일요일과 같아요
+  else if (d?.[4]) { const y = now.getFullYear(), x = [y, y + 1].map(y => new Date(y, d[4] - 1, +d[5])).find(x => x >= at(0)); if (!x || x.getDate() !== +d[5] || x.getMonth() !== d[4] - 1) return { bad: `${d[4]}월 ${d[5]}일`, rest: s.trim() }; n = Math.round((x - at(0)) / 864e5); }
+  else if (d && d[1] !== '오늘') { const w = d[3] ? WEEK.indexOf(d[3]) : 6; if (/다음|담주/.test(d[2] || '')) n = (8 - (dow || 7)) + (w || 7) - 1; else { n = (w - dow + 7) % 7; again = 7; } }
+  let h = null, m = 0, past = false;
+  if (c) {
+    h = /\d/.test(c[2]) ? +c[2] : HOURN.indexOf(c[2]) + 1; m = c[3] ? 30 : /^\D/.test(c[4] || '') ? sinoMin(c[4]) : +(c[4] || c[5] || 0); if (h > 24 || m > 59) return null; const p = c[1];
+    if (p === '밤') h = h === 12 ? 24 : h < 5 ? h + 24 : h < 12 ? h + 12 : h; else if (/오후|저녁/.test(p || '')) h = h < 12 ? h + 12 : h; else if (/낮|점심/.test(p || '')) h = h < 6 ? h + 12 : h; else if (p) h = h === 12 ? 0 : h;
+    else if (h < 13 && n === 0) h = [h % 12, h % 12 + 12].find(x => x >= 5 && at(0, x, m) >= now) ?? (d ? h < 6 ? h + 12 : h : h); // 오늘이면 앞으로 올 때
+    else if (h && h < 6) h += 12; // '내일 3시'는 오후로 봐요
+  } else if (v) { h = VAGUE_AT[v[1]]; if (n === 0 && at(0, h) < now && now - at(0, h) < 3 * 36e5) { h = now.getHours(); m = now.getMinutes(); } } // 지금이 그때면 지금부터
+  if (h != null && n === 0 && at(0, h, m) < at(0, now.getHours(), now.getMinutes())) { if (d?.[1] === '오늘' || d?.[4]) past = true; else { n = again || 1; if (d?.[1] === '평일') while (off(at(n))) n++; if (c && !c[1] && h < 6) h += 12; } }
+  const date = at(n, h ?? 0, m), gap = Math.round((new Date(date.getFullYear(), date.getMonth(), date.getDate()) - at(0)) / 864e5), w = WEEK[date.getDay()];
+  const day = gap === 0 ? '오늘' : gap === 1 ? `내일(${w})` : `${date.getMonth() + 1}월 ${date.getDate()}일(${w})`;
+  return { date, day, label: h == null ? day : `${day} ${say(date.getHours() * 60 + m)}`, min: date.getHours() * 60 + m, timed: h != null, guess: v ? v[1] : '', past, rest: s.replace(/\s+/g, ' ').replace(/^[\s,.]+/, '').trim() };
+}
+// "병무청 말고 시청 가는 버스" → 뺀다고 한 말을 지우고 나머지로 답해요. { q: 남은 말, not: 뺀 말 }, 그런 말이 아니면 null
+// 웹(web/lib/ask.js)도 똑같은 글을 써요. 한쪽을 고치면 다른 쪽도 고쳐 주세요 (다르면 시험이 떨어져요)
+const notThis = q => {
+  const m = /^(.*\S)\s*(말고|말구|아니라|아니고|빼고|됐고)(?![도는])요?[\s,.]*(.*)$/.exec(q); if (!m || (m[2] === '됐고' && !/[은는]$/.test(m[1])) || /갈아타|환승|알림|알람|안내/.test(m[1]) || /^(반대|맞은|건너|옆)/.test(m[3])) return null; // '갈아타지 말고'는 곳이 아니라 조건이고, '시청 맞은편 말고 반대쪽'은 여전히 시청 이야기예요
+  if (!/[가-힣a-z0-9]/i.test(m[3])) { // "한옥마을 가는 버스, 시청 말고"처럼 뒤에서 뺄 때
+    const l = /^(.*\S)\s*[,.?!]\s*([^,.?!]+)$/.exec(m[1]) || (!/버스$|거$|것$|건$|길$|데$/.test(m[1]) && /^(.*(?:가|타|버스|와|오).*?)[\s,.?!]+(\S+)$/.exec(m[1])); return l ? { q: l[1], not: l[2] } : { q: '', not: m[1] };
+  }
+  const h = /^(.*\S)\s+(\d[\d-]* ?번(?: ?버스)?)$/.exec(m[1]) || /^(.*(?:에서|부터|에|쯤|[,.?!]|오늘|내일|모레|요일|주말|아침|점심|저녁|밤|오전|오후|\d:\d\d|(?:\d|[한두세네섯곱덟홉열]) ?시(?: ?반| ?\d+ ?분)?))\s+(\S.*)$/.exec(m[1]); // 버스 번호만 뺄 때와, 출발지와 때는 남겨요
+  return { q: ((h ? h[1] + ' ' : '') + m[3]).trim(), not: h ? h[2] : m[1] };
+};
 // board에서 dests 중 한 곳까지 갈아타지 않고 가는 노선
 function direct(D, board, dests) {
   const out = [];
@@ -140,5 +180,5 @@ function roadAdvice(secs, car = true, tone) {
   if (w && level(w.kmh) !== 'ok') return { sec: w, text: talk('road', { name: w.name, much: level(w.kmh) === 'jam' ? '많이' : '조금' }, tone) + (car && w.roads[0] ? '. ' + talk('detour', { road: w.roads[0] }, tone) : '') };
   return { sec: null, text: talk(known.length === secs.length ? 'clear' : known.length ? 'partial' : 'unknown', {}, tone) };
 }
-globalThis.BrumiAgent = { rules: R, configure, tone: () => TONE, talk, restyle, sectionProbes, level, roadAdvice, whereToBoard, choices, withTransfer, tripOptions, parseArrive, direct, liveSpeed, decide, message, due, toMin, fmt, say, passAt, lastRide };
+globalThis.BrumiAgent = { rules: R, configure, tone: () => TONE, talk, restyle, sectionProbes, level, roadAdvice, whereToBoard, choices, withTransfer, tripOptions, parseArrive, parseWhen, notThis, direct, liveSpeed, decide, message, due, toMin, fmt, say, passAt, lastRide };
 }

@@ -28,8 +28,8 @@ function roadside(n) {
   return [1, -1].map(s => D.axis.filter(a => (dirOf[a[4]] || 0) * s > 0 && Math.abs(a[0] - c.axis) <= 400)
     .sort((a, b) => Math.abs(a[0] - c.axis) - Math.abs(b[0] - c.axis))[0]?.[4]).filter(Boolean);
 }
-// 한 정류장을 지나는 버스들의 오늘 시각(분)
-const passes = id => (routesAt[id] || []).flatMap(({ r, i }) => i === r.stops.length - 1 ? [] : depsFor(r).map(d => ({ r, m: AG.toMin(d) + r.stops[i][2] / 1000 / AG.rules.baseKmh * 60 })));
+// 한 정류장을 지나는 버스들의 시각(분). day를 안 주면 오늘
+const passes = (id, day) => (routesAt[id] || []).flatMap(({ r, i }) => i === r.stops.length - 1 ? [] : depsFor(r, day).map(d => ({ r, m: AG.toMin(d) + r.stops[i][2] / 1000 / AG.rules.baseKmh * 60 })));
 
 // ---------- 실시간 도착 ----------
 const LV = {}; // 정류장별 마지막 응답 { t, list }
@@ -52,6 +52,7 @@ const lowOk = x => x.low || (x.low == null && hasLow(x.r));
 // 물어본 버스 번호: '970번 아직 멀었어?' → '970'. '12번 정류장'은 버스가 아니에요. '5번'은 5-1 같은 갈래도 함께 봐요
 const busNo = q => (q.match(/(?:^|[^\d-])(\d{1,4}(?:-\d{1,2})?) ?번(?! ?(?:중앙)?정류장|째)/) || [])[1] || '';
 const sameNo = (r, no) => r === no || r.split('-')[0] === no;
+let skipNo = ''; // "337번 말고 다른 버스"의 337. 챗봇이 답 하나를 만드는 동안만 써요
 // 곧 오는 버스 3대. no를 주면 그 번호만. live면 실시간, 아니면 시간표로 계산한 추정
 function arrivals(n, only, low = S.low, no = '', most = 3) {
   if (!D) return [];
@@ -64,7 +65,7 @@ function arrivals(n, only, low = S.low, no = '', most = 3) {
     out.push(...Object.values(best));
   }
   out.sort((a, b) => a.m - b.m || b.live - a.live);
-  return out.filter(x => (!low || lowOk(x)) && (!no || sameNo(x.r, no))).slice(0, most);
+  return out.filter(x => (!low || lowOk(x)) && (!no || sameNo(x.r, no)) && !(skipNo && sameNo(x.r, skipNo))).slice(0, most);
 }
 // 번호와 방향이 같은 버스는 먼저 오는 한 대만. 두 대만 보여 주는 첫 화면에서 써요
 const onceEach = a => a.filter((x, i) => a.findIndex(y => y.r === x.r && y.d === x.d) === i);

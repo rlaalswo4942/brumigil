@@ -94,7 +94,7 @@ function lookMine(force) { // 지금 내 정류장에 오는 버스를 물어요
 // arrivals()와 같은 모양으로, 내 정류장에 오는 버스
 function cityArr(c, no = '', i = cityId(c)) {
   if (i == null) return []; const d = cityLv[i];
-  return BrumiLive.mix(CITY, BrumiGo.board(CITY, i, new Date()), d && Date.now() - d.at < 600000 ? d : null, Date.now(), nowMin()).filter(x => !no || sameNo(x.no, no)).filter((x, k) => !k || x.left < 120).slice(0, 5).map(x => ({ r: esc(x.no), d: esc(cityTo(i, x.no, x.to)) + ' 방향', low: null, m: Math.max(0, x.left), stops: x.stops, live: x.live }));
+  return BrumiLive.mix(CITY, BrumiGo.board(CITY, i, new Date()), d && Date.now() - d.at < 600000 ? d : null, Date.now(), nowMin()).filter(x => (!no || sameNo(x.no, no)) && !(skipNo && sameNo(x.no, skipNo))).filter((x, k) => !k || x.left < 120).slice(0, 5).map(x => ({ r: esc(x.no), d: esc(cityTo(i, x.no, x.to)) + ' 방향', low: null, m: Math.max(0, x.left), stops: x.stops, live: x.live }));
 }
 const cityNone = c => CITY ? (cityId(c) == null ? '이 정류장을 자료에서 못 찾았어요. 별표를 빼고 다시 담아 주세요.' : '오늘은 더 오는 버스가 없어요.') : cityErr ? '버스 정보를 못 받았어요. 인터넷을 확인하고 다시 열어 주세요.' : '버스 정보를 불러오고 있어요.';
 function cityStop(c) { // 정류장 화면의 카드
@@ -129,11 +129,25 @@ function cityEnds(p, base = 0) {
   if (!l.length) l = CITY.stops.map((s, i) => [farM(s[1], s[2], p.lat, p.lng), i]).filter(x => x[0] < 400).map(x => x[1]);
   return BrumiGo.around(CITY, l).map(x => ({ id: x.id, walk: x.walk + base }));
 }
-function cityTrip(A, B) {
-  const f = BrumiGo.find(CITY, cityEnds(A, A.walk ?? (A.mine ? AG.rules.walkMin : 2)), cityEnds(B), new Date());
-  const opts = [...f.list, ...f.more].map(x => { const [a, b] = x.legs; return { no: a.r.no, id: cityShort(a.on), at: a.at, get: x.get, walk: a.walk, on: a.on, rid: a.r.id, near: cityShort(a.on) !== A.name && !A.cids?.includes(a.on), off: cityShort((b || a).off), last: x.last, main: (l => l.filter(i => citySkip.has(i)).length / l.length)(x.legs.flatMap(g => Array.from({ length: g.j - g.i + 1 }, (_, k) => g.r.s[(g.i + k) * 2]))), ...(b ? { no2: b.r.no, via: cityShort(b.on), at2: b.at } : {}), path: x.legs.flatMap(g => Array.from({ length: g.j - g.i + 1 }, (_, k) => CITY.stops[g.r.s[(g.i + k) * 2]].slice(1, 3))) }; });
+// 그날 A에서 B로 가는 첫차나 막차를 탈 수 있는 때. 막차는 늦게 나설수록 못 타니 반씩 나눠 찾고, 갈아타지 않는 막차를 먼저 봐요
+function whenEdge(from, to, w, skip) {
+  const at = (m, add = 0) => { const d = new Date(w.date); d.setDate(d.getDate() + add); d.setHours(0, m, 0, 0); return d; }, find = m => BrumiGo.find(CITY, from, to, at(m), skip), today = w.day === '오늘';
+  if (w.edge === '첫차') { const f = find(0), all = [...f.list, ...f.more], l = all.filter(x => x.legs.length === 1), a = (l.length ? l : all).map(x => x.legs[0]).sort((x, y) => x.at - y.at)[0], straight = l.length > 0; return today && a && a.at - a.walk < nowMin() ? { ...w, date: at(0, 1), day: '내일', straight } : { ...w, date: at(0), straight }; } // 오늘 첫차가 떠났으면 내일 첫차
+  for (const straight of [true, false]) {
+    const ok = m => { const f = find(m); return !f.tomorrow && (!straight || [...f.list, ...f.more].some(x => x.legs.length === 1)); }; let lo = 0, hi = 1439; if (!ok(0)) continue;
+    while (lo < hi) { const m = Math.ceil((lo + hi) / 2); if (ok(m)) lo = m; else hi = m - 1; }
+    if (!today || lo >= nowMin()) return { ...w, date: at(lo), straight };
+  }
+  return { ...w, date: today ? new Date() : at(0) }; // 오늘 막차가 떠났으면 다음 날 첫차가 나와요
+}
+function cityTrip(A, B, when = null) { // when: 지금이 아니라 다른 때의 길 (agent.js의 parseWhen)
+  const from = cityEnds(A, A.walk ?? (A.mine ? AG.rules.walkMin : 2)), to = cityEnds(B); const no = skipNo, only = when?.only, skip = (no || only) && (x => no && sameNo(x, no) || only && !sameNo(x, only)); // "337번 말고", "337번 막차"
+  if (when?.edge) when = whenEdge(from, to, when, skip);
+  const f = BrumiGo.find(CITY, from, to, when?.date || new Date(), skip);
+  const opts = [...f.list, ...f.more].filter(x => !when?.straight || x.legs.length === 1).map(x => { const [a, b] = x.legs; return { no: a.r.no, id: cityShort(a.on), at: a.at, get: x.get, walk: a.walk, on: a.on, rid: a.r.id, near: cityShort(a.on) !== A.name && !A.cids?.includes(a.on), off: cityShort((b || a).off), last: x.last, main: (l => l.filter(i => citySkip.has(i)).length / l.length)(x.legs.flatMap(g => Array.from({ length: g.j - g.i + 1 }, (_, k) => g.r.s[(g.i + k) * 2]))), ...(b ? { no2: b.r.no, via: cityShort(b.on), at2: b.at } : {}), path: x.legs.flatMap(g => Array.from({ length: g.j - g.i + 1 }, (_, k) => CITY.stops[g.r.s[(g.i + k) * 2]].slice(1, 3))) }; });
+  if (when?.edge === '첫차') opts.sort((a, b) => a.at - b.at); // 먼저 닿는 버스가 아니라 먼저 오는 버스
   const m = farM(A.lat, A.lng, B.lat, B.lng), foot = m < 1000 ? Math.ceil(m * 1.3 / 50) : null; // 가까우면 걷는 시간도 알려요 (어르신 걸음 1분 50m)
-  return optPick({ A, B, foot, dir: null, secs: [], onRoad: false, part: true, city: true, tomorrow: f.tomorrow, opts, own: null, slowMin: null, t: Date.now(), trip: null }, 0);
+  return optPick({ A, B, foot, dir: null, secs: [], onRoad: false, part: true, city: true, tomorrow: f.tomorrow || !!when, when: when && { ...when, next: f.tomorrow }, opts, own: null, slowMin: null, t: Date.now(), trip: null }, 0);
 }
 // 기린대로 자료의 정류장 번호 → 전주 전체 자료의 차례 (없으면 -1)
 const cityOf = id => { // 길 양쪽 정류장이 이름도 같고 가까워서, 첫 번째가 아니라 가장 가까운 곳을 골라요

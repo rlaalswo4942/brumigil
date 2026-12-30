@@ -22,13 +22,13 @@ async function tripOf(q) {
 }
 async function manyAnswer(q) {
   if (!D || intent(q) === 'report') return null;
-  const t = AG.parseArrive(q), need = Object.keys(NEED).filter(k => NEED[k].test(q)), ab = need.length >= 2 && (t || !askSite(q)) ? await tripOf(t ? t.rest : q) : null;
+  const t = AG.parseArrive(q), need = Object.keys(NEED).filter(k => NEED[k].test(q)), ab = need.length >= 2 && !AG.parseWhen(q) && (t || !askSite(q)) ? await tripOf(t ? t.rest : q) : null;
   if (ab) return (t ? await agAsk(t) : '') + await tripCard2(...ab, need, q);
   if (t) return null;
   // "공사는 얼마나 됐고 나무는 어디로 갔어?"처럼 다른 이야기 둘
-  const parts = q.replace(/([됐했갔왔었았마있되하])고(?=\s)/g, '$1,').split(/(?:\?|,|그리고)\s*/).map(x => x.trim()).filter(x => x.length > 3); if (parts.length < 2) return null;
+  const parts = q.replace(/([됐했갔왔었았마있되하시])고(?=\s)/g, '$1,').split(/(?:\?|,|그리고)\s*/).map(x => x.trim()).filter(x => x.length > 3); if (parts.length < 2) return null;
   const seen = new Set(), out = [];
-  for (const x of parts.slice(0, 3)) { const a = askSite(x) || (['none', 'clarify', 'again', 'report'].includes(intent(x)) ? null : (await askAgent(x)) || await baseReply(x)), k = /data-type="(\w+)"/.exec(a || '')?.[1]; if (k && !['none', 'clarify'].includes(k) && !seen.has(k)) { seen.add(k); out.push(a); } }
+  for (const x of parts.slice(0, 3)) { const a = askSite(x) || (['none', 'clarify', 'again', 'report'].includes(intent(x)) ? null : (await whenAnswer(x)) || (await askAgent(x)) || await baseReply(x)), k = /data-type="(\w+)"/.exec(a || '')?.[1]; if (k && !['none', 'clarify'].includes(k) && !seen.has(k)) { seen.add(k); out.push(a); } }
   return out.length > 1 ? out.join('') : null;
 }
 AC.many = ['sparkles', '한 번에 알아봤어요', 'y'];
@@ -55,21 +55,24 @@ function movedAnswer(q) {
   return bot(card('change', `<p><b>${esc(p?.name || shortNear(c.near).split(' · ')[0])}</b>에서 타던 버스는 개통하면 <em>길 가운데 ${n}번</em>에서 타요.</p><p class="ok">지금은 타던 곳에서 그대로 타면 돼요.</p>${kv([['언제부터', '2027년 2월 임시 개통 목표'], ...(x ? [['건너는 길', `가까운 횡단보도 ${far(x.m)}${x.signal ? ' · 신호등 있음' : ''}`]] : [])])}`, { src: '정류장 번호는 실시계획 위치도로 본 추정' }), A_MAP(`#stop-${n}`, '정류장 보기') + A_SHARE(n, 'family') + A_SAY);
 }
 const nearN = m => CENTRAL.reduce((a, c) => Math.abs(c.axis - m) < Math.abs(a.axis - m) ? c : a).n;
-const byRule = async q => { if (/타던|탔던|원래 타|늘 타|횡단보도/.test(q) && !findPlace(q) && (askSite(q) || movedAnswer(q))) await findHere(); return await rideAnswer(q) || await nearAnswer(q) || movedAnswer(q) || await manyAnswer(q) || (AG.parseArrive(q) ? null : askSite(q)) || await askAgent(q); };
+const byRule = async q => { if (/타던|탔던|원래 타|늘 타|횡단보도/.test(q) && !findPlace(q) && (askSite(q) || movedAnswer(q))) await findHere(); return await rideAnswer(q) || await nearAnswer(q) || movedAnswer(q) || await manyAnswer(q) || await whenAnswer(q) || (AG.parseArrive(q) ? null : askSite(q)) || await askAgent(q); };
 // 물어본 말 → 답. 말을 바꿔 이해했으면 어떻게 알아들었는지 보여 줘요
 let GEM_ON = false; fetch('/api/understand').then(r => r.ok ? r.json() : {}).then(j => { GEM_ON = !!j.on; }).catch(() => {});
 // 인사, 사과, 자기소개 같은 가벼운 말은 chitchat.js에서 답해요
 let turn = Promise.resolve();
 const answer = raw => { // 위급한 말과 인사는 바로, 나머지는 한 번에 하나씩 답해요 (기준 정류장이 섞이지 않게)
   if (!chatFind(raw)?.[3]?.then) { const hi = smallTalk(raw); if (hi) return Promise.resolve(lastAnswer = hi); }
-  const p = turn.then(() => answerOne(raw)).finally(() => { HERE = null; hereAsked = false; }); turn = p.catch(() => {}); return p;
+  const p = turn.then(() => answerOne(raw)).finally(() => { HERE = null; hereAsked = false; skipNo = ''; }); turn = p.catch(() => {}); return p;
 };
 const BY_MINE = /(^|[\s,.!])((내|우리|등록한) ?정류장|(우리|저희) ?집|집 ?(앞|근처))/, FROM_HERE = /^(지금 ?)?(여기|이 ?근처|현재 ?위치|내 ?위치|지금 ?있는 ?(곳|데))(에서|서)\s*/;
 async function answerOne(raw) {
   HERE = null; hereWhy = ''; hereAsked = favOwn() && BY_MINE.test(raw) && !HOME_Q.test(raw); const skip = hereAsked, done = out => skip ? out : hereNote(raw, out); // '내 정류장'을 콕 집어 물으면 등록한 곳으로 답해요
   const c = chatFind(raw); if (c) { await findHere(); await hereLive(); return lastAnswer = done(smallTalk(raw)); }
   if (/(^|[\s,.!])(여기|이 ?근처|현재 ?위치|내 ?위치)(에서|서)/.test(raw)) { await findHere(); if (!HERE && GO_Q.test(raw)) return lastAnswer = needHere(raw); } // "브루미야, 여기에서 전북대 가는 버스". 계신 곳을 모르는데 등록한 곳에서 출발하는 길을 알려 주면 틀려요
-  let q = plain(raw).replace(FROM_HERE, ''), a = await byRule(q), by = '';
+  const cut = intent(plain(raw)) === 'report' ? null : AG.notThis(plain(raw)); // "병무청 말고 시청"은 시청으로 들어요. 제보는 적은 말을 그대로 남겨요
+  if (cut) skipNo = busNo(cut.not + ' ');
+  if (cut && !cut.q) return lastAnswer = bot(card('clarify', '<p><b>그럼 어디로 가실까요?</b></p><p class="cap">"한옥마을 가는 버스"처럼 가실 곳을 말씀해 주세요.</p>'), A_SAY);
+  let q = (cut ? cut.q : plain(raw)).replace(FROM_HERE, ''), a = await byRule(q), by = '';
   if (GEM_ON && !a && ['none', 'clarify'].includes(intent(q))) { // 규칙으로 모르겠을 때만 제미나이에게 말을 풀어 달라고 해요. 답은 여전히 우리 자료로
     const g = await fetch('/api/understand', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ q: raw }) }).then(r => r.json()).catch(() => ({}));
     if (g.q && plain(g.q) !== q) { q = plain(g.q); a = await byRule(q); by = ' (제미나이가 풀었어요)'; }

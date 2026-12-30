@@ -73,8 +73,8 @@
   }
   function next(r, i, from) { var o = r.s[i * 2 + 1], k; for (k = 0; k < r.deps.length; k++) if (r.deps[k] + o >= from) return r.deps[k] + o; return null; }
   function better(a, b) { return !b || a.get < b.get - .5 || (Math.abs(a.get - b.get) <= .5 && a.foot < b.foot); }
-  function plan(D, starts, ends, now, type) {
-    var R = ready(D, type), endAt = {}, reach = {}, same = {}, direct = [], swap = null, pairs = {};
+  function plan(D, starts, ends, now, type, skip) { // skip(번호): 빼 달라고 한 버스인지. 없으면 모두 봐요
+    var R = ready(D, type).filter(function (r) { return !skip || !skip(r.no); }), endAt = {}, reach = {}, same = {}, direct = [], swap = null, pairs = {};
     ends.forEach(function (e) { endAt[e.id] = e.walk; });
     R.forEach(function (r) { // 한 번에 가는 길: 노선마다 가장 일찍 닿는 것 하나
       var best = null;
@@ -102,8 +102,8 @@
     o.min = Math.max(1, Math.round(o.get - (tomorrow || o.long ? a.at - a.walk : now)));
   }
   // 지금(없으면 내일 첫차) 갈 수 있는 길. 앞의 것이 추천이에요
-  function find(D, starts, ends, date) {
-    var p = soon(D, starts, ends, date), l = [];
+  function find(D, starts, ends, date, skip) {
+    var p = soon(D, starts, ends, date, skip), l = [];
     if (p.direct) l.push(p.direct);
     if (p.swap && (!p.direct || p.swap.get + 3 < p.direct.get)) { if (p.direct && p.swap.get + SLOWER < p.direct.get) l.unshift(p.swap); else l.push(p.swap); }
     return { list: label(l, p), more: p.more, tomorrow: p.tomorrow };
@@ -128,9 +128,9 @@
     l.forEach(function (x, i) { if (x.straight && (k < 0 || x.get < l[k].get)) k = i; }); m = l[k];
     l.forEach(function (x, i) { if (x.straight && x.legs[0].r.no === m.legs[0].r.no && x.get <= m.get + 3 && foot(x) < foot(l[k])) k = i; }); return k;
   }
-  function soon(D, starts, ends, date) { // 오늘 갈 수 있는 길이 없으면 내일 첫차로
-    var now = date.getHours() * 60 + date.getMinutes(), p = plan(D, starts, ends, now, dayType(date)); p.tomorrow = false;
-    if (!p.direct && !p.swap) { var t = new Date(date.getTime()); t.setDate(t.getDate() + 1); p = plan(D, starts, ends, 0, dayType(t)); p.tomorrow = true; }
+  function soon(D, starts, ends, date, skip) { // 오늘 갈 수 있는 길이 없으면 내일 첫차로
+    var now = date.getHours() * 60 + date.getMinutes(), p = plan(D, starts, ends, now, dayType(date), skip); p.tomorrow = false;
+    if (!p.direct && !p.swap) { var t = new Date(date.getTime()); t.setDate(t.getDate() + 1); p = plan(D, starts, ends, 0, dayType(t), skip); p.tomorrow = true; }
     p.now = now; return p;
   }
   function label(l, p) { var min = Math.min.apply(null, l.map(function (x) { return x.get; })); l.forEach(function (x) { x.straight = x.legs.length === 1; x.fast = x.get === min; span(x, p.now, p.tomorrow); x.wait = p.tomorrow ? null : Math.floor(x.legs[0].at - p.now); }); return l; }
@@ -141,6 +141,8 @@
       ['at', 'late'].forEach(function (f) { if (x[f] != null && (o[f] == null || x[f] < o[f])) o[f] = x[f]; }); } });
     return Object.keys(by).map(function (q) { return by[q]; }).sort(function (a, b) { return (a.at == null ? 9999 : a.at) - (b.at == null ? 9999 : b.at); });
   }
+  // 그날 이 정류장을 지나는 버스 전부 (여기서 끝나는 버스는 빼요)
+  function passes(D, id, date) { var l = []; ready(D, dayType(date)).forEach(function (r) { for (var i = 0; i < r.n - 1; i++) if (r.s[i * 2] === id) r.deps.forEach(function (d) { l.push({ no: r.no, to: r.to, at: d + r.s[i * 2 + 1] }); }); }); return l; }
   // on 정류장에서 ends로 한 번에 가는 노선들. ride는 타고 있는 시간, last는 내려서 걷는 시간(분)
   function rides(D, on, ends, date) {
     var endAt = {}, l = []; ends.forEach(function (e) { endAt[e.id] = e.walk; });
@@ -155,5 +157,5 @@
     if (b) { t = next(b.r, b.i, at + c.ride + b.walk + SWAP); if (t == null) return false; b.get += t - b.at; b.at = t; } else o.last = c.last;
     o.legs[0] = { r: c.r, on: a.on, walk: a.walk, at: at, off: c.off, get: at + c.ride, i: c.i, j: c.j }; o.get = (b || o.legs[0]).get + o.last; span(o, now, false); return true;
   }
-  root.BrumiGo = { close: close, seek: seek, mates: mates, board: board, rides: rides, due: due, shift: shift, find: find, choices: choices, order: order, straight: straight, plan: plan, trip: trip, placeIn: placeIn, similar: similar, near: near, around: around, clock: clock, dayType: dayType, dist: dist };
+  root.BrumiGo = { close: close, seek: seek, mates: mates, board: board, passes: passes, rides: rides, due: due, shift: shift, find: find, choices: choices, order: order, straight: straight, plan: plan, trip: trip, placeIn: placeIn, similar: similar, near: near, around: around, clock: clock, dayType: dayType, dist: dist };
 })(typeof window === 'undefined' ? globalThis : window);
