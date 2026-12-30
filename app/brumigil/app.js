@@ -43,8 +43,8 @@ function clock(min) {
   const d = new Date(Date.now() + min * 60000), h = d.getHours();
   return `${h < 12 ? '오전' : '오후'} ${h % 12 || 12}시 ${d.getMinutes()}분`;
 }
-function goBox(n, a, next = false) { // next: 위에 적은 버스가 아니라 그다음에 오는 같은 번호
-  const w = walkMin(n), left = a ? a.m - w : 0, no = a ? `${next ? '다음 ' : ''}${a.r}번은 ` : '';
+function goBox(n, a, next = false, w = walkMin(n)) { // next: 위에 적은 버스가 아니라 그다음에 오는 같은 번호
+  const left = a ? a.m - w : 0, no = a ? `${next ? '다음 ' : ''}${a.r}번은 ` : '';
   const t = !a ? noBus() : left < 0 ? `${no}놓치기 쉬워요` : left <= 2 ? `${no}지금 나서면 딱 맞아요` : `${no}${farOff(left) ? busAt(left) : left + '분 뒤'}에 나서면 돼요`;
   return `<div class="go">${ico('walk')}<b>${t}</b><small>걸어서 약 ${w}분</small></div>`;
 }
@@ -351,7 +351,7 @@ function guess(text, loc = '') {
   const kind = /공사|막|펜스|통제|공사장/.test(text) ? 'work' : /옮|이동|없어졌|임시/.test(text) ? 'move' : /미끄|얼|눈|빙판|물/.test(text) ? 'slip' : /안내|표지|방향|헷갈/.test(text) ? 'sign' : 'etc';
   const words = (loc || text).split(/\s+/).map(w => w.replace(/(에서|으로|로|에|앞|은|는|이|가|을|를)$/, '')).filter(w => w.length > 1);
   const hit = own || CENTRAL.find(c => c.near.split(/[.\s]/).map(w => w.replace('기린대로', '')).some(n => n.length > 1 && words.some(w => n.includes(w) || w.includes(n))));
-  return { kind, stop: hit ? hit.n : S.stop, found: !!hit };
+  return { kind, stop: hit ? hit.n : baseN(), found: !!hit, here: !hit && HERE?.n != null };
 }
 pages.report = arg => {
   if (arg === 'mine') return `${topBar('내가 보낸 제보', '#menu')}<div class="wrap">${S.reports.length ? `<section class="card list">${S.reports.slice().reverse().map(r => `<div class="li"><span class="ii y">${ico(kindOf(r.kind)[2])}</span><span class="grow"><b>${kindOf(r.kind)[1]} · ${esc(r.stop)}번</b><small>${esc(r.text)} · ${esc(r.t)}</small></span><span class="tag g">접수</span></div>`).join('')}</section>` : `<section class="card"><p class="big">아직 보낸 제보가 없어요</p><a class="btn p mt" href="#report">제보하기</a></section>`}<p class="cap">이 기기에만 저장돼요.</p></div>`;
@@ -369,7 +369,7 @@ pages.report = arg => {
           <div class="fd"><small>위치</small><label class="sr" for="rs">위치</label><select id="rs" data-act="dstop">${stopOptions(draft.stop)}</select></div>
           <div class="fd"><small>내용</small><b>${esc(draft.text)}</b></div>
         </div>
-        ${draft.found ? '' : `<p class="cap mt">${ico('info-circle', 's')}위치는 내 정류장(${c.n}번)으로 넣어 두었어요. 다른 곳이면 바꿔 주세요.</p>`}
+        ${draft.found ? '' : `<p class="cap mt">${ico('info-circle', 's')}위치는 ${draft.here ? '지금 계신 곳에서 가까운' : '내'} 정류장(${c.n}번)으로 넣어 두었어요. 다른 곳이면 바꿔 주세요.</p>`}
       </section>
       <p class="cap">얼굴과 차 번호판이 나오지 않게 해 주세요. 이름과 전화번호는 적지 마세요.</p>
       <div class="btns"><a class="btn g" href="#report">다시 쓰기</a><button class="btn p" data-act="sendrep">${ico('send', 's')}이대로 보내기</button></div>

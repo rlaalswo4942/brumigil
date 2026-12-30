@@ -92,8 +92,8 @@ function lookMine(force) { // 지금 내 정류장에 오는 버스를 물어요
   BrumiLive.ask(i, '').then(d => { if (cityLv[i] === d) return; cityLv[i] = d; if (['', '#home', '#mystop', '#ask'].includes(location.hash)) render(true); }).catch(() => {});
 }
 // arrivals()와 같은 모양으로, 내 정류장에 오는 버스
-function cityArr(c, no = '') {
-  const i = cityId(c); if (i == null) return []; const d = cityLv[i];
+function cityArr(c, no = '', i = cityId(c)) {
+  if (i == null) return []; const d = cityLv[i];
   return BrumiLive.mix(CITY, BrumiGo.board(CITY, i, new Date()), d && Date.now() - d.at < 600000 ? d : null, Date.now(), nowMin()).filter(x => !no || sameNo(x.no, no)).filter((x, k) => !k || x.left < 120).slice(0, 5).map(x => ({ r: esc(x.no), d: esc(cityTo(i, x.no, x.to)) + ' 방향', low: null, m: Math.max(0, x.left), stops: x.stops, live: x.live }));
 }
 const cityNone = c => CITY ? (cityId(c) == null ? '이 정류장을 자료에서 못 찾았어요. 별표를 빼고 다시 담아 주세요.' : '오늘은 더 오는 버스가 없어요.') : cityErr ? '버스 정보를 못 받았어요. 인터넷을 확인하고 다시 열어 주세요.' : '버스 정보를 불러오고 있어요.';
@@ -130,7 +130,7 @@ function cityEnds(p, base = 0) {
   return BrumiGo.around(CITY, l).map(x => ({ id: x.id, walk: x.walk + base }));
 }
 function cityTrip(A, B) {
-  const f = BrumiGo.find(CITY, cityEnds(A, A.mine ? AG.rules.walkMin : 2), cityEnds(B), new Date());
+  const f = BrumiGo.find(CITY, cityEnds(A, A.walk ?? (A.mine ? AG.rules.walkMin : 2)), cityEnds(B), new Date());
   const opts = [...f.list, ...f.more].map(x => { const [a, b] = x.legs; return { no: a.r.no, id: cityShort(a.on), at: a.at, get: x.get, walk: a.walk, on: a.on, rid: a.r.id, near: cityShort(a.on) !== A.name && !A.cids?.includes(a.on), off: cityShort((b || a).off), last: x.last, main: (l => l.filter(i => citySkip.has(i)).length / l.length)(x.legs.flatMap(g => Array.from({ length: g.j - g.i + 1 }, (_, k) => g.r.s[(g.i + k) * 2]))), ...(b ? { no2: b.r.no, via: cityShort(b.on), at2: b.at } : {}), path: x.legs.flatMap(g => Array.from({ length: g.j - g.i + 1 }, (_, k) => CITY.stops[g.r.s[(g.i + k) * 2]].slice(1, 3))) }; });
   const m = farM(A.lat, A.lng, B.lat, B.lng), foot = m < 1000 ? Math.ceil(m * 1.3 / 50) : null; // 가까우면 걷는 시간도 알려요 (어르신 걸음 1분 50m)
   return optPick({ A, B, foot, dir: null, secs: [], onRoad: false, part: true, city: true, tomorrow: f.tomorrow, opts, own: null, slowMin: null, t: Date.now(), trip: null }, 0);

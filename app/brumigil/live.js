@@ -53,7 +53,7 @@ const lowOk = x => x.low || (x.low == null && hasLow(x.r));
 const busNo = q => (q.match(/(?:^|[^\d-])(\d{1,4}(?:-\d{1,2})?) ?번(?! ?(?:중앙)?정류장|째)/) || [])[1] || '';
 const sameNo = (r, no) => r === no || r.split('-')[0] === no;
 // 곧 오는 버스 3대. no를 주면 그 번호만. live면 실시간, 아니면 시간표로 계산한 추정
-function arrivals(n, only, low = S.low, no = '') {
+function arrivals(n, only, low = S.low, no = '', most = 3) {
   if (!D) return [];
   const out = [], now = nowMin();
   for (const id of roadside(n).filter(id => !only || id === only)) {
@@ -64,7 +64,7 @@ function arrivals(n, only, low = S.low, no = '') {
     out.push(...Object.values(best));
   }
   out.sort((a, b) => a.m - b.m || b.live - a.live);
-  return out.filter(x => (!low || lowOk(x)) && (!no || sameNo(x.r, no))).slice(0, 3);
+  return out.filter(x => (!low || lowOk(x)) && (!no || sameNo(x.r, no))).slice(0, most);
 }
 // 번호와 방향이 같은 버스는 먼저 오는 한 대만. 두 대만 보여 주는 첫 화면에서 써요
 const onceEach = a => a.filter((x, i) => a.findIndex(y => y.r === x.r && y.d === x.d) === i);

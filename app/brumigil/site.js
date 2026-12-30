@@ -30,8 +30,8 @@ function aboutAnswer(q) {
   return bot(card('about', row ? `<p><b>${row[0]}</b>은(는) 이렇게 바뀌어요.</p>${kv([['지금', row[1]], ['개통 뒤', row[2]]])}`.replace('은(는)', /[가-힣]/.test(row[0]) && (row[0].charCodeAt(row[0].length - 1) - 44032) % 28 ? '은' : '는') : `<p>이렇게 바뀌어요.</p>${kv(COMPARE.map(([k, a, b]) => [k, `${a}<br>→ <em>${b}</em>`]))}`, src), acts);
 }
 function crossAnswer() {
-  const c = stopBy(S.stop), x = D && crossNear(c.axis);
-  return bot(card('about', `<p>기린대로 횡단보도는 58곳에서 <em>77곳</em>으로 늘어요.</p>${kv([['없어지는 곳', '위치가 나온 발표 자료를 아직 못 찾았어요'], ...(x ? [['지금 가까운 곳', `내 정류장(${c.n}번)에서 ${far(x.m)}${x.signal ? ' · 신호등 있음' : ''}`]] : [])])}`, siteSrc('기린대로 BRT 알아보기', ' · 가까운 횡단보도는 2021년 자료')), link('#mystop', 'bus-stop', '내 정류장 바뀌는 점') + A_SAY);
+  const c = stopBy(baseN()), x = D && !(HERE && HERE.n == null) && crossNear(c.axis); // 기린대로 밖에 계시면 가까운 횡단보도는 말하지 않아요
+  return bot(card('about', `<p>기린대로 횡단보도는 58곳에서 <em>77곳</em>으로 늘어요.</p>${kv([['없어지는 곳', '위치가 나온 발표 자료를 아직 못 찾았어요'], ...(x ? [['지금 가까운 곳', `${HERE ? '가까운' : '내'} 정류장(${c.n}번)에서 ${far(x.m)}${x.signal ? ' · 신호등 있음' : ''}`]] : [])])}`, siteSrc('기린대로 BRT 알아보기', ' · 가까운 횡단보도는 2021년 자료')), link('#mystop', 'bus-stop', '내 정류장 바뀌는 점') + A_SAY);
 }
 function askSite(q) {
   if (/횡단보도/.test(q) && /없어|사라|폐지|새로|생기|생겨/.test(q)) return crossAnswer();

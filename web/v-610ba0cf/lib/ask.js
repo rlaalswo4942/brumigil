@@ -58,11 +58,12 @@ export function makeAsk({ docs, aliases, dialect, content }) {
     return make('place', big, lines, src(p.mark, d, by('central-' + cs[0])), { central: cs, stop: m.ids.split(';')[0], go: 'stop-' + cs[0] });
   }
 
+  const sosRe = new RegExp(content.faq?.list.find(x => x.id === 'sos')?.re?.join('|') || '(?!)'); // 앱의 SOS_SHAPE와 같은 목록
   return function ask(raw) {
     const q = normalize(String(raw).slice(0, 200), dialect), ps = places(q), faq = (id, big, go) => { const d = by('faq-' + id); return make(id.startsWith('scope') ? 'scope' : id, big, [...(['cross', 'access', 'safe', 'change'].includes(id) ? [['지금은', '아직 길가 정류장에서 타요. 길 가운데는 2월부터예요']] : []), ['알려 드려요', d.text.replace(/^[^:]{1,20}: /, '')]], src(d), { go }); };
     // 다친 사람이 늘 먼저예요. '표지판이 쓰러' 같은 물건 말만 지우고 다시 찾아요
     const sos = content.faq?.list.find(x => x.id === 'sos'), hurt = sos?.not.reduce((s, w) => s.replaceAll(w, ' '), q);
-    if (sos && (/^\s*(119|일일구)[\s.!?]*$/.test(q) || sos.any.some(w => hurt.includes(w)))) return make('sos', sos.big, sos.lines, src(by('web-q-sos')));
+    if (sos && (sosRe.test(hurt) || sos.any.some(w => hurt.includes(w)))) return make('sos', sos.big, sos.lines, src(by('web-q-sos')));
     if (/택시/.test(q)) return faq('scope-taxi', '택시는 안내하지 않아요');
     if (/지하철|전철/.test(q)) return faq('scope-subway', '전주에는 지하철이 없어요');
     // 장소·버스 번호·휠체어를 물으면 그 답이 먼저예요. soft 는 그런 말이 없을 때만 써요
