@@ -13,8 +13,9 @@ const call = async (path, body) => { const { url, key } = await config(); if (!u
 let ready; export const loadNotices = () => ready = read();
 async function read() { try { const l = await call('notices?select=id,post,pinned,views'); rows = new Map(l.map(r => [r.id, r])); return l.length > 0; } catch (e) { console.info('담당자 공지 없이 보여 줘요: ' + e.message); return false; } }
 export function seen(id) { const k = 'brumigil.seen.' + id; try { if (!rows || localStorage.getItem(k)) return; localStorage.setItem(k, '1'); } catch { return; } call('rpc/notice_seen', { p_id: id }).catch(e => console.info('조회수를 못 셈: ' + e.message)); }
-// 담당자로 들어와 있고 표가 있으면 모두에게, 아니면 이 기기에만 저장해요
-export async function boss() { await ready; if (!rows) return null; const sb = await client('staff'); return sb && await session(sb) ? sb : null; }
-export async function write(n, pin) { const sb = await boss(); if (sb) { must(await sb.rpc('notice_save', { p_id: n.id, p_post: n, p_pin: pin })); await loadNotices(); return true; } const base = sync().filter(x => !x.live); setEdit('notices.list', [{ ...post(n.id, n), live: undefined }, ...base].map(x => JSON.parse(JSON.stringify(x)))); if (pin) setEdit('notices.pins', [...C.notices.pins, n.id]); return false; }
-export async function pin(id, on) { const sb = await boss(); if (sb) { must(await sb.rpc('notice_pin', { p_id: id, p_pin: on })); await loadNotices(); if (on || !C.notices.pins.includes(id)) return true; } setEdit('notices.pins', on ? [...C.notices.pins, id] : C.notices.pins.filter(x => x !== id)); return !!sb; }
-export async function drop(n) { if (n.live) { const sb = await boss(); if (!sb) throw new Error('담당자로 들어온 뒤에 지울 수 있어요'); must(await sb.rpc('notice_drop', { p_id: n.id })); await loadNotices(); return; } setEdit('notices.list', sync().filter(x => !x.live && x.id !== n.id)); }
+// 공지는 담당자 사이트에서만 써요. 연결이 안 되면 이 기기에만 몰래 저장하지 않고 못 올렸다고 알려요
+export async function boss() { await ready; if (!rows) await loadNotices(); if (!rows) return null; const sb = await client('staff'); return sb && await session(sb) ? sb : null; }
+const staffOnly = async () => { const sb = await boss(); if (!sb) throw new Error('연결이 끊겼거나 로그인이 끝났어요. 새로 고친 뒤 다시 해 주세요'); return sb; };
+export async function write(n, pin) { must(await (await staffOnly()).rpc('notice_save', { p_id: n.id, p_post: n, p_pin: pin })); await loadNotices(); }
+export async function pin(id, on) { if (!on && C.notices.pins.includes(id)) throw new Error('저장소에서 고정한 공지라 여기서는 풀 수 없어요'); must(await (await staffOnly()).rpc('notice_pin', { p_id: id, p_pin: on })); await loadNotices(); }
+export async function drop(n) { if (n.live) { must(await (await staffOnly()).rpc('notice_drop', { p_id: n.id })); await loadNotices(); return; } setEdit('notices.list', sync().filter(x => !x.live && x.id !== n.id)); }

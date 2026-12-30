@@ -229,32 +229,40 @@ const stopWho = n => { const c = stopBy(n), h = sideHint(c); return [nameParts(c
 // 지금 타는 길가 정류장에서 새 정류장까지 옮겨지는 거리 (고른 방향 기준, 추정)
 const stopMove = n => { const id = sideOf(n); return id ? Math.round(Math.abs(axisOf[id] - stopBy(n).axis) / 10) * 10 : 0; };
 const shareTitle = () => Date.now() < OPEN ? '개통 시 변경사항' : '개통으로 바뀐 점';
-// 자리 기준(1080×1350): 바깥 여백 64, 흰 판 안쪽 여백 56. 판 안의 글과 칸은 모두 x 120에서 시작해 960에서 끝나요. 휴대폰에서 줄어들어 보이니 글씨는 42px보다 작게 쓰지 않아요
+// 한 장짜리 카드뉴스(1080×1350). 정부 '이렇게 달라집니다' 카드뉴스의 짜임을 따라요: 색 테두리 안 흰 판 → 가운데 큰 제목 두 줄 → 시기 → 지금·개통 뒤 두 칸 → 브루미가 말하는 알아 둘 점
+// 흰 판은 x 40~1040, 그 안의 칸은 x 76~1004. 글씨는 네 크기만 써요: 제목 70, 답 42, 설명 32, 맨 아래 안내 26. 모두 칸 가운데에 맞춰요
 async function makeShareImage(n) {
-  const W = 1080, H = 1350, M = 64, L = 120, R = 960, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
-  const g = cv.getContext('2d'), F = (w, s) => `${w} ${s}px "Pretendard Variable", Pretendard, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif`;
+  const W = 1080, H = 1350, C = W / 2, L = 76, R = W - 76, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const g = cv.getContext('2d'), F = (w, s) => `${w} ${s}px "Pretendard Variable", Pretendard, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif`, GREEN = '#0A5540', INK = '#1D2522', SUB = '#414B57', YEL = '#FFCF4D', SOFT = '#E6F1EB';
   try { await Promise.all([800, 700, 600].map(w => document.fonts.load(`${w} 40px "Pretendard Variable"`, '가'))); } catch {}
-  const brumi = await loadImg('brumi-wave.webp'), [name, sub] = stopWho(n), m = stopMove(n), way = roadside(n).length > 1 ? (+sideAt(n) ? '호남제일문 쪽' : '한옥마을 쪽') + ' 버스' : '', soon = Date.now() < OPEN;
-  const fit = (t, w, size, max) => { do g.font = F(w, size); while (g.measureText(t).width > max && --size > 24); return size; }; // 칸에 들어가는 가장 큰 크기
-  const text = (t, x, y, w, size, color, max = R - L) => { g.font = F(w, fit(t, w, size, max)); g.fillStyle = color; g.fillText(t, x, y); };
-  const box = (x, y, w, h, r, c) => { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); g.fillStyle = c; g.fill(); }; // roundRect는 오래된 폰에 없어요
-  box(0, 0, W, H, 0, '#0A5540');
-  // 제목 줄: 브루미는 판 위에 서 있어요
-  text('전주 기린대로 BRT', M, 120, 700, 46, '#D3EFDD'); text(shareTitle(), M, 218, 800, 92, '#fff', 720);
-  if (brumi) { const h = 216, w = h * brumi.width / brumi.height; g.drawImage(brumi, W - M - w, 272 - h, w, h); }
-  box(M, 272, W - M * 2, 944, 48, '#fff');
-  text(name, L, 392, 800, 88, '#191F28'); text([sub, way].filter(Boolean).join(' · '), L, 460, 600, 44, '#414B57');
-  // 지금 → 개통 뒤: 너비가 같은 두 칸, 화살표는 칸 사이 한가운데
-  const cw = 376, ct = 508, ch = 276, col = (x, bg, head, hc, big, small, c) => { box(x, ct, cw, ch, 32, bg); text(head, x + 36, ct + 74, 700, 44, hc, cw - 72); text(big, x + 36, ct + 164, 800, 72, c, cw - 72); text(small, x + 36, ct + 232, 700, 46, c, cw - 72); };
-  col(L, '#EEF2F0', '지금', '#414B57', '길가', '인도에서 타요', '#191F28'); col(R - cw, '#0A5540', soon ? '개통 뒤' : '이제', '#FFCF4D', '길 가운데', `${n}번 정류장`, '#fff');
-  const ax = W / 2, ay = ct + ch / 2; g.beginPath(); g.moveTo(ax - 24, ay); g.lineTo(ax + 24, ay); g.moveTo(ax + 4, ay - 20); g.lineTo(ax + 24, ay); g.lineTo(ax + 4, ay + 20); g.lineWidth = 9; g.lineCap = g.lineJoin = 'round'; g.strokeStyle = '#0A5540'; g.stroke();
-  // 바뀌는 점 세 줄: 높이가 같은 줄, 답 글씨는 가장 긴 줄에 맞춰 모두 같은 크기로
-  const vx = 372, rows = [['가는 법', '횡단보도로 건너가요'], ['옮기는 거리', m ? `지금보다 약 ${m}m (추정)` : '거의 같은 자리 (추정)'], ['새 위치', `${stopBy(n).dong} 기린대로 근처 (추정)`]], vs = Math.min(...rows.map(r => fit(r[1], 800, 50, R - vx)));
-  rows.forEach(([k, v], i) => {
-    const y = 812 + i * 124; if (i) { g.fillStyle = '#DCE3DF'; g.fillRect(L, y - 1, R - L, 3); }
-    text(k, L, y + 79, 700, 44, '#414B57', vx - L - 20); text(v, vx, y + 79, 800, vs, '#191F28', R - vx);
-  });
-  text(soon ? '2027년 2월 임시 개통 목표' : '전주 기린대로 BRT', M, 1300, 700, 46, '#fff', 640); g.textAlign = 'right'; text('브루미길', W - M, 1300, 800, 46, '#D3EFDD'); g.textAlign = 'left';
+  const [brumi, now, after] = await Promise.all(['brumi-wave.webp', 'ride-now.webp', 'ride-after-card.webp'].map(loadImg)), [name, sub] = stopWho(n), m = stopMove(n), way = roadside(n).length > 1 ? (+sideAt(n) ? '호남제일문 쪽' : '한옥마을 쪽') + ' 버스' : '', soon = Date.now() < OPEN;
+  const wide = (t, w, s) => { g.font = F(w, s); return g.measureText(t).width; };
+  const fit = (t, w, size, max) => { while (wide(t, w, size) > max && size > 24) size--; return size; }; // 칸에 들어가는 가장 큰 크기
+  const text = (t, x, y, w, size, color, max = R - L, al = 'center') => { g.font = F(w, fit(t, w, size, max)); g.textAlign = al; g.fillStyle = color; g.fillText(t, x, y); };
+  const path = (x, y, w, h, r) => { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }; // roundRect는 오래된 폰에 없어요
+  const box = (x, y, w, h, r, c) => { path(x, y, w, h, r); g.fillStyle = c; g.fill(); };
+  const line = (pts, w, c, dash = []) => { g.beginPath(); pts.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.setLineDash(dash); g.lineWidth = w; g.lineCap = g.lineJoin = 'round'; g.strokeStyle = c; g.stroke(); g.setLineDash([]); };
+  const pill = (t, cx, y, h, bg, c, size) => { const w = wide(t, 800, size) + h * .9; box(cx - w / 2, y, w, h, h / 2, bg); text(t, cx, y + h / 2 + size * .36, 800, size, c); };
+  // 테두리와 흰 판
+  box(0, 0, W, H, 0, GREEN); text(shareTitle(), 56, 74, 800, 32, '#fff', 600, 'left'); text('브루미길', W - 56, 74, 800, 32, '#D3EFDD', 300, 'right'); box(40, 112, W - 80, H - 178, 48, '#fff');
+  // 제목: 핵심 말에만 색과 밑줄을 줘요
+  text([way.startsWith(sub) ? '' : sub, way].filter(Boolean).join(' · '), C, 190, 600, 32, SUB);
+  text(`${name} 정류장이`, C, 274, 800, 70, INK, 880);
+  const a = '길 가운데', b = soon ? '로 바뀌어요' : '로 바뀌었어요', wa = wide(a, 800, 70), wb = wide(b, 800, 70), x0 = C - (wa + wb) / 2; box(x0 - 6, 342, wa + 12, 24, 8, YEL); text(a, x0, 360, 800, 70, GREEN, 900, 'left'); text(b, x0 + wa, 360, 800, 70, INK, 900, 'left');
+  pill(soon ? '2027년 2월 임시 개통 목표' : '전주 기린대로 BRT', C, 398, 56, SOFT, GREEN, 32);
+  // 지금 → 개통 뒤: 같은 크기의 두 칸, 이름표는 칸 위 가운데에 걸쳐요
+  const cw = 446, ct = 530, ch = 530, iw = cw - 32, ih = 344, col = (x, im, sx, sy, sw, head, hb, hc, bg, big, small, c) => {
+    box(x, ct, cw, ch, 36, bg); const k = iw / sw, ix = x + 16, iy = ct + 46; g.save(); path(ix, iy, iw, ih, 24); g.clip(); g.fillStyle = '#DCE7E1'; g.fillRect(ix, iy, iw, ih); if (im) g.drawImage(im, ix - sx * k, iy - sy * k, 1200 * k, 675 * k); const at = (px, py) => [ix + (px - sx) * k, iy + (py - sy) * k];
+    if (c === GREEN) { const road = [at(600, 606), at(238, 606), at(284, 384), at(430, 384)], [ex, ey] = road[3]; line(road, 17, '#fff'); line(road, 8, GREEN, [1, 15]); g.beginPath(); g.moveTo(ex - 2, ey - 18); g.lineTo(ex + 27, ey); g.lineTo(ex - 2, ey + 18); g.closePath(); g.lineWidth = 6; g.strokeStyle = '#fff'; g.stroke(); g.fillStyle = GREEN; g.fill(); }
+    g.restore(); path(ix, iy, iw, ih, 24); g.lineWidth = 3; g.strokeStyle = 'rgba(10,85,64,.18)'; g.stroke(); pill(head, x + cw / 2, ct - 28, 56, hb, hc, 32); text(big, x + cw / 2, ct + 450, 800, 42, c, iw); text(small, x + cw / 2, ct + 498, 600, 32, SUB, iw); };
+  col(L, now, 388, 125, 662, soon ? '지금' : '전에는', '#5B6660', '#fff', '#F0F3F2', '길가', soon ? '인도에서 타요' : '인도에서 탔어요', INK); col(R - cw, after, 212, 44, 760, soon ? '개통 뒤' : '이제', GREEN, '#fff', SOFT, `길 가운데 ${n}번`, '횡단보도로 건너가요', GREEN);
+  const ay = ct + 46 + ih / 2; g.beginPath(); g.arc(C, ay, 40, 0, 7); g.fillStyle = YEL; g.fill(); g.lineWidth = 8; g.strokeStyle = '#fff'; g.stroke(); line([[C - 16, ay], [C + 16, ay]], 8, '#3A2600'); line([[C + 3, ay - 14], [C + 17, ay], [C + 3, ay + 14]], 8, '#3A2600');
+  // 브루미가 말하는 알아 둘 점
+  if (brumi) { const h = 186; g.drawImage(brumi, L + 6, 1262 - h, h * brumi.width / brumi.height, h); }
+  const bx = 308, bw = R - bx; g.beginPath(); g.moveTo(bx - 22, 1168); g.lineTo(bx + 14, 1146); g.lineTo(bx + 14, 1190); g.closePath(); g.fillStyle = '#FBF3DC'; g.fill(); box(bx, 1090, bw, 156, 32, '#FBF3DC');
+  const facts = [['옮기는 거리 (추정)', m ? `약 ${m}m` : '거의 같은 자리'], ['새 위치 (추정)', `${stopBy(n).dong} 기린대로`]], fw = bw / 2, vs = Math.min(...facts.map(x => fit(x[1], 800, 42, fw - 64))); // 두 답은 같은 크기로
+  facts.forEach(([k, v], i) => { const x = bx + fw * (i + .5); text(k, x, 1152, 600, 32, '#6B3E00', fw - 32); text(v, x, 1210, 800, vs, INK, fw - 32); }); g.fillStyle = '#E7D6A8'; g.fillRect(bx + fw - 1, 1122, 2, 96);
+  text('그림은 이해를 돕는 예시예요', C, 1326, 600, 26, '#D3EFDD');
   return new Promise(r => cv.toBlob(b => r(b), 'image/png'));
 }
 let shareBlob = null, shareName = '', shareUrl = '';
