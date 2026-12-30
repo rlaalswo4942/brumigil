@@ -74,7 +74,7 @@
   function next(r, i, from) { var o = r.s[i * 2 + 1], k; for (k = 0; k < r.deps.length; k++) if (r.deps[k] + o >= from) return r.deps[k] + o; return null; }
   function better(a, b) { return !b || a.get < b.get - .5 || (Math.abs(a.get - b.get) <= .5 && a.foot < b.foot); }
   function plan(D, starts, ends, now, type) {
-    var R = ready(D, type), endAt = {}, reach = {}, same = {}, direct = [], swap = null;
+    var R = ready(D, type), endAt = {}, reach = {}, same = {}, direct = [], swap = null, pairs = {};
     ends.forEach(function (e) { endAt[e.id] = e.walk; });
     R.forEach(function (r) { // 한 번에 가는 길: 노선마다 가장 일찍 닿는 것 하나
       var best = null;
@@ -90,11 +90,11 @@
       for (var k = 0; k < ends2[ends2.length - 1]; k++) { var id = r.s[k * 2];
         same[D.stops[id][0]].forEach(function (from) { var a = reach[from]; if (!a || a.r.no === r.no) return; var hop = from === id ? 0 : walk(dist(D.stops[from][1], D.stops[from][2], D.stops[id][1], D.stops[id][2])) + 1; if (hop > 6) return;
           var at = next(r, k, a.get + hop + SWAP); if (at == null) return;
-          ends2.forEach(function (j) { if (j <= k) return; var e = r.s[j * 2], get = at + r.s[j * 2 + 1] - r.s[k * 2 + 1], o = { legs: [a, { r: r, on: id, walk: hop, at: at, off: e, get: get, i: k, j: j }], walk: a.walk, last: endAt[e], get: get + endAt[e], foot: a.walk + hop + endAt[e] }; if (better(o, swap)) swap = o; }); }); }
+          ends2.forEach(function (j) { if (j <= k) return; var e = r.s[j * 2], get = at + r.s[j * 2 + 1] - r.s[k * 2 + 1], o = { legs: [a, { r: r, on: id, walk: hop, at: at, off: e, get: get, i: k, j: j }], walk: a.walk, last: endAt[e], get: get + endAt[e], foot: a.walk + hop + endAt[e] }; var no = a.r.no + '>' + r.no; if (better(o, swap)) swap = o; if (better(o, pairs[no])) pairs[no] = o; }); }); }
     });
     // 도착이 3분 넘게 빠르지 않으면 덜 걷는 길이 먼저예요
     direct.sort(function (a, b) { return a.get - b.get; }); var d = direct[0] || null; direct.forEach(function (x) { if (x.get <= direct[0].get + 3 && x.foot < d.foot) d = x; });
-    return { direct: d, swap: swap, more: direct.filter(function (x) { return x !== d && x.legs[0].r.no !== d.legs[0].r.no; }).slice(0, 2) };
+    return { direct: d, swap: swap, more: direct.filter(function (x) { return x !== d && x.legs[0].r.no !== d.legs[0].r.no; }).slice(0, 2), all: direct, swaps: Object.keys(pairs).map(function (k) { return pairs[k]; }).sort(function (a, b) { return a.get - b.get || a.foot - b.foot; }) };
   }
   // 걸리는 시간. 버스가 한 시간 넘게 남았으면(long) 기다리는 시간은 빼고 나서서 도착할 때까지만 세요. 전주 버스는 모두 5시 뒤에 나서니 그 전이면 첫차(first)예요
   function span(o, now, tomorrow) {
@@ -103,14 +103,31 @@
   }
   // 지금(없으면 내일 첫차) 갈 수 있는 길. 앞의 것이 추천이에요
   function find(D, starts, ends, date) {
-    var now = date.getHours() * 60 + date.getMinutes(), p = plan(D, starts, ends, now, dayType(date)), tomorrow = false, l = [];
-    if (!p.direct && !p.swap) { var t = new Date(date.getTime()); t.setDate(t.getDate() + 1); p = plan(D, starts, ends, 0, dayType(t)); tomorrow = true; }
+    var p = soon(D, starts, ends, date), l = [];
     if (p.direct) l.push(p.direct);
     if (p.swap && (!p.direct || p.swap.get + 3 < p.direct.get)) { if (p.direct && p.swap.get + SLOWER < p.direct.get) l.unshift(p.swap); else l.push(p.swap); }
-    var min = Math.min.apply(null, l.map(function (x) { return x.get; }));
-    l.forEach(function (x) { x.straight = x.legs.length === 1; x.fast = x.get === min; span(x, now, tomorrow); x.wait = tomorrow ? null : Math.floor(x.legs[0].at - now); });
-    return { list: l, more: p.more, tomorrow: tomorrow };
+    return { list: label(l, p), more: p.more, tomorrow: p.tomorrow };
   }
+  // 사람이 고를 길 다섯 개까지: 번호가 다른 직통 셋, 첫 버스가 다른 환승 둘(직통이 없으면 넷). 앞의 것이 추천이고 나머지는 일찍 닿는 순서예요
+  function choices(D, starts, ends, date) {
+    var p = soon(D, starts, ends, date), seen = {}, first = {}, d = p.direct, l = [];
+    if (d) l = [d].concat(p.all).filter(function (x) { var n = x.legs[0].r.no; return x.get <= d.get + 60 && !seen[n] && (seen[n] = true); }).slice(0, 3);
+    // 직통이 더 빨리 닿는 버스를 끼워 갈아타는 길, 직통보다 10분 넘게 늦는 환승은 고를 까닭이 없어서 빼요
+    p.swaps.filter(function (s) { return !d || (s.get <= p.all[0].get + 10 && !p.all.some(function (x) { return x.get <= s.get && s.legs.some(function (g) { return g.r.no === x.legs[0].r.no; }); })); })
+      .filter(function (s) { var n = s.legs[0].r.no; return !first[n] && (first[n] = true); }).slice(0, d ? 2 : 4).forEach(function (s) { l.push(s); });
+    return { list: order(label(l, p)), tomorrow: p.tomorrow };
+  }
+  // 추천을 맨 앞에, 나머지는 일찍 닿는 순서로. 갈아탈 버스를 놓치는 길(risk)은 맨 뒤예요. 추천은 직통이고(3분 차이면 덜 걷는 쪽), 환승이 15분 넘게 빠를 때만 환승이에요
+  function order(l) {
+    l = l.slice().sort(function (a, b) { return !!a.risk - !!b.risk || a.get - b.get; }); var d = l.filter(function (x) { return x.straight; }), best = d[0]; d.forEach(function (x) { if (x.get <= d[0].get + 3 && x.foot < best.foot) best = x; });
+    if (!best || l[0].get + SLOWER < best.get) best = l[0]; return l.length ? [best].concat(l.filter(function (x) { return x !== best; })) : l;
+  }
+  function soon(D, starts, ends, date) { // 오늘 갈 수 있는 길이 없으면 내일 첫차로
+    var now = date.getHours() * 60 + date.getMinutes(), p = plan(D, starts, ends, now, dayType(date)); p.tomorrow = false;
+    if (!p.direct && !p.swap) { var t = new Date(date.getTime()); t.setDate(t.getDate() + 1); p = plan(D, starts, ends, 0, dayType(t)); p.tomorrow = true; }
+    p.now = now; return p;
+  }
+  function label(l, p) { var min = Math.min.apply(null, l.map(function (x) { return x.get; })); l.forEach(function (x) { x.straight = x.legs.length === 1; x.fast = x.get === min; span(x, p.now, p.tomorrow); x.wait = p.tomorrow ? null : Math.floor(x.legs[0].at - p.now); }); return l; }
   // 정류장에 오는 버스: 번호와 방향마다 하나씩, 빠른 순서로. at은 다음 버스(오늘 끝났으면 null), late는 아직 첫 정류장을 떠나지 않은 버스가 오는 시각
   function board(D, id, date) {
     var now = date.getHours() * 60 + date.getMinutes(), by = {}, k;
@@ -132,5 +149,5 @@
     if (b) { t = next(b.r, b.i, at + c.ride + b.walk + SWAP); if (t == null) return false; b.get += t - b.at; b.at = t; } else o.last = c.last;
     o.legs[0] = { r: c.r, on: a.on, walk: a.walk, at: at, off: c.off, get: at + c.ride, i: c.i, j: c.j }; o.get = (b || o.legs[0]).get + o.last; span(o, now, false); return true;
   }
-  root.BrumiGo = { close: close, seek: seek, mates: mates, board: board, rides: rides, due: due, shift: shift, find: find, plan: plan, trip: trip, placeIn: placeIn, similar: similar, near: near, around: around, clock: clock, dayType: dayType, dist: dist };
+  root.BrumiGo = { close: close, seek: seek, mates: mates, board: board, rides: rides, due: due, shift: shift, find: find, choices: choices, order: order, plan: plan, trip: trip, placeIn: placeIn, similar: similar, near: near, around: around, clock: clock, dayType: dayType, dist: dist };
 })(typeof window === 'undefined' ? globalThis : window);
