@@ -98,6 +98,7 @@ pages.home = () => {
     <button class="hey" data-act="hey" aria-label="브루미에게 인사하기"><i class="spr walk"></i><i class="spr wave"></i></button>
     <a class="bub" href="${own ? '#mystop' : '#ask'}" aria-live="polite">${!own ? `<b>${heyHello()}</b>` : f ? `<b><em>${f.r}번</em>${firstBus(f.m) ? ' 첫차가' : '이'}<br> ${f.m < 1 ? '곧 도착해요!' : (farOff(f.m) ? busAt(f.m) : f.m + '분 뒤') + '에 와요!'}</b>` : `<b>${D ? '오늘 버스가<br> 모두 끝났어요' : '안녕하세요,<br> 브루미예요!'}</b>`}<small>${own ? '내 정류장 보기' : '눌러서 물어보세요'}</small><svg class="tail0" viewBox="0 0 44 26" aria-hidden="true"><path d="M14 0h30v2C34 5 24 16 1 25 11 17 15 9 14 0z" fill="currentColor"/></svg><svg class="tail" viewBox="0 0 16 16" aria-hidden="true"><rect width="16" height="16" rx="3" fill="currentColor"/></svg></a>
   </section>
+  ${window.rideCard?.() || ''}
   <section class="card next" aria-labelledby="h-next">
     <div class="hd">${own ? '<span class="tag y">내 정류장</span>' : '<a class="tag y" href="#stops">정류장 정하기</a>'}<span id="h-next">${my ? esc(cityFavName(my)) : `<i class="no">${c.n}번 · </i>${esc(nameParts(c.near)[0])}`}</span><button class="live" data-act="relook" aria-label="${a.some(x => x.live) ? '실시간' : '시간표 추정'}, 다시 확인">${a.some(x => x.live) ? '실시간' : '시간표 추정'}${ico('refresh', 's')}</button></div>
     ${f ? `<div class="main"><span class="rb">${f.r}</span><div class="grow"><b>${f.d}</b><br><span class="cap">${allT && f.low == null && !S.low ? '' : lowText(f)}</span></div><span class="n${f.m < 1 ? " now" : ""}">${f.m < 1 ? "곧 도착" : inMin(f.m)}</span></div>
@@ -322,6 +323,7 @@ pages.family = () => {
 
 pages.alerts = () => `${topBar('알림', '#home')}
   <div class="wrap">
+    ${window.rideCard?.() || ''}
     ${S.log.length ? `<section class="card list">${S.log.map(x => `<div class="li"><span class="ii y">${ico('bell-ringing')}</span><span class="grow"><b>${esc(x.m)}</b><small>브루미 출근 알림 · ${esc(x.t)}</small></span></div>`).join('')}</section>` : agentCard()}
     <h2 class="h2 mt">다른 알림 ${EX}</h2>
     <section class="card list">${[

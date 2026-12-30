@@ -20,4 +20,10 @@ const staffOnly = async () => { const sb = await boss(); if (!sb) throw new Erro
 const note = (id, x) => { rows.set(id, { id, post: null, pinned: null, views: 0, ...rows.get(id), ...x }); return loadNotices(); };
 export async function write(n, pin) { must(await (await staffOnly()).rpc('notice_save', { p_id: n.id, p_post: n, p_pin: pin })); await note(n.id, { post: n, pinned: pin }); }
 export async function pin(id, on) { const pins = C.notices.pins, local = !on && pins.includes(id); if (!on && origin('notices.pins')?.includes(id)) throw new Error('저장소에서 고정한 공지라 여기서는 풀 수 없어요'); must(await (await staffOnly()).rpc('notice_pin', { p_id: id, p_pin: on })); const kept = !local || setEdit('notices.pins', pins.filter(x => x !== id)); await note(id, { pinned: on }); if (!kept) throw new Error('고정은 풀었지만 이 기기에 저장할 자리가 없어요. 새로 고치면 다시 고정돼 보일 수 있어요'); }
-export async function drop(n) { if (n.live) { must(await (await staffOnly()).rpc('notice_drop', { p_id: n.id })); rows.delete(n.id); await loadNotices(); return; } setEdit('notices.list', sync().filter(x => !x.live && x.id !== n.id)); }
+// 지운 공지는 담당자만 서버에서 받아요. 다시 올리면 오늘 날짜로 모두에게 보여요
+// 서버에 지운 때를 적는 칸(gone)이 없으면 지운 공지가 아주 없어져요. 그때는 지우지 않고 할 일을 알려요
+const kept = r => { if (r.error?.code === '42703') throw new Error('지운 공지를 남겨 둘 자리가 아직 없어요. 슈퍼베이스에서 새 notices.sql을 먼저 실행해 주세요'); return must(r); };
+export async function trash() { return kept(await (await staffOnly()).from('notices').select('id,post,gone').not('gone', 'is', null).order('gone', { ascending: false }).limit(200)).filter(r => r.post).map(r => ({ ...post(r.id, r.post), raw: r.post, gone: r.gone })); }
+export const again = n => write({ ...n.raw, id: n.id, date: today() }, false);
+export const today = () => new Date().toLocaleDateString('sv-SE');
+export async function drop(n) { if (n.live) { const sb = await staffOnly(); kept(await sb.from('notices').select('gone').limit(1)); must(await sb.rpc('notice_drop', { p_id: n.id })); rows.delete(n.id); await loadNotices(); return; } setEdit('notices.list', sync().filter(x => !x.live && x.id !== n.id)); }

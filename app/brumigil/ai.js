@@ -83,6 +83,7 @@ function intent(q) {
     return /가까운|우리 집/.test(s) ? 'dest' : 'clarify';
   }
   if (place) return 'dest';
+  if (/(집|정류장) ?(앞|근처)?(에|의)? ?(오는 ?)?버스[?!.\s]*$/.test(s)) return 'arrive'; // "우리 집 앞 버스"
   if (/병원|시장|가려고/.test(s)) return 'clarify';
   return 'none';
 }

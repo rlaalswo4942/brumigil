@@ -241,8 +241,8 @@ async function homeAnswer(q) {
 }
 // 답에 나온 길은 그 답의 '지도로 보기'를 누를 때 지도에 올려요. 답을 기다리다 다른 화면에서 적은 출발·도착은 덮지 않아요
 const askTrips = [];
-const askTrip = t => { if (location.hash === '#ask') { T = { ...t }; MV = null; mapMode = 'now'; } return `data-trip="${askTrips.push(t) - 1}"`; };
-document.addEventListener('click', e => { const t = askTrips[e.target.closest('[data-trip]')?.dataset.trip]; if (t) { T = { ...t }; MV = null; mapMode = 'now'; } }, true);
+const askTrip = t => { if (location.hash === '#ask') { T = { ...t, res: t.res && { ...t.res } }; MV = null; mapMode = 'now'; } return `data-trip="${askTrips.push(t) - 1}"`; };
+document.addEventListener('click', e => { const t = askTrips[e.target.closest('[data-trip]')?.dataset.trip]; if (t) { T = { ...t, res: t.res && { ...t.res } }; MV = null; mapMode = 'now'; } }, true); // 지도에서 다른 버스를 골라도 답에 적힌 버스는 그대로 있어요
 async function askAgent(q) {
   if (!D) return null;
   const t = AG.parseArrive(q);

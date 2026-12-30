@@ -15,14 +15,14 @@ const said = m => { const r = m.r; if (!r) return `<p class="dim">${T('chat.wait
     ${r.sources?.length ? `<details><summary>${T('chat.src')} ${r.sources.length}개</summary><ul>${r.sources.slice(0, 4).map(s => `<li>${esc(s.text)}</li>`).join('')}</ul></details>` : ''}<small>${T(m.say ? 'chat.by.pia' : 'chat.by.search')}</small>`; };
 const qs = () => C.chat.groups[group].ask.map((q, i) => `<button class="chip" data-act="quick" data-q="${esc(q)}">${T(`chat.groups.${group}.ask.${i}`)}</button>`).join('');
 function draw() {
-  const el = $('#chat'), box = $('.cform input', el), draft = box?.value || '', typing = draft && box === document.activeElement; el.className = open ? 'open' : ''; // 답을 기다리며 쓰던 글은 지우지 않아요
+  const el = $('#chat'), box = $('.cform input', el), draft = box?.value || '', typing = draft && box === document.activeElement, at = typing && [box.selectionStart, box.selectionEnd]; el.className = open ? 'open' : ''; // 답을 기다리며 쓰던 글은 지우지 않아요
   if (!open) { el.innerHTML = `<button class="brumi" data-act="chat" aria-label="${esc(C.chat.bubble)}, ${esc(C.chat.open)}"><span class="bub"><b>${esc(C.chat.bubble)}</b><small>${esc(C.chat.bubbleTo)}</small></span><img src="img/brumi-wave.webp" alt="" width="84" height="80"></button>`; return; }
   el.innerHTML = `<div class="chatbox" role="dialog" aria-label="${esc(C.chat.name)}"><div class="chead"><img src="img/brumi-smile.webp" alt="" width="40" height="40"><b>${T('chat.name')}</b><button class="x" data-act="chat" aria-label="닫기">${icon('x')}</button></div>
     <div class="clog" aria-live="polite"><div class="msg">${T('chat.hello')}</div>${log.map(m => `<div class="msg me">${esc(m.q)}</div><div class="msg">${answer(m)}</div>`).join('')}
     <div class="qfloat" aria-live="off"><div class="qtabs" role="group" aria-label="질문 종류">${C.chat.groups.map((g, i) => `<button data-act="qgroup" data-n="${i}" aria-pressed="${i === group}">${T(`chat.groups.${i}.name`)}</button>`).join('')}</div><div class="quick">${qs()}</div></div></div>
     <form class="cform"><button type="button" class="btn soft mic" data-act="mic" aria-label="말로 묻기" title="말한 소리는 브라우저 회사의 받아쓰기를 거쳐요">${icon('microphone')}</button><input aria-label="질문" maxlength="200" autocomplete="off" placeholder="${esc(C.chat.placeholder)}"><button class="btn" aria-label="보내기">${icon('send')}</button></form></div>`;
   $('form', el).onsubmit = e => { e.preventDefault(); const i = $('input', el), q = i.value; i.value = ''; ask(q); };
-  if (draft) { const i = $('.cform input', el); i.value = draft; if (typing) i.focus({ preventScroll: true }); }
+  if (draft) { const i = $('.cform input', el); i.value = draft; if (typing) { i.focus({ preventScroll: true }); i.setSelectionRange(...at); } }
   // 마우스 바퀴로도 옆으로 넘겨요. 끝에 닿으면 대화가 움직여요
   $('.qfloat', el).onwheel = e => { const r = e.target.closest('.qtabs,.quick'); if (!r || e.ctrlKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return; const was = r.scrollLeft; r.scrollLeft += e.deltaY; if (r.scrollLeft !== was) e.preventDefault(); };
   const l = $('.clog', el), last = l.querySelectorAll('.msg.me'); if (last.length) l.scrollTop = last[last.length - 1].offsetTop - 8;

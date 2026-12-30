@@ -554,3 +554,5 @@ html.large .next .dep b,html.large .next .main b{min-width:0;overflow-wrap:anywh
 #mf:placeholder-shown:not(:focus)+.mfm,#tf:placeholder-shown:not(:focus)+.mfm{display:inline-flex}.mapp:has(.acl) .mfm{display:none!important}
 .tripf .mfm{position:absolute;right:68px;top:12px}@media(max-width:350px){.mfm{padding:0 9px}.mfm span{display:none}}#mf::placeholder,#tf::placeholder,#mq::placeholder,#tt::placeholder{color:#66716B;font-weight:500;opacity:1}
 .hero.hi .bub.go small:after{content:"";width:6px;height:6px;margin:1px 2px 0 3px;border:solid currentColor;border-width:1.8px 1.8px 0 0;transform:rotate(45deg)}
+/* 승차 알림: 첫 화면에서는 버스 카드 위에 놓여요 */
+.hero+.ridec{margin:-26px 16px 0;padding:18px;position:relative;z-index:4}.ridec+.next{margin-top:12px}.ridec .big{line-height:1.4}.ac .opts{margin-top:10px}
