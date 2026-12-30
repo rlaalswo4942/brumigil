@@ -24,6 +24,18 @@ export function contentDocs(c) {
   return out;
 }
 
+// "병무청 말고 시청 가는 버스" → 뺀다고 한 말을 지우고 나머지로 답해요. { q: 남은 말, not: 뺀 말 }, 그런 말이 아니면 null
+// 앱(app/agent.js)도 똑같은 글을 써요. 한쪽을 고치면 다른 쪽도 고쳐 주세요 (다르면 시험이 떨어져요)
+const notThis = q => {
+  const m = /^(.*\S)\s*(말고|말구|아니라|아니고|빼고|됐고)(?![도는])요?[\s,.]*(.*)$/.exec(q); if (!m || (m[2] === '됐고' && !/[은는]$/.test(m[1])) || /갈아타|환승|알림|알람|안내/.test(m[1]) || /^(반대|맞은|건너|옆)/.test(m[3])) return null; // '갈아타지 말고'는 곳이 아니라 조건이고, '시청 맞은편 말고 반대쪽'은 여전히 시청 이야기예요
+  if (!/[가-힣a-z0-9]/i.test(m[3])) { // "한옥마을 가는 버스, 시청 말고"처럼 뒤에서 뺄 때
+    const l = /^(.*\S)\s*[,.?!]\s*([^,.?!]+)$/.exec(m[1]) || (!/버스$|거$|것$|건$|길$|데$/.test(m[1]) && /^(.*(?:가|타|버스|와|오).*?)[\s,.?!]+(\S+)$/.exec(m[1])); return l ? { q: l[1], not: l[2] } : { q: '', not: m[1] };
+  }
+  const h = /^(.*\S)\s+(\d[\d-]* ?번(?: ?버스)?)$/.exec(m[1]) || /^(.*(?:에서|부터|에|쯤|[,.?!]|오늘|내일|모레|요일|주말|아침|점심|저녁|밤|오전|오후|\d:\d\d|(?:\d|[한두세네섯곱덟홉열]) ?시(?: ?반| ?\d+ ?분)?))\s+(\S.*)$/.exec(m[1]); // 버스 번호만 뺄 때와, 출발지와 때는 남겨요
+  return { q: ((h ? h[1] + ' ' : '') + m[3]).trim(), not: h ? h[2] : m[1] };
+};
+// 때를 정한 말. 웹은 버스 시각을 답하지 않으니, 정류장만 알려 주고 끝내지 않고 그렇다고 먼저 말해요
+const WHEN = /(^|[\s,.])(오늘 ?(새벽|아침|오전|점심|낮|오후|저녁|밤)|내일|모레|낼 |주말|(이번|다음) ?주|[월화수목금토일]요일)|(^|[\s가-힣])(\d{1,2}|한|두|세|네|다섯|여섯|일곱|여덟|아홉|열|열한|열두) ?시(?![간내외장청])|\d:\d\d|막차|첫차/;
 export function makeAsk({ docs, aliases, dialect, content }) {
   const all = [...docs, ...contentDocs(content)].map(d => ({ ...d, g: grams(d.text) }));
   const by = id => all.find(d => d.id === id), stops = all.filter(d => d.meta.type === 'stop'), marks = all.filter(d => d.meta.type === 'landmark'), routes = all.filter(d => d.meta.type === 'route');
@@ -40,7 +52,7 @@ export function makeAsk({ docs, aliases, dialect, content }) {
   }
   const make = (kind, big, lines, sources, more = {}) => ({ kind, big, lines, sources, central: [], stop: null, mode: 'search', text: [big, ...lines.map(l => l.join(': '))].join('\n'), ...more });
 
-  function placeAnswer(ps, q) {
+  function placeAnswer(ps, q, noBus) {
     const p = ps[0], ds = p.stops.map(n => stops.find(s => s.meta.name === n)).filter(Boolean).sort((a, b) => a.meta.cdist - b.meta.cdist);
     if (!ds.length) return null;
     const d = ds[0], m = d.meta, label = p.mark ? p.k : p.k.length > 1 ? p.k : shortName(m.name);
@@ -48,8 +60,8 @@ export function makeAsk({ docs, aliases, dialect, content }) {
     const act = /내려|내리/.test(q) ? '내려요' : '타요';
     const lines = [['지금은', `아직 길가 정류장에서 ${act}`], ['2월부터', `${shortName(m.name)} 정류장이 길 가운데로 옮겨요 (위치는 추정)`]];
     const to = ps.slice(1).find(x => !x.stops.some(s => p.stops.includes(s)));
-    if (to) { const set = x => new Set(x.stops.flatMap(n => (stops.find(s => s.meta.name === n)?.meta.routes || '').split(/[,;]\s*/)).filter(Boolean)), a = set(p), b = set(to), both = [...a].filter(x => b.has(x)); lines.push([`${to.k}까지`, both.length ? `${both.slice(0, 6).map(x => x + '번').join(', ')}이 두 곳을 모두 지나요` : '한 번에 가는 버스를 자료에서 못 찾았어요']); }
-    else if (m.routes) lines.push(['버스', m.routes.split(/[,;]\s*/).slice(0, 6).map(x => x + '번').join(', ')]);
+    if (to) { const set = x => new Set(x.stops.flatMap(n => (stops.find(s => s.meta.name === n)?.meta.routes || '').split(/[,;]\s*/)).filter(Boolean)), a = set(p), b = set(to), both = [...a].filter(x => b.has(x) && x !== noBus); lines.push([`${to.k}까지`, both.length ? `${both.slice(0, 6).map(x => x + '번').join(', ')}이 두 곳을 모두 지나요` : '한 번에 가는 버스를 자료에서 못 찾았어요']); }
+    else if (m.routes) lines.push(['버스', m.routes.split(/[,;]\s*/).filter(x => x !== noBus).slice(0, 6).map(x => x + '번').join(', ')]);
     lines.push(['건너는 길', m.cross]);
     if (/휠체어|유모차|장애|전동/.test(q)) lines.push(['휠체어', '턱을 낮춘 횡단보도로 건너고, 저상버스인지 확인하고 타요']);
     if (/고령|어르신|힘들|무서|위험|할머니|할아버지/.test(q)) lines.push(['천천히', '신호등 있는 횡단보도로 건너고, 길 가운데 섬에서 쉬었다 가도 돼요']);
@@ -60,9 +72,16 @@ export function makeAsk({ docs, aliases, dialect, content }) {
 
   const sosRe = new RegExp(content.faq?.list.find(x => x.id === 'sos')?.re?.join('|') || '(?!)'); // 앱의 SOS_SHAPE와 같은 목록
   return function ask(raw) {
-    const q = normalize(String(raw).slice(0, 200), dialect), ps = places(q), faq = (id, big, go) => { const d = by('faq-' + id); return make(id.startsWith('scope') ? 'scope' : id, big, [...(['cross', 'access', 'safe', 'change'].includes(id) ? [['지금은', '아직 길가 정류장에서 타요. 길 가운데는 2월부터예요']] : []), ['알려 드려요', d.text.replace(/^[^:]{1,20}: /, '')]], src(d), { go }); };
+    const said = normalize(String(raw).slice(0, 200), dialect), cut = notThis(said);
+    const r = answer(cut ? cut.q : said, said, /\d[\d-]*(?= ?번)/.exec(cut?.not || '')?.[0]); if (cut) r.asked = cut.q; // asked: '말고' 앞을 뺀 말. 길 찾기로 넘길 때 써요
+    if (!['place', 'route'].includes(r.kind) || !WHEN.test(cut ? cut.q : said)) return r;
+    const big = '그때 오는 버스는 이 웹에서 알려 드리지 않아요', lines = [['대신', '앱의 AI 물어보기에 같은 말로 물어봐 주세요'], ...(r.kind === 'route' ? [['지금은', '아직 길가 정류장에서 타요']] : r.lines.slice(0, 1)), ['개통하면', r.big], ...r.lines.slice(r.kind === 'route' ? 0 : 1)];
+    return { ...r, kind: 'when', big, lines, text: [big, ...lines.map(l => l.join(': '))].join('\n') };
+  };
+  function answer(q, said, noBus) { // noBus: '337번 말고'의 337
+    const ps = places(q), faq = (id, big, go) => { const d = by('faq-' + id); return make(id.startsWith('scope') ? 'scope' : id, big, [...(['cross', 'access', 'safe', 'change'].includes(id) ? [['지금은', '아직 길가 정류장에서 타요. 길 가운데는 2월부터예요']] : []), ['알려 드려요', d.text.replace(/^[^:]{1,20}: /, '')]], src(d), { go }); };
     // 다친 사람이 늘 먼저예요. '표지판이 쓰러' 같은 물건 말만 지우고 다시 찾아요
-    const sos = content.faq?.list.find(x => x.id === 'sos'), hurt = sos?.not.reduce((s, w) => s.replaceAll(w, ' '), q);
+    const sos = content.faq?.list.find(x => x.id === 'sos'), hurt = sos?.not.reduce((s, w) => s.replaceAll(w, ' '), said); // 위급한 말은 '말고' 앞도 다 봐요
     if (sos && (sosRe.test(hurt) || sos.any.some(w => hurt.includes(w)))) return make('sos', sos.big, sos.lines, src(by('web-q-sos')));
     if (/택시/.test(q)) return faq('scope-taxi', '택시는 안내하지 않아요');
     if (/지하철|전철/.test(q)) return faq('scope-subway', '전주에는 지하철이 없어요');
@@ -82,7 +101,7 @@ export function makeAsk({ docs, aliases, dialect, content }) {
     const rn = q.match(/(\d{1,4}(?:-\d)?)\s*번/), rs = rn ? routes.filter(d => d.meta.no === rn[1]) : [];
     if (rs.length) return make('route', `${rn[1]}번은 2월부터 길 가운데 정류장에서 타요`, rs.slice(0, 2).map(d => [d.meta.to + ' 방향', `${[...new Set(d.meta.centrals.split(','))].join(', ')}번 정류장`]), src(...rs.slice(0, 2)), { go: 'stops' });
     if (rn) return make('unknown', '', [], []);
-    if (ps.length) { const a = placeAnswer(ps, q); if (a) return a; }
+    if (ps.length) { const a = placeAnswer(ps, q, noBus); if (a) return a; }
     if (/횡단보도.*(몇|늘|개수)|유턴|좌회전|우회전|교차로/.test(q)) { const ds = web('compare').filter(d => q.includes(d.text.split(':')[0])); if (ds.length) return make('compare', '이렇게 바뀌어요', ds.map(d => d.text.split(/: (.*)/).slice(0, 2)), src(...ds), { go: 'brt' }); }
     if (/왜|이유|필요/.test(q)) return make('why', '버스가 막히지 않고 제시간에 다니게 하려고 해요', content.brt.why.map(w => [w.name, w.num]), src(...web('why')), { go: 'brt' });
     if (/휠체어|유모차|장애|전동/.test(q)) return faq('access', '2월부터는 턱을 낮춘 횡단보도로 건너 저상버스를 타요', 'brt');
@@ -92,7 +111,7 @@ export function makeAsk({ docs, aliases, dialect, content }) {
     if (/기린대로.*버스|버스.*기린대로/.test(q)) return faq('change', '기린대로 버스는 2월부터 길 가운데 정류장에서 타요', 'stops');
     if (/BRT|비알티/i.test(q)) return faq('brt', '버스만 다니는 길을 가운데에 만드는 일이에요', 'brt');
     return make('unknown', '', [], []); // 모르면 지어내지 않아요
-  };
+  }
 }
 
 // AI가 풀어 쓴 말 검사: 자료에 없는 숫자나 한글 아닌 글자가 있으면 쓰지 않아요
