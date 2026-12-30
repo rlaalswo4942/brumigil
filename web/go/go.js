@@ -102,7 +102,7 @@
     });
   }
   // ---------- 길 고르기 ----------
-  function quick() { var k = -1; S.res.list.forEach(function (x, i) { if (x.straight && (k < 0 || x.get < S.res.list[k].get)) k = i; }); return k; } // 가장 일찍 닿는 직통
+  function quick() { return G.straight(S.res.list); }
   function shown() { var k = quick(); return S.only && k >= 0 ? [k] : S.res.list.map(function (_, i) { return i; }); }
   function open(i) { fresh.run = (fresh.run || 0) + 1; S.pick = i; S.view = 'all'; S.info = false; if (!S.deep) { S.deep = true; history.pushState({ way: 1 }, ''); } draw(); top(); }
   function choice(i) {

@@ -23,7 +23,7 @@ export default { html: () => `<div class="ad"></div>`, mount(el) {
   // 휴대폰: 대화나 공지 쓰기를 화면 전체로 열어요. 기기의 뒤로 가기로도 닫혀요
   let shut = null; const dive = f => { if (!shut) history.pushState({ ad: 1 }, ''); shut = f; box.classList.add('deep'); }, pop = () => { const f = shut; if (!f) return; shut = null; box.classList.remove('deep'); f(); }; addEventListener('popstate', pop);
   // 아이폰은 자판이 올라와도 화면 높이가 그대로예요. 보이는 높이를 직접 재서 맞춰요 (손가락으로 키워 볼 때와 너무 낮을 때는 그대로)
-  const vv = window.visualViewport, fit = () => { const h = vv.height, on = vv.scale < 1.01 && h > 300 && document.documentElement.clientHeight - h > 100; box.style.height = on ? h + 'px' : ''; if (on) scrollTo(0, 0); }; vv?.addEventListener('resize', fit);
+  const vv = window.visualViewport, fit = () => { const h = vv.height, on = vv.scale < 1.01 && h > 300 && document.documentElement.clientHeight - h > 100; box.style.height = on ? h + 'px' : ''; box.classList.toggle('low', on && h <= 480); if (on) scrollTo(0, 0); }; vv?.addEventListener('resize', fit);
   const gate = m => { if (dead) return; t?.stop(); t = null; shut = null; box.classList.remove('deep'); box.innerHTML = login(m);
     $('form', box).onsubmit = async e => { e.preventDefault(); const f = e.target.elements, b = $('.btn', box); b.disabled = true; try { const { error } = await sb.auth.signInWithPassword({ email: f.email.value.trim(), password: f.password.value }); if (error) return gate(error.code === 'invalid_credentials' ? '이메일이나 비밀번호가 달라요' : why(error)); await enter(); } catch (x) { gate(why(x)); } }; };
   const leave = async () => { t?.stop(); await sb.auth.signOut({ scope: 'local' }); gate(); };

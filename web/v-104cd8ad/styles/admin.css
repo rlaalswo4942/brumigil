@@ -32,3 +32,4 @@ html:has(.ad){scroll-padding-top:0}
 }
 /* 휴대폰에서 답을 쓰는 동안(자판이 올라와 낮아졌을 때)만 처리 상태 단추를 접어서 시민 글을 더 보여요 */
 @media(max-width:860px) and (max-height:480px){.desk .rm:has(textarea:focus) .seg{display:none}}
+@media(max-width:860px){.ad.low .desk .rm:has(textarea:focus) .seg{display:none}}

@@ -122,6 +122,12 @@
     l = l.slice().sort(function (a, b) { return !!a.risk - !!b.risk || a.get - b.get; }); var d = l.filter(function (x) { return x.straight; }), best = d[0]; d.forEach(function (x) { if (x.get <= d[0].get + 3 && x.foot < best.foot) best = x; });
     if (!best || l[0].get + SLOWER < best.get) best = l[0]; return l.length ? [best].concat(l.filter(function (x) { return x !== best; })) : l;
   }
+  // 가장 일찍 닿는 직통의 자리(없으면 -1). 같은 번호가 3분 안에 닿으면 같은 버스로 보고, 덜 걷는 정류장에서 타요(119번처럼 한 번호가 여러 노선일 수 있어 번호로 견줘요)
+  function straight(l) {
+    var k = -1, m; function foot(x) { return x.walk + x.last; }
+    l.forEach(function (x, i) { if (x.straight && (k < 0 || x.get < l[k].get)) k = i; }); m = l[k];
+    l.forEach(function (x, i) { if (x.straight && x.legs[0].r.no === m.legs[0].r.no && x.get <= m.get + 3 && foot(x) < foot(l[k])) k = i; }); return k;
+  }
   function soon(D, starts, ends, date) { // 오늘 갈 수 있는 길이 없으면 내일 첫차로
     var now = date.getHours() * 60 + date.getMinutes(), p = plan(D, starts, ends, now, dayType(date)); p.tomorrow = false;
     if (!p.direct && !p.swap) { var t = new Date(date.getTime()); t.setDate(t.getDate() + 1); p = plan(D, starts, ends, 0, dayType(t)); p.tomorrow = true; }
@@ -149,5 +155,5 @@
     if (b) { t = next(b.r, b.i, at + c.ride + b.walk + SWAP); if (t == null) return false; b.get += t - b.at; b.at = t; } else o.last = c.last;
     o.legs[0] = { r: c.r, on: a.on, walk: a.walk, at: at, off: c.off, get: at + c.ride, i: c.i, j: c.j }; o.get = (b || o.legs[0]).get + o.last; span(o, now, false); return true;
   }
-  root.BrumiGo = { close: close, seek: seek, mates: mates, board: board, rides: rides, due: due, shift: shift, find: find, choices: choices, order: order, plan: plan, trip: trip, placeIn: placeIn, similar: similar, near: near, around: around, clock: clock, dayType: dayType, dist: dist };
+  root.BrumiGo = { close: close, seek: seek, mates: mates, board: board, rides: rides, due: due, shift: shift, find: find, choices: choices, order: order, straight: straight, plan: plan, trip: trip, placeIn: placeIn, similar: similar, near: near, around: around, clock: clock, dayType: dayType, dist: dist };
 })(typeof window === 'undefined' ? globalThis : window);
