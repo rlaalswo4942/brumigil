@@ -59,17 +59,19 @@ function intent(q) {
   if (/분 전에|내릴 때|바뀌면 알려|소식 오면|알림/.test(s)) return 'alert';
   if (/(저상|낮은 ?)버스(는|가)? ?언제/.test(s)) return 'arrive';
   if (/휠체어|저상|유모차|엘리베이터|경사로|눈이 안|소리로|글씨|화장실|더울|지팡이/.test(s)) return 'access';
-  if (/개통|완공|BRT가 뭐|좋아져|빨라져|나무|2월/.test(s)) return 'open';
+  // "시청 앞 버스 어디서 타?"는 시청에서 타려는 말이에요. "시청 가려면 어디서 타?"처럼 가는 말이 있으면 아니에요
+  const place = findPlace(s), ride = place && !place.transfer && /어디(에)?서 ?(버스(를)? ?)?(타|탈)/.test(s) && /앞(?!으로)|옆|근처|주변|정류장|에서/.test(s.replace(/어디에서/g, '')) && !/가려|가면|가는|가고|가야|가서|갈|까지|도착|내리|내려/.test(s);
+  if (!ride && /개통|완공|BRT가 뭐|좋아져|빨라져|나무|2월/.test(s)) return 'open';
   if (/공사|막힌|막혀|통제|우회|돌아가|시끄러운/.test(s)) return 'work';
   if (/^(지금(은)? ?)?(버스(는|를)? ?)?어디서 ?(타|탈)/.test(s) && !findPlace(s)) return 'walk';
   if (/건너|횡단|처음 타|어느 쪽|내리면 어디|계단|차도로|신호|의자 있|밝아|가운데 정류장(은|에|까지)? ?어떻게|타는 법/.test(s)) return 'walk';
   if (/환승|갈아타/.test(s) && !findPlace(s) && !/어디|언제/.test(s)) return 'fare'; // 곳을 말하면 길 안내가 먼저예요
   if (/바뀌|바뀐|없어졌|못 타|길 가운데로|새 정류장|임시 정류장|정류장 번호|반대쪽|어디로 가/.test(s)) return 'change';
-  const place = findPlace(s);
   if (/언제 와|몇 분|오는 버스|금방|멀었|막차|첫차|나가면|나가야|어디쯤|몇 분마다|언제 오/.test(s)) {
     if (!place && !S.stop && /^버스 (언제 와|언제 오)/.test(s)) return 'clarify';
     return 'arrive';
   }
+  if (ride) return 'ride';
   if (/가려면|내리려면|가는 버스|가는 거|어디서 타|몇 번 타|어디서 내려|근처 정류장|가까운 정류장|뭐 타|어떻게 가|알려줘|있어\?/.test(s)) {
     if (/병원/.test(s) && !place) return 'hospital';
     if (place) return 'dest';
@@ -90,6 +92,10 @@ function reply(q) {
   const mine = myN || `${my.n}번 ${esc(shortNear(my.near).split(' · ')[0])}`, myTag = `내 정류장(${myC ? cityFavName(myC) : `${my.n}번`})`;
   let out = '';
   if (t === 'again') return lastAnswer || reply('내 정류장 어디로 바뀌어?');
+  if (t === 'ride') { // 물어본 곳에서 타는 자리: 지금과 개통 뒤
+    const n = place.n, st = stopBy(n), x = D && crossNear(st.axis);
+    return lastAnswer = bot(card('change', `<p><b>${RIDE_NOW}</b></p><p>${place.guess ? `<b>${esc(place.name)}</b>에서 가까운 기린대로 버스는 개통하면` : `개통하면 <b>${esc(place.name)}</b> 쪽은`} <em>길 가운데 ${n}번 ${esc(shortNear(st.near).split(' · ')[0])}</em>에서 타요.</p>${kv([['언제부터', '2027년 2월 임시 개통 목표'], ['정류장까지', esc(place.walk.replace('정류장 ', ''))], ...(x ? [['건너는 길', `가까운 횡단보도 ${far(x.m)}${x.signal ? ' · 신호등 있음' : ''}`]] : [])])}`, { src: '정류장 번호는 실시계획 위치도로 본 추정', ex: place.guess }), A_MAP(`#stop-${n}`, '정류장 보기') + A_SHARE(n, 'change') + A_SAY);
+  }
   if (t === 'arrive' && myC && !place) { // 내 정류장이 기린대로 밖일 때
     if (!HERE) lookMine(); const i = cityId(myC), no = i == null ? '' : busNo(q), ids = HERE ? HERE.ids : [i], arr = no => hereCan(ids.flatMap(k => cityArr(myC, no, k)).sort((x, y) => x.m - y.m)), a = arr(no), l = a.length ? a : arr(''); // 물어본 번호가 없으면 여기 오는 다른 버스를 보여 줘요
     out = bot(card('arrive', `${no && !a.length ? noThat(no, ids.some(k => cityNos(k).some(x => sameNo(x, no))), myN, l.length) : l[0] ? busLead(l[0]) : `<p>${cityNone(myC)}</p>`}<div class="mini">${l.slice(0, 2).map(x => depRow(x, true)).join('')}</div>${HERE && l[0] ? goBox(0, l[0], false, HERE.walk) : ''}${/막차|첫차|저상|몇 분마다/.test(q) ? '<p class="cap">첫차·막차와 저상버스는 아직 기린대로 정류장만 알려 드려요.</p>' : ''}`, { src: `${myN} · ${arrivalSrc(l)}` }), (HERE ? `<button data-act="cityopen" data-i="${i}">${ico('map', 's')}정류장 보기</button>` : A_MAP('#mystop', '정류장 보기')) + A_SAY);
