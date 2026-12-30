@@ -1,5 +1,5 @@
 // 공지의 순서, 고정, 조회수. 담당자가 쓴 공지는 슈퍼베이스(notices 표)에서 받아 원래 공지 뒤에 붙여요. 표가 아직 없으면 content/notices.json만 보여요
-import { C, setEdit } from './store.js';
+import { C, setEdit, myEdit } from './store.js';
 import { config, client, session, must } from './db.js';
 let rows = null; // 표를 읽었으면 Map(id → { post, pinned, views }), 못 읽었으면 null
 const text = (v, n) => typeof v === 'string' ? v.trim().slice(0, n) : '';
@@ -16,6 +16,8 @@ export function seen(id) { const k = 'brumigil.seen.' + id; try { if (!rows || l
 // 공지는 담당자 사이트에서만 써요. 연결이 안 되면 이 기기에만 몰래 저장하지 않고 못 올렸다고 알려요
 export async function boss() { await ready; if (!rows) await loadNotices(); if (!rows) return null; const sb = await client('staff'); return sb && await session(sb) ? sb : null; }
 const staffOnly = async () => { const sb = await boss(); if (!sb) throw new Error('연결이 끊겼거나 로그인이 끝났어요. 새로 고친 뒤 다시 해 주세요'); return sb; };
-export async function write(n, pin) { must(await (await staffOnly()).rpc('notice_save', { p_id: n.id, p_post: n, p_pin: pin })); await loadNotices(); }
-export async function pin(id, on) { if (!on && C.notices.pins.includes(id)) throw new Error('저장소에서 고정한 공지라 여기서는 풀 수 없어요'); must(await (await staffOnly()).rpc('notice_pin', { p_id: id, p_pin: on })); await loadNotices(); }
-export async function drop(n) { if (n.live) { must(await (await staffOnly()).rpc('notice_drop', { p_id: n.id })); await loadNotices(); return; } setEdit('notices.list', sync().filter(x => !x.live && x.id !== n.id)); }
+// 서버가 받은 일은 화면에도 바로 적어 둬요. 바로 뒤에 목록을 못 받아도 옛 목록을 보고 또 올리지 않게요
+const note = (id, x) => { rows.set(id, { id, post: null, pinned: null, views: 0, ...rows.get(id), ...x }); return loadNotices(); };
+export async function write(n, pin) { must(await (await staffOnly()).rpc('notice_save', { p_id: n.id, p_post: n, p_pin: pin })); await note(n.id, { post: n, pinned: pin }); }
+export async function pin(id, on) { const pins = C.notices.pins, local = !on && pins.includes(id); if (local && !myEdit('notices.pins')?.includes(id)) throw new Error('저장소에서 고정한 공지라 여기서는 풀 수 없어요'); must(await (await staffOnly()).rpc('notice_pin', { p_id: id, p_pin: on })); if (local) setEdit('notices.pins', pins.filter(x => x !== id)); await note(id, { pinned: on }); }
+export async function drop(n) { if (n.live) { must(await (await staffOnly()).rpc('notice_drop', { p_id: n.id })); rows.delete(n.id); await loadNotices(); return; } setEdit('notices.list', sync().filter(x => !x.live && x.id !== n.id)); }
