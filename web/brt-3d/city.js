@@ -65,7 +65,7 @@ const Rest = {
 };
 const canvas = (w, h, draw) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); return c; };
 const tex = (c, repeat) => { const t = new T.CanvasTexture(c); t.encoding = T.sRGBEncoding; t.anisotropy = 8; if (c.close) t.flipY = false; if (repeat) t.wrapS = t.wrapT = T.RepeatWrapping; return t; };
-const FONT = (PRE.low ? '"BRT Mark",' : '') + '"BRT Sign","Malgun Gothic","Apple SD Gothic Neo",sans-serif';
+const FONT = '"BRT Sign","Malgun Gothic","Apple SD Gothic Neo",sans-serif';
 /* ---------- 신호 표시면 ---------- */
 const LENS_ON = { value: new Float32Array(64) };
 const lensTex = {};
@@ -125,7 +125,7 @@ async function buildCity(scene, art, step = () => { }) {
   put(near.lot, M.lot, { few: 1, order: FRONT.ground }); put(near.lawn, M.lawn, { cast: 1, few: 1, order: FRONT.ground }); put(near.earth, M.earth, { whole: 1, order: FRONT.ground }); put(near.bush, M.bush, { cast: 1 });
   put(near.grime, M.grime, { order: 1, few: 1 });
   put(near.marks, M.marks, { order: 2, few: 1 });
-  const pt = await new SignSheet(near.paint).build(); M.paint.map = pt.map; put(pt.a.take(), M.paint, { order: 3, whole: 1 });
+  const pt = await new SignSheet(near.paint).build(LOW ? ART.paint : null, PAINTS); M.paint.map = pt.map; put(pt.a.take(), M.paint, { order: 3, whole: 1 });
   put(near.glow, M.glow, { recv: false, few: 1 }); put(near.glass, M.glass, { order: 5, recv: false, few: 1 });
   await breath(); step(.75); const sg = await new SignSheet(near.board).build(LOW ? ART.signs : null); M.sign.map = M.sign.emissiveMap = M.signLit.map = sg.map; put(sg.a.take(), M.sign, { few: 1 }); put(sg.b.take(), M.signLit, { whole: 1, recv: false });
   const numTex = {}; // 보행 신호 남은 시간
@@ -164,7 +164,7 @@ async function buildCity(scene, art, step = () => { }) {
   M.lamp.map = M.pool.map = halo; const lampPts = new T.Points(lg, M.lamp); scene.add(lampPts);
   put(near.pool, M.pool, { whole: 1, recv: false, order: 4 });
   let last = Promise.all(jobs).then(l => l.forEach(f => f())); const placed = last; // 다듬은 모양은 맡긴 차례대로 놓는다
-  const lay = (k, b, { cast, far, order }) => { const job = Mill.send({ ...b, how: 'whole', cast, far }), was = last; last = job.then(async ([d]) => { await was; Still.add(d, M[k], { recv: !far, order }); }); };
+  const lay = (k, b, { cast, far, order }) => { const job = Mill.send({ ...b, how: 'whole', cast, far }), was = last; last = job.then(async ([d]) => { await was; if (G.shown) await new Promise(requestAnimationFrame); Still.add(d, M[k], { recv: !far, order }); }); };
 
   const lodP = new T.Vector3(1e9, 0, 0); let lodT = 0, lodN = -1;
   const lod = (p, S, sr) => { Eye.look(); Still.look(p); if (++lodT < 20 && lodP.distanceToSquared(p) < 6 && lodN === Eye.turn) return; lodT = 0; lodP.copy(p); lodN = Eye.turn; for (const q of flocks) q(p, S, sr); };

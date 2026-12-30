@@ -3,13 +3,13 @@
 const Unpack = {
   // 브라우저에 든 압축 풀기를 쓰고, 그게 없는 옛 휴대폰에서는 아래 inflate 로 푼다
   async load(r) { const b = await r.arrayBuffer(); if (window.DecompressionStream) try { return this.read(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer()); } catch (e) { } return this.read(this.inflate(new Uint8Array(b))); },
-  // 머리말(JSON)과 숫자 줄들. 줄 모양: [종류, 줄 수, 칸 수, 앞 숫자와의 차이인가, 풀었을 때 칸 수]
+  // 머리말(JSON)과 숫자 줄들. 줄 모양: [종류, 줄 수, 칸 수, 앞 숫자와의 차이인가, 풀었을 때 칸 수, 곱할 수(없으면 1)]
   read(buf) {
     const n = new DataView(buf).getUint32(0, true), h = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, n))), B = new Uint8Array(buf, 4 + n), T = { Int8Array, Uint8Array, Int16Array, Uint16Array, Float32Array }; let at = 0;
-    h.s = h.s.map(([t, rows, w, d, o]) => {
+    h.s = h.s.map(([t, rows, w, d, o, m = 1]) => {
       const a = new T[t](rows * o), N = rows * w, z = a.BYTES_PER_ELEMENT, hi = at + N; let i = at; at += N * z;
       if (z > 2) { const q = new Uint8Array(a.buffer); for (let k = 0; k < w; k++) for (let r = 0; r < rows; r++, i++) for (let e = 0; e < z; e++) q[(r * o + k) * z + e] = B[i + e * N]; }
-      else for (let k = 0; k < w; k++) for (let r = 0, j = k, v = 0; r < rows; r++, i++, j += o) { const x = z > 1 ? B[i] | B[i + N] << 8 : B[i]; a[j] = v = d ? v + (x >> 1 ^ -(x & 1)) : x; }
+      else for (let k = 0; k < w; k++) for (let r = 0, j = k, v = 0; r < rows; r++, i++, j += o) { const x = z > 1 ? B[i] | B[i + N] << 8 : B[i]; v = d ? v + (x >> 1 ^ -(x & 1)) : x; a[j] = v * m; }
       return a;
     }); return h;
   },

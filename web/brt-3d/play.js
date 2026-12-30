@@ -197,7 +197,7 @@ function start(kind) {
 function next() { const r = G.run, c = COURSES[r.kind]; r.i++; action(); if (r.i >= c.steps.length) return finish(); const s = c.steps[r.i]; task(`${c.name} ${r.i + 1}/${c.steps.length}`, s.t, s.p); s.goal ? setGoal(...s.goal) : setGoal(null); if (s.enter) s.enter(r); }
 function finish() {
   if (Brumi.m) Brumi.chain('Jump', 'Wave');
-  const r = G.run, c = COURSES[r.kind], sec = Math.round(G.t - G.t0); G.pause = true; action(); setGoal(null); show('top', 0); show('tools', 0); show('dash', 0); show('pedals', 0); show('stick', 0); show('help', 0); show('msg', 0);
+  const r = G.run, c = COURSES[r.kind], sec = Math.round(G.t - G.t0); G.pause = true; r.out = G.mode === 'drive'; action(); setGoal(null); show('top', 0); show('tools', 0); show('dash', 0); show('pedals', 0); show('stick', 0); show('help', 0); show('msg', 0);
   $('e-title').textContent = c.name + ' 완료'; $('e-time').textContent = (sec >= 60 ? Math.floor(sec / 60) + '분 ' : '') + sec % 60 + '초'; $('e-bad').textContent = G.bad + '번'; $('e-list').replaceChildren(...c.learn.map(t => Object.assign(document.createElement('li'), { textContent: t })));
   $('e-next').textContent = COURSES[c.next].name + ' 해보기'; $('e-next').onclick = () => start(c.next); $('e-again').onclick = () => start(r.kind); show('end', 1); $('e-next').focus();
 }
@@ -288,7 +288,7 @@ function back(r, s) { r.s = s; r.v = 0; }
 function nextHalt(r) { // 다음에 서야 할 곳
   const l = []; if (!r.boarded && r.s < 195 + EASY) l.push({ s: 195, t: '정류장', bay: 1 });
   for (const [s, n, mv] of r.stops) { const c = Signal.get(n, mv).c; if (r.s < s + .1 && c !== 'g' && (c === 'r' || s - r.s > r.v * r.v / 7)) l.push({ s: s - 1.2, t: mv === 'brtR' ? '우회전 신호 대기' : '빨간 신호' }); }
-  return l.sort((a, b) => a.s - b.s)[0] || null;
+  if (r.out) l.push({ s: r.path.len - 50 }); return l.sort((a, b) => a.s - b.s)[0] || null;
 }
 function assist(r, go, br, a, dt) {
   const h = r.halt = nextHalt(r); let v = r.v + a * dt; if (v > 13.6) v = Math.max(13.6, r.v - 1.5 * dt); if (!h || r.open) return v;
@@ -304,20 +304,22 @@ function yieldTo(r, x, z, dx, dz, half, lim) { const g = pedGap(x, z, dx, dz, ha
 function crossFree(r) { const c = r.path.at(r.s), by = Traffic.near(c.x, c.z, 58); if (!by.length) return 99; for (let m = 1; m <= 16; m += 1.5) { const a = r.path.at(r.s + m), b = r.path.at(r.s + m - 1), l = Math.hypot(a.x - b.x, a.z - b.z) || 1; if (Traffic.at([a.x, a.z, (a.x - b.x) / l, (a.z - b.z) / l, 1.5, 3.6], 1.2, by)) return Math.sqrt(Math.max(0, 7 * (m - 3))); } return 99; }
 // 유턴하는 길에 다른 차가 있으면 그 앞에서 기다린다
 function arcFree(u) { for (let m = 1; m <= 6; m++) { const a = Math.min(Math.PI, u.a + m / 8.6); if (Traffic.at([8.6 * Math.cos(a), u.z - 8.6 * Math.sin(a), -Math.sin(a), -Math.cos(a), 4.6, 2.3])) return m - 1; } return 9; }
+// 체험을 마친 뒤(r.out)에도 네거리 한가운데 서지 않고, 스스로 네거리를 빠져나가 옆길에 선다. 멈춘 버스를 달리는 줄 알고 뚫고 가던 차가 없어진다
 function drive(dt) {
-  const r = G.run, go = (key.w || pedal.go) && !r.lock, br = key.s || pedal.br; let a = go ? 2.8 : -.9; if (br) a = -6;
+  const r = G.run, go = r.out || (key.w || pedal.go) && !r.lock, br = !r.out && (key.s || pedal.br); let a = go ? 2.8 : -.9; if (br) a = -6;
   if (r.kind === 'bus') {
     const p = r.path.at(r.s), b = r.path.at(r.s - 1), dx = p.x - b.x, dz = p.z - b.z, l = Math.hypot(dx, dz), h = Traffic.ahead(p.x, p.z, dx / l, dz / l); const lim = yieldTo(r, p.x, p.z, dx / l, dz / l, 1.25, Math.sqrt(Math.max(0, 7 * (h.gap - 2.5)) + Math.max(0, h.v) ** 2));
     r.v = clamp(assist(r, go, br, a, dt), 0, Math.max(0, Math.min(lim, crossFree(r)))); const s0 = r.s; r.s += r.v * dt;
     for (const q of r.stops) { const [s, n, mv] = q; if (!(s0 <= s && r.s > s && Signal.get(n, mv).c === 'r')) continue; G.bad++; back(r, s - 1.2); r.held = q; warn('전용 신호가 빨간불이에요', mv === 'brtR' ? '버스 우회전 화살표가 켜질 때까지 정지선 뒤에서 기다리세요.' : '버스 모양 신호가 초록일 때만 지나갈 수 있어요.'); }
     if (r.open) { r.doorT += dt; const t = r.doorT; r.door = t < 1.2 ? t / 1.2 : t < 6.4 ? 1 : Math.max(0, 1 - (t - 6.4) / .8); if (t > 1) People.list.filter(o => o.st === 'un' && o.bay === 0).forEach((o, i) => { if (t > 1 + i * .7 && !o.gone) { o.gone = true; People.dirty = true; } }); if (t > 7.2) { r.open = 0; r.door = 0; r.lock = false; r.boarded = true; } } else r.door = 0;
     const q = r.path.at(r.s), w = r.path.at(r.s - 9); myBus.position.set(q.x, 0, q.z); myBus.rotation.y = Math.atan2(q.x - w.x, q.z - w.z); myBus.userData.setDoor(r.door || 0); r.pz = q.z; r.x = q.x;
-    { const y = myBus.rotation.y; Traffic.obstacles = [{ x: q.x, z: q.z, dx: Math.sin(y), dz: Math.cos(y), w: 2.2, back: 11, v: r.v }]; }
+    // 도는 동안(bend)은 버스 꼬리가 옆으로 들어올 자리까지 비워 둔다
+    { const y = myBus.rotation.y, X = Math.sin(y), Z = Math.cos(y), bend = (X * dx + Z * dz) / l < .995; Traffic.obstacles = [{ x: q.x, z: q.z, dx: X, dz: Z, w: bend ? 4.2 : 2.2, back: 11, v: r.v }]; if (r.out) Traffic.obstacles.push({ x: -29, z: -294.95, w: 1, back: 0, v: 0 }); } // 버스가 선 차로로는 네거리 앞에서부터 들어오지 않는다. 버스 뒤로 네거리까지 줄이 이어지지 않게 한다
   } else {
     const X = [BUSX, POCKET, ...LANES];
     if (r.uturn) { const u = r.uturn, sg = -Math.sin(u.a), cg = -Math.cos(u.a); r.v = Math.min(5, yieldTo(r, r.x, r.pz, sg, cg, .9, 5), arcFree(u) * 1.4); u.a = Math.min(Math.PI, u.a + r.v * dt / 8.6); r.x = 8.6 * Math.cos(u.a); r.pz = u.z - 8.6 * Math.sin(u.a); myCar.rotation.y = Math.PI + u.a; if (u.a >= Math.PI) { r.uturn = null; r.dir = 1; r.x = r.sx = -8.6; } }
     else {
-      const h = Traffic.ahead(r.x, r.pz, 0, r.dir), lim = yieldTo(r, r.x, r.pz, 0, r.dir, .9, Math.sqrt(Math.max(0, 7 * (h.gap - 2)) + Math.max(0, h.v) ** 2)); r.v = clamp(Math.min(r.v + a * dt, 13.6), 0, Math.max(0, r.i >= 1 && r.dir < 0 && r.lane === 2 ? Math.min(lim, Math.sqrt(2 * 2.2 * Math.max(0, r.pz + 264))) : lim)); r.pz += r.dir * r.v * dt;
+      const h = Traffic.ahead(r.x, r.pz, 0, r.dir), lim = Math.min(r.out ? Math.sqrt(3.8 * Math.max(0, -150 - r.pz)) : 99, yieldTo(r, r.x, r.pz, 0, r.dir, .9, Math.sqrt(Math.max(0, 7 * (h.gap - 2)) + Math.max(0, h.v) ** 2))); r.v = clamp(Math.min(r.v + a * dt, 13.6), 0, Math.max(0, r.i >= 1 && r.dir < 0 && r.lane === 2 ? Math.min(lim, Math.sqrt(2 * 2.2 * Math.max(0, r.pz + 264))) : lim)); r.pz += r.dir * r.v * dt;
       if (r.dir < 0) { const tx = X[r.lane], d = tx - r.x; r.x += clamp(d, -dt * (1 + r.v * .32), dt * (1 + r.v * .32)) * (r.v > .3 ? 1 : 0); r.yw = (r.yw || 0) + ((r.v > .3 ? clamp(d, -1, 1) * -.09 : 0) - (r.yw || 0)) * Math.min(1, dt * 4); myCar.rotation.y = Math.PI + r.yw; if (r.lane < 2 && r.x < 7.4) { G.bad++; r.lane = 2; r.x = X[2]; r.v *= .4; warn('버스전용차로는 이용할 수 없어요', '택시, 고속·시외버스, 통학버스, 오토바이도 마찬가지예요. 어기면 과태료가 나와요.'); }
         if (r.pz < -274) { G.bad++; r.pz = -205; r.v = 0; r.lane = 2; r.x = X[2]; warn(Signal.get('N', 'nsT').c === 'r' ? '정지선을 넘었어요' : '유턴 구역을 지나쳤어요', '1차로의 유턴 구역에서 좌회전 신호를 기다리세요.'); r.i = 0; next(); } }
       else myCar.rotation.y = 0;
@@ -393,8 +395,8 @@ function bind() {
   let dn = null; v.addEventListener('pointerdown', e => { dn = [e.clientX, e.clientY]; }); v.addEventListener('pointerup', e => { if (!dn || !Brumi.on || !Brumi.m || Math.hypot(e.clientX - dn[0], e.clientY - dn[1]) > 8) return; pv.set(Brumi.x, Brumi.y + .75 * Brumi.sc, Brumi.z); const d = pv.distanceTo(cam.position); pv.project(cam); const rad = Brumi.sc * .8 / d / Math.tan(cam.fov * Math.PI / 360) * innerHeight / 2; if (pv.z < 1 && Math.hypot((pv.x + 1) / 2 * innerWidth - e.clientX, (1 - pv.y) / 2 * innerHeight - e.clientY) < rad) Brumi.trick(1); });
   const up = e => { ptr.delete(e.pointerId); pinch = 0; }; v.addEventListener('pointerup', up); v.addEventListener('pointercancel', up);
   v.addEventListener('wheel', e => { e.preventDefault(); if (G.mode === 'fly') want.d = clamp(want.d * Math.exp(e.deltaY * .001), 7, 420); }, { passive: false });
-  const st = $('stick'), mv = e => { const b = st.getBoundingClientRect(); let x = (e.clientX - b.left) / b.width * 2 - 1, y = (e.clientY - b.top) / b.height * 2 - 1; const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; } stick.x = x; stick.y = y; st.firstElementChild.style.transform = `translate(${x * 40}px,${y * 40}px)`; }, off = () => { stick.x = stick.y = 0; st.firstElementChild.style.transform = ''; };
-  st.addEventListener('pointerdown', e => { st.setPointerCapture(e.pointerId); mv(e); }); st.addEventListener('pointermove', e => { if (st.hasPointerCapture(e.pointerId)) mv(e); }); st.addEventListener('pointerup', off); st.addEventListener('pointercancel', off);
+  let box; const st = $('stick'), mv = e => { const b = box; let x = (e.clientX - b.left) / b.width * 2 - 1, y = (e.clientY - b.top) / b.height * 2 - 1; const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; } stick.x = x; stick.y = y; st.firstElementChild.style.transform = `translate(${x * 40}px,${y * 40}px)`; }, off = () => { stick.x = stick.y = 0; st.firstElementChild.style.transform = ''; };
+  st.addEventListener('pointerdown', e => { st.setPointerCapture(e.pointerId); box = st.getBoundingClientRect(); mv(e); }); st.addEventListener('pointermove', e => { if (st.hasPointerCapture(e.pointerId)) mv(e); }); st.addEventListener('pointerup', off); st.addEventListener('pointercancel', off);
   for (const [id, k] of [['p-g', 'go'], ['p-b', 'br']]) { const b = $(id), s = q => { pedal[k] = q; b.classList.toggle('on', !!q); }; b.addEventListener('pointerdown', e => { b.setPointerCapture(e.pointerId); s(1); }); b.addEventListener('pointerup', () => s(0)); b.addEventListener('pointercancel', () => s(0)); b.addEventListener('contextmenu', e => e.preventDefault()); }
   $('say-b').onclick = $('w-fol').onclick = () => { if (G.mode === 'walk' && goal) me.turn = { t: 0, min: 0 }; }; $('e-share').onclick = share; $('sh-pic').onclick = sendPic; $('sh-copy').onclick = copyLink; $('sh-x').onclick = () => { show('share', 0); show('sh-t', 0); };
   $('p-l').onclick = () => laneMove(-1); $('p-r').onclick = () => laneMove(1);
@@ -411,7 +413,7 @@ let VW = innerWidth, VH = innerHeight, last = 0, slow = 0, frames = 0, ratio = 1
 function lenses() { for (const k in LENS) { const m = LENS[k], s = Signal.get(m.sig.node, m.sig.mv), on = m.sig.mv === 'nsT' && m.sig.c === 'r' ? s.c === 'r' && Signal.get(m.sig.node, 'nsL').c !== 'g' : m.sig.mv === 'ewT' && m.sig.c === 'r' ? s.c === 'r' && Signal.get(m.sig.node, 'ewL').c !== 'g' : s.c === m.sig.c && !(m.sig.mv[0] === 'p' && s.c === 'g' && s.left < 5 && (G.t * 2.4) % 1 > .55); LENS_ON.value[m.i] = on ? 1.15 : .1; } for (const k in city.numTex) { const n = city.numTex[k], s = Signal.get(k[0], k.slice(1)), v = s.c === 'g' ? String(Math.ceil(s.left)) : ''; if (v !== n.last) { n.last = v; const g = n.c.getContext('2d'); g.fillStyle = '#0b0d0e'; g.fillRect(0, 0, 64, 40); g.fillStyle = '#29e06a'; g.font = '700 38px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(v, 32, 22); n.t.needsUpdate = true; } } }
 function tick(dt) {
   Eye.look(); G.t += dt; Signal.t += dt; if (G.mode === 'walk') { if (!G.pause && msgT <= 0) walk(dt); Traffic.obstacles = zone(me.x, me.z).k === 'walk' ? [] : [{ x: me.x, z: me.z, w: 2, back: 0, v: 0 }]; }
-  Traffic.step(dt); Traffic.draw(dt); People.step(dt); if (G.mode === 'drive' && !G.pause) drive(dt); Bus.draw(dt); Pose.flush(); coach(); Brumi.step(dt);
+  Traffic.step(dt); Traffic.draw(dt); People.step(dt); if (G.mode === 'drive' && (!G.pause || G.run.out)) drive(dt); Bus.draw(dt); Pose.flush(); coach(); Brumi.step(dt);
   if (msgT > 0 && (msgT -= dt) <= 0) show('msg', 0);
   const r = G.run; if (r && !G.pause) { const s = COURSES[r.kind].steps[r.i]; if (s) { if (s.tick) s.tick(r, dt); if (G.run === r && COURSES[r.kind].steps[r.i] === s && s.done(r)) next(); } }
 }
@@ -435,12 +437,19 @@ function bubble(dt) {
   if (ok !== sayUp && (sayT += dt) > .3) { sayUp = ok; sayT = 0; } else if (ok === sayUp) sayT = 0; const up = sayUp && ok; e.classList.toggle('up', up);
   const X = up ? clamp(x - w / 2, 10, VW - w - 10) : narrow ? 10 : 14, Y = up ? Math.max(top, y) : top; e.style.setProperty('--tail', Math.round(clamp(x - X, 22, w - 22)) + 'px'); e.style.transform = `translate(${Math.round(X)}px,${Math.round(Y)}px)`;
 }
-let calmN = 0, worst = 9, base = 1;
+let calmN = 0, worst = 9, base = 1, flat = 0, capped = false;
 function quality(t) { if (t > tier) { worst = Math.min(worst, t + (t > 1 ? 0 : 1)); calmN = 0; } tier = t; ratio = Math.max(.6, base * [1, .85, .72, .62, .55][t]); R.setPixelRatio(ratio); R.setSize(innerWidth, innerHeight, false); sun.castShadow = t < 4; }
+// 한 번에 50장씩 재서 초당 장수(f)에 맞춰 해상도를 바꾼다. 아이폰 저전력 모드처럼 기기가 초당 30장으로 묶어 둔 때는 낮춰도 그대로이니, 두 번 낮춰도 30장이면 원래 화질로 되돌린다
+function pace(f) {
+  const thirty = f > 28.5 && f < 31.5; if (capped && f > 35) capped = false;
+  if (capped ? f < 27 : f < 38) { flat = thirty && !capped ? flat + 1 : 0; if (flat > 2) { capped = true; flat = 0; worst = 9; quality(0); } else if (tier < 4) quality(tier + 1); }
+  else { flat = 0; if (f > 57 && tier > 0 && ++calmN > 7) { calmN = 0; if (tier < worst) quality(tier - 1); } }
+}
 function frame(now) {
-  requestAnimationFrame(frame); if (G.ready && !G.shown) { last = now; return; } const raw = (now - last) / 1000; last = now; const dt = clamp(raw, 0, .05); tick(dt); camera(dt); lenses(); Trail.step(); if (beacon.visible) { beacon.children[0].material.opacity = .3 + .1 * Math.sin(G.t * 3); beacon.children[1].scale.setScalar(1 + (calm ? 0 : .12 * Math.sin(G.t * 3))); } if ((hudT += dt) > .1) { hudT = 0; hud(); } pins(); tags(); bubble(dt); R.render(scene, cam);
-  // 느린 기기에서는 해상도 → 그림자 순서로 낮추고, 여유가 있으면 되돌린다. 뒷골목을 마저 짓는 동안은 재지 않는다
-  if (raw < .5 && G.full) { slow += raw; if (++frames === 50) { const f = 50 / slow; slow = frames = 0; if (f < 38 && tier < 4) quality(tier + 1); else if (f > 57 && tier > 0 && ++calmN > 7) { calmN = 0; if (tier < worst) quality(tier - 1); } } }
+  requestAnimationFrame(frame); if (G.ready && !G.shown) { last = now; return; } const raw = (now - last) / 1000; last = now; const dt = clamp(raw, 0, .05); tick(dt); camera(dt); lenses(); Trail.step(); if (beacon.visible) { beacon.children[0].material.opacity = .3 + .1 * Math.sin(G.t * 3); beacon.children[1].scale.setScalar(1 + (calm ? 0 : .12 * Math.sin(G.t * 3))); } if ((hudT += dt) > .1) { hudT = 0; hud(); } pins(); tags(); bubble(dt);
+  // 느린 기기에서는 해상도 → 그림자 순서로 낮추고, 여유가 있으면 되돌린다. 뒷골목을 마저 짓는 동안은 재지 않는다. 크기를 바꾸면 화면이 지워지므로 그리기 전에 한다
+  if (raw < .5 && G.full) { slow += raw; if (++frames === 50) { const f = 50 / slow; slow = frames = 0; pace(f); } }
+  R.render(scene, cam);
 }
 
 /* ---------- 3D 화면 준비 ----------
@@ -476,6 +485,22 @@ const Warm = {
     for (const p of P()) { const u = p.getUniforms(); if (!u.seq.length) { const n = new u.constructor(gl, p.program); u.seq = n.seq; u.map = n.map; } }
     for (const m of some || this.mats) { const q = R.properties.get(m); if (q.currentProgram) { const u = q.currentProgram.getUniforms(); q.uniformsList = u.constructor.seqWithValue(u.seq, q.uniforms); } } if (!some) this.mats.clear();
   },
+  /* 3D 화면이 처음 나오는 순간에 그림 수십 MB와 모양을 한꺼번에 보내면 휴대폰이 잠깐 멈춘다. 셰이더를 기다리는 동안 한 장씩 미리 보낸다 */
+  async feed() {
+    const l = new Set([noiseTex, People.bone.value]); scene.traverse(o => { for (const m of [o.material, o.customDepthMaterial]) if (m) for (const k in m) if (m[k] && m[k].isTexture && m[k].image) l.add(m[k]); });
+    let t = performance.now(); for (const x of l) if (x && x.version) { R.initTexture(x); if (performance.now() - t > 6) { await breath(); t = performance.now(); } }
+  },
+  // 모양은 보이지 않는 점 하나 크기로 조금씩 미리 그려 둔다. 그래픽 카드가 처음 그릴 때 하는 준비도 이때 끝난다. 길에서 볼 때와 하늘에서 볼 때 쓰는 차례표를 모두 보낸다
+  seen: new WeakSet(),
+  async draw() {
+    const leaf = o => o.isMesh || o.isLine || o.isPoints, road = [], air = []; scene.traverse(o => { if (!leaf(o) || this.seen.has(o) || o.userData.dark) return; this.seen.add(o); const u = o.geometry.userData; if (u.road) road.push([o, u.road.i]); air.push([o, u.road ? u.air.i : null]); }); const todo = [...road, ...air];
+    let t = performance.now(); while (todo.length && !G.shown) {
+      let n = 0; const l = []; while (todo.length && n < 1e6) { const [o, i] = todo[0]; if (l.some(q => q[0] === o)) break; const g = o.geometry; for (const k in g.attributes) { const a = g.attributes[k]; n += a.count * a.itemSize * 2; } l.push(todo.shift()); if (i || g.index) n += (i || g.index).count * 2; }
+      const was = [], sh = R.shadowMap.needsUpdate; scene.traverse(o => { was.push([o, o.visible]); o.visible = !leaf(o); }); for (const q of l) { const [o, i] = q, g = o.geometry; q.push(o.frustumCulled, o.count, g.instanceCount); o.visible = true; o.frustumCulled = false; if (o.isInstancedMesh) o.count = 1; else if (g.isInstancedBufferGeometry) g.instanceCount = 1; if (i) { g.setIndex(i); g.setDrawRange(0, i.count); } }
+      R.shadowMap.needsUpdate = false; R.setScissorTest(true); R.setScissor(0, 0, 1, 1); R.render(scene, cam); R.setScissorTest(false); R.shadowMap.needsUpdate = sh;
+      for (const [o, , c, k, q] of l) { o.frustumCulled = c; if (o.isInstancedMesh) o.count = k; else if (o.geometry.isInstancedBufferGeometry) o.geometry.instanceCount = q; } for (const [o, v] of was) o.visible = v; if (performance.now() - t > 6) { await breath(); t = performance.now(); }
+    }
+  },
 };
 
 /* ---------- 시작 ---------- */
@@ -488,7 +513,7 @@ const launch = () => { if (wish && !can(wish)) return; for (const b of ['ride', 
 const ask = k => { if (can(k)) { wish = ''; launch(); reveal(); return ROLES[k](); } show('load', 1); wish = k; for (const b of ['ride', 'bus', 'car', 'look']) $('r-' + b).classList.toggle('wait', b === k); progress(prog); };
 for (const k of ['ride', 'bus', 'car', 'look']) $('r-' + k).onclick = () => ask(k); $('m-share').onclick = () => ask('share');
 // 주소 뒤에 #look(360° 둘러보기), #ride, #bus, #car 를 붙이면 메뉴를 거치지 않고 바로 시작한다. 웹 안에서 열면 로고는 웹 첫 화면으로 간다
-const from = location.hash.slice(1); if (['ride', 'bus', 'car', 'look'].includes(from)) ask(from);
+const from = location.hash.slice(1); $('roles').onclick = null; if (['ride', 'bus', 'car', 'look'].includes(from)) ask(from); if (PRE.wish) ask(PRE.wish); // 이 파일이 오기 전에 누른 것 (index.html)
 if (location.pathname.includes('/web/brt-3d')) { const a = document.querySelector('#menu .logo'); a.href = '../'; a.removeAttribute('target'); }
 async function boot(art) {
   try { R = new T.WebGLRenderer({ canvas: $('view'), antialias: true, powerPreference: 'high-performance' }); } catch (e) { $('load').textContent = '이 브라우저에서는 3D 화면(WebGL)을 켤 수 없어요. 다른 브라우저로 열어 주세요.'; return; }
@@ -502,11 +527,12 @@ async function boot(art) {
   myBus = makeBus(); myCar = new T.Group(); { const m = new T.InstancedMesh(carGeo(false), carMat(), 1); m.setMatrixAt(0, new T.Matrix4()); m.setColorAt(0, new T.Color('#c23a2c').convertSRGBToLinear()); m.frustumCulled = false; m.castShadow = m.receiveShadow = true; myCar.add(m, carCabin()); } myBus.visible = myCar.visible = false; scene.add(myCar);
   beacon = new T.Group(); const bm = new T.MeshBasicMaterial({ color: 0xffcb2e, transparent: true, opacity: .35, side: T.DoubleSide, depthWrite: false, fog: false }), c1 = new T.Mesh(new T.CylinderBufferGeometry(.5, .5, 9, 24, 1, true), bm); c1.position.y = 4.5; const ring = new T.Mesh(new T.RingBufferGeometry(.75, 1.05, 36), new T.MeshBasicMaterial({ color: 0xffcb2e, side: T.DoubleSide, fog: false, polygonOffset: true, polygonOffsetFactor: -10, polygonOffsetUnits: -10 })); ring.rotation.x = -Math.PI / 2; ring.position.y = .06; beacon.add(c1, ring); beacon.visible = false; scene.add(beacon); Trail.init(scene);
   lensRow('s-brt', [['bus', 'r'], ['bus', 'y'], ['bus', 'g']]); lensRow('s-gen', [['dot', 'r'], ['dot', 'y'], ['dot', 'g']]);
-  bind(); await Warm.done(mirror); setTime('day'); await city.near; await Traffic.going; await breath(); progress(.85); Warm.all(); const rest = city.rest(); await Warm.done(); Rest.hush = 1; progress(.95); await breath(); // 셰이더를 기다리는 동안 뒷골목을 마저 짓는다
-  requestAnimationFrame(async t => { last = t; frame(t); G.ready = 1; Rest.hush = 0; launch(); await breath(); await rest; G.full = 1; reveal(); launch(); });
+  bind(); await Warm.done(mirror); setTime('day'); await city.near; await Traffic.going; await breath(); progress(.85); Warm.all(); const rest = city.rest(), fed = Warm.feed(); await Warm.done(); await fed; progress(.92); await Warm.draw(); Rest.hush = 1; progress(.95); await breath(); // 셰이더를 기다리는 동안 뒷골목을 마저 짓는다
+  requestAnimationFrame(async t => { last = t; frame(t); G.ready = 1; Rest.hush = 0; launch(); await breath(); await rest; if (!G.shown) await Warm.draw(); G.full = 1; reveal(); launch(); });
 }
 if (typeof THREE === 'undefined') $('load').textContent = '3D 라이브러리를 불러오지 못했어요. 인터넷 연결을 확인하고 새로고침해 주세요.';
 else {
-  const fonts = document.fonts && document.fonts.load ? Promise.race([Promise.all(LOW ? signFont('BRT Mark') : [...signFont('BRT Sign'), shopFont()]), new Promise(r => setTimeout(r, 2500))]).catch(() => { }) : 0;
-  progress(.05); boot(Promise.all([fonts, loadArt()])); // 그림을 받는 동안 거리 모양부터 만든다
+  // 휴대폰은 글자가 든 그림을 미리 그려 두어 글꼴을 기다리지 않는다
+  const art = loadArt(), wait = () => Promise.race([Promise.all([signFont(), LOW ? 0 : shopFont()]), new Promise(r => setTimeout(r, 2500))]).catch(() => { }), fonts = LOW ? art.then(() => BusArt.baked() ? 0 : wait()) : wait();
+  progress(.05); boot(Promise.all([fonts, art])); // 그림을 받는 동안 거리 모양부터 만든다
 }

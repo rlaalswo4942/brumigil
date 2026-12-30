@@ -14,9 +14,10 @@ const json = (k, n) => PRE[k].then(r => /bin$/.test(k) ? Unpack.load(r) : r.json
 const loadArt = () => Promise.all(PRE.pics.filter(k => k !== 'people').map(loadPic)), crew = Promise.all([loadPic('people'), json('people.bin', 'rig'), json('solid.json', 'solid'), json('brumi.bin', 'pal')]);
 async function loadPic(k) {
   if (PRE.raw[k]) { try { if (await flips) { ART[k] = await createImageBitmap(await PRE.raw[k], { imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' }); return; } } catch (e) { } }
-  return new Promise(r => { const i = PRE.pic(k), ok = () => { const done = () => { ART[k] = i; r(); }; i.decode ? i.decode().then(done, done) : done(); }; if (i.complete && i.naturalWidth) return ok(); i.onload = ok; i.onerror = () => { ART[k] = canvas(8, 8, g => { g.fillStyle = /_n$/.test(k) ? '#8080ff' : /_r$/.test(k) ? '#00dd00' : /_e$/.test(k) ? '#000' : '#a8a59c'; g.fillRect(0, 0, 8, 8); }); r(); }; if (i.complete) i.onerror(); }); }
+  return new Promise(r => { const i = PRE.pic(k), ok = () => { const done = () => { ART[k] = i; r(); }; i.decode ? i.decode().then(done, done) : done(); }; if (i.complete && i.naturalWidth) return ok(); i.onload = ok; i.onerror = () => { if (/avif$/.test(i.src)) { i.src = i.src.replace(/avif$/, 'webp'); return; } /* avif 를 모르는 옛 브라우저에는 webp 를 준다 */ ART[k] = canvas(8, 8, g => { g.fillStyle = /_n$/.test(k) ? '#8080ff' : /_r$/.test(k) ? '#00dd00' : /_e$/.test(k) ? '#000' : '#a8a59c'; g.fillRect(0, 0, 8, 8); }); r(); }; if (i.complete) i.onerror(); }); }
 // 아스팔트 사진의 얼룩이 갈라진 자국처럼 보이지 않게, 자리를 옮긴 사진 석 장을 고르게 섞는다
 const clean = im => canvas(im.width, im.height, (g, w, h) => { [[0, 0], [.37, .43], [.71, .19]].forEach(([u, v], i) => { g.globalAlpha = 1 / (i + 1); const x = Math.round(u * w), y = Math.round(v * h); for (const a of i ? [0, w] : [0]) for (const b of i ? [0, h] : [0]) g.drawImage(im, a - x, b - y); }); g.globalAlpha = 1; });
+const keep = im => canvas(im.width, im.height, g => g.drawImage(im, 0, 0)); // 그림을 파일로 저장할 때 쓴다. 원래 그림은 그래픽 카드로 보낸 뒤 비워진다
 const half = (im, k) => k === 1 ? im : canvas(im.width * k, im.height * k, (g, w, h) => g.drawImage(im, 0, 0, w, h));
 
 // 아직 안 받은 그림 자리에 잠깐 두는 빈 그림: 색 그림(SOON), 숫자 그림(SOONL), 하늘 반사(SOONE). 셰이더는 그림이 있는지만 보고 만들어진다
@@ -42,8 +43,8 @@ function facadeSkin() {
 function facadeArt(m) { m.map = once(tex(ART.facade)); m.emissiveMap = once(tex(ART.facade_e)); m.roughnessMap = m.metalnessMap = once(linTex(ART.facade_r)); if (!LOW) m.normalMap = once(linTex(ART.facade_n)); }
 
 /* ---------- 간판: 크기별로 한 장에 모은다 ---------- */
-const signFont = k => [700, 500].map(w => document.fonts.load(`${w} 40px "${k}"`, '버스')); // 휴대폰은 버스와 노면 글씨만 남긴 작은 글꼴(BRT Mark)을 쓴다. 만드는 법은 web/server/pack-font.py
-const SIGNS = 'd8lpmh', shopFont = () => document.fonts && document.fonts.load ? document.fonts.load('40px "BRT Shop"', '버스').catch(() => { }) : 0;
+const signFont = () => document.fonts && document.fonts.load ? Promise.all([700, 500].map(w => document.fonts.load(`${w} 40px "BRT Sign"`, '버스'))) : 0; // 휴대폰은 글자가 든 그림을 모두 미리 그려 두어서, 그림이 맞지 않을 때만 글꼴을 받는다
+const SIGNS = 'd8lpmh', PAINTS = '1hu5tnt', shopFont = () => document.fonts && document.fonts.load ? document.fonts.load('40px "BRT Shop"', '버스').catch(() => { }) : 0;
 class SignSheet extends SignList {
   constructor(l) { super(l.W, l.H); this.items = l.items; this.kinds = l.kinds; }
   // 간판 자리 정하기. key 는 간판 목록과 자리를 줄인 값이라, 거리를 바꾸면 달라진다
@@ -53,12 +54,12 @@ class SignSheet extends SignList {
     while (!fit) { L.sort((a, b) => px(b)[1] - px(a)[1]); let x = 2, y = 2, rowH = 0; fit = true; for (const q of L) { const [w, h] = px(q); if (x + w + 4 > this.W) { x = 2; y += rowH + 4; rowH = 0; } q.r = [x, y, w, h]; x += w + 4; rowH = Math.max(rowH, h); if (y + h + 2 > this.H) { fit = false; sc *= .93; break; } } }
     let k = 7; for (const x of JSON.stringify(L.map(q => [q.d, q.r]))) k = (k * 31 + x.charCodeAt(0)) | 0; return (k >>> 0).toString(36);
   }
-  /* 휴대폰에서는 미리 그려 둔 그림(a/lo/signs.avif)을 쓴다. 거리를 바꿔 key 가 SIGNS 와 달라지면 저절로 새로 그린다.
+  /* 휴대폰에서는 미리 그려 둔 그림(간판 a/lo/signs.avif, 노면 글씨 a/lo/paint.webp)을 쓴다. 거리를 바꿔 key 가 SIGNS, PAINTS 와 달라지면 저절로 새로 그린다.
      그림을 다시 만들려면 간판을 새로 그린 화면에서 signSheet.toBlob 으로 저장해 avif 로 바꾸고, 콘솔에 나온 key 를 SIGNS 에 적는다 */
-  async build(pic) {
-    const key = this.plan(); if (pic && pic.width === this.W && key === SIGNS) return this.fill(pic); if (pic) { console.info('간판 그림을 새로 그려요. key', key); await Promise.all([shopFont(), ...(document.fonts && document.fonts.load ? signFont('BRT Sign') : [])]).catch(() => { }); }
-    const c = window.signSheet = canvas(this.W, this.H, () => { }), g = c.getContext('2d'); for (const q of this.L) { g.save(); g.translate(q.r[0], q.r[1]); g.beginPath(); g.rect(-1, -1, q.r[2] + 2, q.r[3] + 2); g.clip(); drawSign(g, q.d, q.r[2], q.r[3]); g.restore(); }
-    return this.fill(c);
+  async build(pic, was = SIGNS) {
+    const key = this.plan(); if (pic && pic.width === this.W && key === was) return this.fill(pic); if (pic) { console.info('간판 그림을 새로 그려요. key', key); await Promise.all([shopFont(), signFont()]).catch(() => { }); }
+    const c = canvas(this.W, this.H, () => { }), g = c.getContext('2d'); for (const q of this.L) { g.save(); g.translate(q.r[0], q.r[1]); g.beginPath(); g.rect(-1, -1, q.r[2] + 2, q.r[3] + 2); g.clip(); drawSign(g, q.d, q.r[2], q.r[3]); g.restore(); }
+    if (pic) window.signSheet = keep(c); return this.fill(c);
   }
   fill(c) {
     const a = new Batch(), b = new Batch(), v = new T.Vector3();

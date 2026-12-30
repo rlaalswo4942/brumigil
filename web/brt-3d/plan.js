@@ -166,6 +166,8 @@ const ST = { tile: 0, granite: 1, beige: 2, brick: 3, panel: 4, green: 5, blue: 
 const CURTAIN = new Set([4, 5, 6, 11, 15]);
 const SHOP = 96, FARAPT = 119; // 12~14줄: 1층 가게, 맨 끝 칸: 먼 아파트
 const CELLS = Array.from({ length: 128 }, (_, i) => { const c = i % 8, r = Math.floor(i / 8), e = .009; return [(c + e) / 8, 1 - (r + 1 - e) / 16, (c + 1 - e) / 8, 1 - (r + e) / 16]; }), cellUV = i => CELLS[i];
+// 큰길 밖 건물은 창을 하나씩 붙이지 않고, 무늬판에 나란히 있는 칸을 m 개까지 한 장으로 붙인다. 층마다 시작 칸과 좌우를 바꿔 같은 줄이 겹쳐 보이지 않게 한다
+const strip = (n, c, m, k, put) => { const s = n < m ? k * 2 % (m - n + 1) : 0; for (let i = 0; i < n; i += m) { const q = Math.min(m, n - i), a = CELLS[c + s], b = CELLS[c + s + q - 1]; put(i / n, (i + q) / n, k & 1 ? [b[2], a[1], a[0], a[3]] : [a[0], a[1], b[2], a[3]]); } };
 
 /* 길: 촘촘한 점으로 바꾼 뒤 거리로 찾는다 */
 class Path {
@@ -200,7 +202,8 @@ async function plotCity(lite, step) {
   const uvDec = i => [(i % 4 + .02) / 4, 1 - ((i >> 2) + .98) / 4, (i % 4 + .98) / 4, 1 - ((i >> 2) + .02) / 4];
   const decal = (i, x, z, w, l, ry = 0, y = .012) => { const [a, b, c, d] = uvDec(i), m = M4(x, y, z, ry), q = [[-w / 2, l / 2], [w / 2, l / 2], [w / 2, -l / 2], [-w / 2, -l / 2]].map(p => { const v = new T.Vector3(p[0], 0, p[1]).applyMatrix4(m); return [v.x, v.y, v.z]; }); grime.quad(...q, [0, 1, 0], '#ffffff', [a, b], [c, b], [c, d], [a, d]); };
 
-  /* 건물 한 채. poly 바닥 모양, h 난간까지 높이, style 외벽(여럿이면 번갈아) */
+  /* 건물 한 채. poly 바닥 모양, h 난간까지 높이, style 외벽(여럿이면 번갈아)
+     plain 은 큰길 밖 건물: 창과 벽을 한 층씩 넓게 붙이고 문, 난간 덮개, 벽과 옥상의 실외기, 안테나를 뺀다. 난수는 똑같이 써서 건물 자리와 크기는 그대로다 */
   const cap = (p, y, b, color, ts) => T.ShapeUtils.triangulateShape(p.map(q => new T.Vector2(q[0], q[1])), []).forEach(t => { const P = t.map(i => p[i]); if (area(P) > 0) P.reverse(); b.tri(...P.map(q => [q[0], y, q[1]]), [0, 1, 0], color, ...P.map(q => [q[0] / ts, -q[1] / ts])); });
   const tower = (poly, h, style, roof = '#8f9189', o = {}) => {
     const p = area(poly) < 0 ? [...poly].reverse() : poly, sty = Array.isArray(style) ? style : [style], cur = CURTAIN.has(sty[0]), y0 = o.y0 ?? .15, par = o.par ?? (h - y0 > 6 ? 1 : .5), body = h - par;
@@ -211,7 +214,7 @@ async function plotCity(lite, step) {
       const n = Math.max(1, Math.round(e.L / (o.coarse ? 6.4 : 3.4))), blind = !e.front && !cur && !o.open && rnd() < .38, N = [e.n[0], 0, e.n[1]], door = Math.floor(rnd(n)); let shop = 0, left = 0;
       for (let i = 0; i < n; i++) {
         const lx = e.b[0] + (e.a[0] - e.b[0]) * i / n, lz = e.b[1] + (e.a[1] - e.b[1]) * i / n, rx = e.b[0] + (e.a[0] - e.b[0]) * (i + 1) / n, rz = e.b[1] + (e.a[1] - e.b[1]) * (i + 1) / n, S = sty[(i >> 1) % sty.length] * 8, thin = e.L / n < 1.6;
-        const put = (ya, yb, c, s0, s1, crop) => { const u = cellUV(c); wall.pane(lx, lz, rx, rz, ya, yb, N, u, t, s0, s1, crop ? u[3] - (u[3] - u[1]) * crop : u[1]); };
+        const put = (ya, yb, c, s0, s1, crop) => { if (o.plain) return;  const u = cellUV(c); wall.pane(lx, lz, rx, rz, ya, yb, N, u, t, s0, s1, crop ? u[3] - (u[3] - u[1]) * crop : u[1]); };
         for (let f = 0; f <= nf; f++) {
           let c; const w = rnd();
           if (thin) c = S + (cur ? 0 : 5);
@@ -223,13 +226,14 @@ async function plotCity(lite, step) {
         }
         if (par > 0) put(body, h, S + 5, 1, 1.02, par / 3.4);
       }
+      if (o.plain) { const S = sty[0] * 8, X = e.a[0] - e.b[0], Z = e.a[1] - e.b[1], row = (ya, yb, c, m, k, s0, s1, crop) => strip(n, c, m, k, (p, q, u) => wall.pane(e.b[0] + X * p, e.b[1] + Z * p, e.b[0] + X * q, e.b[1] + Z * q, ya, yb, N, u, t, s0, s1, crop ? u[3] - (u[3] - u[1]) * crop : u[1])); for (let f = 0; f <= nf; f++) blind || !f ? row(f ? y0 + gh + (f - 1) * fh : y0, f ? y0 + gh + f * fh : y0 + gh, S + 5, 3, 0, f ? 1 : .6, 1) : row(y0 + gh + (f - 1) * fh, y0 + gh + f * fh, S, 5, f, 1, 1); if (par > 0) row(body, h, S, 5, 0, 1, 1.02, .16); }
       const m = M4(e.mx, 0, e.mz, Math.atan2(e.n[0], e.n[1]));
-      if (par > .3 && !o.coarse) solid.lid(-e.L / 2 - .06, h, -.24, e.L / 2 + .06, h + .1, .07, o.coping || '#b5b3ab', m);
-      if (y0 < 1) { const [a, b, c, d] = uvDec(1), A = [e.a[0], .19, e.a[1]], Bq = [e.b[0], .19, e.b[1]], k = 1.5, ex = e.n[0] * k, ez = e.n[1] * k; grime.quad([Bq[0] + ex, .19, Bq[2] + ez], [A[0] + ex, .19, A[2] + ez], A, Bq, [0, 1, 0], '#ffffff', [a, b], [c, b], [c, d], [a, d]); }
+      if (par > .3 && !o.coarse && !o.plain) solid.lid(-e.L / 2 - .06, h, -.24, e.L / 2 + .06, h + .1, .07, o.coping || '#b5b3ab', m);
+      if (y0 < 1 && !(o.plain && o.bare)) { const [a, b, c, d] = uvDec(1), A = [e.a[0], .19, e.a[1]], Bq = [e.b[0], .19, e.b[1]], k = 1.5, ex = e.n[0] * k, ez = e.n[1] * k; grime.quad([Bq[0] + ex, .19, Bq[2] + ez], [A[0] + ex, .19, A[2] + ez], A, Bq, [0, 1, 0], '#ffffff', [a, b], [c, b], [c, d], [a, d]); }
       if (e.front && e.L > 5 && !o.noshop) dress(e, m, y0 + gh, nf, fh, h, sty[0]);
-      else if (!cur && nf > 1 && e.L > 7 && y0 < 1 && !o.bare && Math.abs(e.mx) < 75 && rnd() < .5) for (let i = 0; i < 3; i++) { const x = rnd(-e.L / 2 + 1, e.L / 2 - 1.6), y = y0 + gh + Math.floor(rnd(nf)) * fh + .1; solid.lid(x, y, .02, x + .85, y + .62, .38, '#c3c6c2', m); }
+      else if (!cur && nf > 1 && e.L > 7 && y0 < 1 && !o.bare && Math.abs(e.mx) < 75 && rnd() < .5) for (let i = 0; i < 3; i++) { const x = rnd(-e.L / 2 + 1, e.L / 2 - 1.6), y = y0 + gh + Math.floor(rnd(nf)) * fh + .1; if (!o.plain) solid.lid(x, y, .02, x + .85, y + .62, .38, '#c3c6c2', m); }
     }
-    cap(p, body, roofs, roof, 5); if (!o.bare && y0 < 1) clutter(p, body, any);
+    cap(p, body, roofs, roof, 5); if (!o.bare && y0 < 1) clutter(p, body, any, o.plain);
   };
   // 길가 벽: 층 띠, 가게 간판, 세로 간판, 옥상 광고판
   const at = (m, x, y, z, ry = 0) => m.clone().multiply(M4(x, y, z, ry));
@@ -242,11 +246,11 @@ async function plotCity(lite, step) {
     if (h > 11 && W > 9 && rnd() < .3) { const b = pick(BILLS), w = Math.min(W * .8, 10), y = h + .9; solid.box(-w / 2, y, -.9, w / 2, y + 3.4, -.6, '#4d5356', m); for (const x of [-w * .35, 0, w * .35]) { solid.box(x - .07, h - .9, -.8, x + .07, y, -.68, '#60686c', m); solid.box(x - .05, h - .9, -2.2, x + .05, h - .8, -.8, '#60686c', m); } board.add({ t: b[0], sub: b[1], bg: b[2], c2: b[3], fg: '#ffffff', bill: 1 }, at(m, 0, y + 1.7, -.585), w - .16, 3.24); }
   };
   // 옥상: 옥탑, 물탱크, 실외기, 안테나
-  const clutter = (p, y, front) => {
+  const clutter = (p, y, front, plain) => {
     const A = Math.abs(area(p)); if (A < 70) return; const cx = p.reduce((s, q) => s + q[0], 0) / p.length, cz = p.reduce((s, q) => s + q[1], 0) / p.length, spot = k => { const q = pick(p); return [cx + (q[0] - cx) * k, cz + (q[1] - cz) * k]; };
-    if (rnd() < .8) { const [x, z] = spot(rnd(.1, .4)); tower(rect(x - 1.8, z - 2.2, x + 1.8, z + 2.2), y + 2.7, pick([ST.stucco, ST.tile]), '#8b8f88', { y0: y, par: .15, front: false }); }
-    if (rnd() < .6) { const [x, z] = spot(.5), c = pick(['#d3b13c', '#3d74a6', '#c9cbc6']); solid.add(cyl(.95, .95, 1.7, 10), c, M4(x, y + 1.35, z)); solid.add(cyl(.3, .95, .25, 10), c, M4(x, y + 2.32, z)); solid.lid(x - .9, y, z - .9, x + .9, y + .5, z + .9, '#8c8d88'); }
-    const [ax, az] = spot(.55); for (let i = 0; i < Math.min(7, A / 60); i++) { const x = ax + i % 4 * 1.15, z = az + (i >> 2) * 1.2; if (Math.abs(x - cx) > 9) break; solid.lid(x, y + .15, z, x + .9, y + 1.25, z + .75, '#c8cac5'); }
+    if (rnd() < .8) { const [x, z] = spot(rnd(.1, .4)); tower(rect(x - 1.8, z - 2.2, x + 1.8, z + 2.2), y + 2.7, pick([ST.stucco, ST.tile]), '#8b8f88', { y0: y, par: .15, front: false, plain }); }
+    if (rnd() < .6) { const [x, z] = spot(.5), c = pick(['#d3b13c', '#3d74a6', '#c9cbc6']); const k = plain ? 7 : 10; solid.add(cyl(.95, .95, 1.7, k), c, M4(x, y + 1.35, z)); solid.add(cyl(.3, .95, .25, k), c, M4(x, y + 2.32, z)); if (!plain) solid.lid(x - .9, y, z - .9, x + .9, y + .5, z + .9, '#8c8d88'); }
+    const [ax, az] = spot(.55); if (!plain) for (let i = 0; i < Math.min(7, A / 60); i++) { const x = ax + i % 4 * 1.15, z = az + (i >> 2) * 1.2; if (Math.abs(x - cx) > 9) break; solid.lid(x, y + .15, z, x + .9, y + 1.25, z + .75, '#c8cac5'); }
     if (front && rnd() < .4) { const [x, z] = spot(.3); solid.box(x - .04, y, z - .04, x + .04, y + 6, z + .04, '#8a9094'); for (const q of [4.4, 5.2, 5.8]) solid.box(x - .7, y + q, z - .02, x + .7, y + q + .04, z + .02, '#8a9094'); }
   };
   const bld = (poly, h, style, roof, o) => tower(poly, h, style, roof, o);
@@ -545,13 +549,13 @@ async function plotCity(lite, step) {
         const w = rnd(11, 15.6), d = rnd(9.5, 13), X0 = s > 0 ? x : -x - w, big = rnd() < (x < 75 ? .3 : .12), h = big ? rnd(12, 21) : rnd(4.4, 9.8);
         if (!free(X0, z, X0 + w, z + d)) continue;
         const st = pick([ST.stucco, ST.stucco, ST.villa, ST.brick, ST.tile, ST.beige]), rc = pick(big ? roofC : houseR), P = rect(X0, z, X0 + w, z + d);
-        if (big || rnd() < .6) bld(P, h, st, rc, { front: false, bare: x > 125, coarse: x > 190 });
-        else { tower(P, h, st, rc, { front: false, par: 0, bare: 1, coarse: x > 190 }); const g = new T.ConeBufferGeometry(.72, 1, 4, 1); g.rotateY(Math.PI / 4); roofs.add(g, rc, M4(X0 + w / 2, h + 1.1, z + d / 2, 0, w * 1.08, 2.2, d * 1.08)); }
+        if (big || rnd() < .6) bld(P, h, st, rc, { front: false, bare: x > 125, coarse: x > 190, plain: 1 });
+        else { tower(P, h, st, rc, { front: false, par: 0, bare: 1, coarse: x > 190, plain: 1 }); const g = new T.ConeBufferGeometry(.72, 1, 4, 1); g.rotateY(Math.PI / 4); roofs.add(g, rc, M4(X0 + w / 2, h + 1.1, z + d / 2, 0, w * 1.08, 2.2, d * 1.08)); }
       }
     }
     await flush(); await flush(0, [['lot', lot, 0], ['grime', grime, 0, 1]]);
     /* 멀리 이어지는 거리: 싼 상자 건물로 빈 땅을 메운다 */
-    const farBox = (x0, z0, x1, z1, h, st, rc) => { const l = rnd(.78, .98), t = [l, l * rnd(.96, 1), l * rnd(.9, .99)], F = [[[x0, z1], [x1, z1], [0, 0, 1]], [[x1, z0], [x0, z0], [0, 0, -1]], [[x1, z1], [x1, z0], [1, 0, 0]], [[x0, z0], [x0, z1], [-1, 0, 0]]], f = Math.max(1, Math.round(h / 3.6)); for (const [a, b, n] of F) { if (n[0] * (x0 + x1) + n[2] * (Math.abs(z0) > 560 ? z0 + z1 : 0) > 0) { roofs.quad([a[0], 0, a[1]], [b[0], 0, b[1]], [b[0], h, b[1]], [a[0], h, a[1]], n, '#a9a8a2', [0, 0], [3, 0], [3, 3], [0, 3]); continue; } /* 바깥쪽 벽은 거의 안 보여 민무늬로 */ const L = Math.hypot(b[0] - a[0], b[1] - a[1]), k = Math.max(1, Math.round(L / 7)); for (let i = 0; i < k; i++) for (let j = 0; j < f; j++) { const X = b[0] - a[0], Z = b[1] - a[1]; wall.pane(a[0] + X * i / k, a[1] + Z * i / k, a[0] + X * (i + 1) / k, a[1] + Z * (i + 1) / k, h * j / f, h * (j + 1) / f, n, cellUV(st * 8 + Math.floor(rnd(5))), t, j ? 1 : .7, 1); } } roofs.quad([x0, h, z1], [x1, h, z1], [x1, h, z0], [x0, h, z0], [0, 1, 0], rc, [0, 0], [(x1 - x0) / 5, 0], [(x1 - x0) / 5, (z1 - z0) / 5], [0, (z1 - z0) / 5]); };
+    const farBox = (x0, z0, x1, z1, h, st, rc) => { const l = rnd(.78, .98), t = [l, l * rnd(.96, 1), l * rnd(.9, .99)], F = [[[x0, z1], [x1, z1], [0, 0, 1]], [[x1, z0], [x0, z0], [0, 0, -1]], [[x1, z1], [x1, z0], [1, 0, 0]], [[x0, z0], [x0, z1], [-1, 0, 0]]], f = Math.max(1, Math.round(h / 3.6)); for (const [a, b, n] of F) { if (n[0] * (x0 + x1) + n[2] * (Math.abs(z0) > 560 ? z0 + z1 : 0) > 0) { roofs.quad([a[0], 0, a[1]], [b[0], 0, b[1]], [b[0], h, b[1]], [a[0], h, a[1]], n, '#a9a8a2', [0, 0], [3, 0], [3, 3], [0, 3]); continue; } /* 바깥쪽 벽은 거의 안 보여 민무늬로 */ const L = Math.hypot(b[0] - a[0], b[1] - a[1]), k = Math.max(1, Math.round(L / 7)); for (let i = k * f; i--;) rnd(); /* 배치 난수 순서를 지킨다 */ const X = b[0] - a[0], Z = b[1] - a[1]; for (let j = 0; j < f; j++) strip(k, st * 8, 5, j, (p, q, u) => wall.pane(a[0] + X * p, a[1] + Z * p, a[0] + X * q, a[1] + Z * q, h * j / f, h * (j + 1) / f, n, u, t, j ? 1 : .7, 1)); } roofs.quad([x0, h, z1], [x1, h, z1], [x1, h, z0], [x0, h, z0], [0, 1, 0], rc, [0, 0], [(x1 - x0) / 5, 0], [(x1 - x0) / 5, (z1 - z0) / 5], [0, (z1 - z0) / 5]); };
     let part = ''; const next = async k => { if (part && part !== k) await flush(1); part = k; }; // 한 덩어리가 사방에 걸치면 늘 그려야 해서, 방향마다 나눈다
     for (const s of [-1, 1]) for (const e of [-1, 1]) for (let z = 655, r = 0; z < 1240; r++, z += 24 + r % 3 * 5) { await next('a' + s + e); if (clock.over()) await clock.gap(); for (let x = 30; x < 330;) { const w = rnd(13, 26), d = rnd(13, 20), front = x < 50, h = front ? rnd(9, 30) : rnd(5, rnd() < .2 ? 34 : 15), X0 = s > 0 ? x : -x - w; if (rnd() < .93) farBox(X0, e * z - d / 2, X0 + w, e * z + d / 2, h, pick(front ? tall : low), pick(roofC)); x += w + rnd(3, 11) + z / 200; } }
     for (const s of [-1, 1]) for (const n of [-300, 300]) for (const q of [-1, 1]) for (let r = 0; r < 3; r++) { await next('b' + s + n); if (clock.over()) await clock.gap(); for (let x = 385; x < 960;) { const w = rnd(12, 24), d = rnd(12, 17), z = n + q * (21 + d / 2 + r * 24), X0 = s > 0 ? x : -x - w; farBox(X0, z - d / 2, X0 + w, z + d / 2, r ? rnd(6, 16) : rnd(8, 26), pick(r ? low : tall), pick(roofC)); x += w + rnd(1, 7); } }

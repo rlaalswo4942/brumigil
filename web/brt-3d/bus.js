@@ -19,10 +19,20 @@ const BusRim = (() => {
 const BusLine = [[.24, .04, .24, -.2], [.34, 0, .34, 0], [1, 0, 1, 0], [2.48, .035, 2.48, .02], [2.84, .055, 2.84, .12], [2.95, .1, 2.959, .5], [3.04, .2, 3.093, .85], [3.1, .42, 3.32, 1.3]];
 
 /* ---------- 그림 한 장 ---------- */
+const BAKED = { key: 'vj2t15', at: { wheel: [4, 976, 256, 256], floor: [266, 976, 256, 256], spot: [528, 976, 300, 210], seat: [834, 976, 150, 200], seatY: [990, 976, 150, 200], seatP: [1146, 976, 150, 200], screen: [1302, 976, 420, 150], dash: [4, 1238, 460, 150], map: [470, 1238, 900, 60], ad1: [1376, 1238, 300, 100], ad2: [1682, 1238, 300, 100], reader: [4, 1394, 110, 150], bell: [120, 1394, 60, 60], door: [186, 1394, 200, 120], vent: [392, 1394, 256, 200], ramp: [654, 1394, 160, 120], white: [820, 1394, 24, 24] } };
 const BusArt = {
   N: 2048, K: 2046 / BusRim.len, P: {},
+  /* 휴대폰에서는 미리 그려 둔 그림(a/lo/bus.avif)을 쓴다. 아래 draw 를 고치면 key 가 달라져 저절로 새로 그린다.
+     그림을 다시 만들려면 콘솔에서 busArt.toBlob 으로 저장해 avif 로 바꾸고, 콘솔에 나온 key 와 자리(at)를 BAKED 에 적는다 */
+  at: {}, key() { let k = 7; for (const x of this.draw + '' + this.chair) k = k * 31 + x.charCodeAt(0) | 0; return (k >>> 0).toString(36); },
+  baked() { const p = LOW && ART.bus; return !!p && p.width === 1024 && this.key() === BAKED.key; },
+  place(n, [x, y, w, h]) { const N = this.N; this.at[n] = [x, y, w, h]; this.P[n] = [(x + 1) / N, 1 - (y + h - 1) / N, (x + w - 1) / N, 1 - (y + 1) / N]; },
   build() {
-    const N = 2048, K = (N - 2) / BusRim.len, TOP = 3.33, H = 482, P = this.P, sz = z => BusRim.side + (-.44 - z); this.K = K;
+    let c = ART.bus; if (this.baked()) for (const n in BAKED.at) this.place(n, BAKED.at[n]); else { c = half(this.draw(), LOW ? .5 : 1); if (LOW) { window.busArt = keep(c); console.info('버스 그림을 새로 그렸어요. key', this.key(), JSON.stringify(this.at)); } }
+    const t = once(tex(c)); t.anisotropy = LOW ? 4 : 8; return t;
+  },
+  draw() {
+    const N = 2048, K = (N - 2) / BusRim.len, TOP = 3.33, H = 482, sz = z => BusRim.side + (-.44 - z);
     const c = canvas(N, N, g => {
       for (const right of [0, 1]) {
         const oy = right * 484, X = s => right ? N - 1 - s * K : 1 + s * K, Y = t => oy + (TOP - t) * K, D = right ? -1 : 1;
@@ -75,7 +85,7 @@ const BusArt = {
         g.restore();
       }
       /* 작은 그림들 */
-      let px = 4, py = 976, rh = 0; const put = (n, w, h, f) => { if (px + w + 6 > N) { px = 4; py += rh + 6; rh = 0; } g.save(); g.translate(px, py); g.beginPath(); g.rect(-2, -2, w + 4, h + 4); g.clip(); f(w, h); g.restore(); P[n] = [(px + 1) / N, 1 - (py + h - 1) / N, (px + w - 1) / N, 1 - (py + 1) / N]; px += w + 6; rh = Math.max(rh, h); };
+      let px = 4, py = 976, rh = 0; const put = (n, w, h, f) => { if (px + w + 6 > N) { px = 4; py += rh + 6; rh = 0; } g.save(); g.translate(px, py); g.beginPath(); g.rect(-2, -2, w + 4, h + 4); g.clip(); f(w, h); g.restore(); this.place(n, [px, py, w, h]); px += w + 6; rh = Math.max(rh, h); };
       const fill = (c, w, h) => { g.fillStyle = c; g.fillRect(-2, -2, w + 4, h + 4); }, tx = (t, x, y, s, c, a = 'center', f = '700') => { g.font = `${f} ${s}px ${FONT}`; g.textAlign = a; g.textBaseline = 'middle'; g.fillStyle = c; g.fillText(t, x, y); };
       put('wheel', 256, 256, (w) => { g.fillStyle = '#17191a'; g.fillRect(0, 0, w, w); const C = 128, d = (r, c) => { g.fillStyle = c; g.beginPath(); g.arc(C, C, r, 0, 7); g.fill(); }; d(126, '#1d1f20'); g.strokeStyle = '#2b2e2f'; g.lineWidth = 2; for (const r of [118, 104, 92]) { g.beginPath(); g.arc(C, C, r, 0, 7); g.stroke(); } d(82, '#0d0e0f'); d(79, '#9da3a5'); d(72, '#7d8486'); d(62, '#aab0b2'); for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; g.save(); g.translate(C, C); g.rotate(a); g.fillStyle = '#24282a'; g.beginPath(); g.ellipse(0, -50, 9, 6, 0, 0, 7); g.fill(); g.restore(); } d(36, '#8b9294'); for (let i = 0; i < 10; i++) { const a = i * Math.PI / 5; g.fillStyle = '#4b5153'; g.beginPath(); g.arc(C + Math.cos(a) * 29, C + Math.sin(a) * 29, 4.4, 0, 7); g.fill(); } d(18, '#6b7274'); d(12, '#989fa1'); });
 put('floor', 256, 256, (w, h) => { fill('#b9b4a9', w, h); for (let i = 0; i < 8; i++) { const v = (i * 48271) % 97 / 97; g.fillStyle = `rgba(${v > .5 ? '255,250,240' : '90,80,66'},${.04 + v * .07})`; g.fillRect(i * 32, 0, 31, h); for (let k = 0; k < 9; k++) { g.fillStyle = `rgba(96,84,68,${.05 + (k * 37 + i * 11) % 10 / 120})`; g.fillRect(i * 32 + (k * 13 + i * 7) % 30, 0, 1 + k % 2, h); } g.fillStyle = 'rgba(70,60,48,.28)'; g.fillRect(i * 32, 0, 1.2, h); g.fillRect(i * 32, (i * 97) % h, 32, 1.2); } });
@@ -95,7 +105,7 @@ const seat = (n, c, icon, label, fg) => put(n, 150, 200, (w, h) => { fill('#4a55
       put('white', 24, 24, (w, h) => fill('#fff', w, h));
       this.used = py + rh;
     });
-    const k = LOW ? .5 : 1, t = once(tex(half(c, k))); t.anisotropy = LOW ? 4 : 8; return t;
+    return c;
   },
   // 휠체어 그림
   chair(g, x, y, h, c) { g.save(); g.translate(x, y); g.scale(h / 100, h / 100); g.strokeStyle = g.fillStyle = c; g.lineWidth = 9; g.lineCap = g.lineJoin = 'round'; g.beginPath(); g.arc(-8, -40, 8, 0, 7); g.fill(); g.beginPath(); g.moveTo(-8, -24); g.lineTo(-4, 6); g.lineTo(20, 6); g.lineTo(30, 34); g.lineTo(38, 32); g.stroke(); g.beginPath(); g.moveTo(-6, -10); g.lineTo(14, -10); g.stroke(); g.lineWidth = 7; g.beginPath(); g.arc(-4, 18, 26, -.1, 4.0); g.stroke(); g.restore(); },
