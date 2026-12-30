@@ -16,7 +16,7 @@ function frame(page) {
   for (const [k, v] of Object.entries(C.site.theme)) if (/^[a-z-]+$/.test(k)) document.documentElement.style.setProperty('--' + k, v);
   document.documentElement.classList.toggle('big', S.big); document.body.classList.toggle('editing', editing()); document.body.dataset.page = page;
   $('#bar').innerHTML = `<div><p>${T('site.strip.text')}</p><a href="${esc(C.site.link.jbrt)}" target="_blank" rel="noopener">${T('site.strip.link')}${icon('external-link', 14)}<span class="sr">(새 창)</span></a><button data-act="big" aria-pressed="${S.big}">${icon('text-size', 18)}<span>큰 글씨</span></button></div>`;
-  $('#top').innerHTML = `<div class="in"><a class="logo" href="#home"><img src="img/brumi-smile.webp" alt="" width="44" height="44"><span><b>${T('site.name')}</b><small>${T('site.sub')}</small></span></a>
+  $('#top').innerHTML = `<div class="in"><a class="logo" href="#home"><img src="img/logo.svg" alt="" width="44" height="44"><span><b><img class="wm" src="img/wordmark.svg" alt="${esc(C.site.name)}" width="117" height="21"></b><small>${T('site.sub')}</small></span></a>
     <a class="goapp" href="../?v=app">${icon('device-mobile', 20)}<span class="pc">${T('site.appNav')}</span><span class="ph">${T('site.appShort')}</span></a>
     <button class="btn plain menu" data-act="menu" aria-expanded="false" aria-controls="nav">${icon('menu-2')}<span>메뉴</span></button>
     <nav id="nav" aria-label="주요 메뉴">${C.site.nav.map((n, i) => `<a href="#${esc(n.id)}" ${n.id === page || (n.id === 'news' && page === 'article') ? 'aria-current="page"' : ''}>${T(`site.nav.${i}.text`)}</a>`).join('')}</nav></div>`;
