@@ -36,6 +36,17 @@ export function mini(el, f) {
 let fitAll; const still = matchMedia('(prefers-reduced-motion: reduce)');
 export function zoomTo(n) { const c = C.stops.central.find(x => x.n === n); if (!map || !c) return false; map.setView(stopSpot(c), Math.max(map.getZoom(), 16 + zoomUp()), { animate: !still.matches }); return true; }
 export const zoomAll = () => fitAll?.();
+// 제보 화면: 내 위치를 따라가요. 움직일 때마다 f(가까운 정류장, 거리 m, 오차 m)을 불러요. 잠깐 끊기면 lost()를 불러요. 돌려준 함수를 부르면 멈추고 점도 지워요
+export function follow(f, bad, lost) {
+  let id, got = false, dead = false; const stop = () => { dead = true; navigator.geolocation?.clearWatch(id); me = null; layers.me?.remove(); };
+  const fail = code => { if (dead) return; stop(); bad(code); };
+  loadGeo().then(() => { build(); if (dead) return; if (!navigator.geolocation) return fail(2);
+    id = navigator.geolocation.watchPosition(p => { if (dead) return; got = true; me = [p.coords.latitude, p.coords.longitude]; if (map) dot(); const [m, c] = C.stops.central.map(c => [dist(me, stopSpot(c)), c]).sort((a, z) => a[0] - z[0])[0]; f(c, m, p.coords.accuracy); },
+      e => { if (e.code === 1 || !got) fail(e.code); else if (!dead) lost(); }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }); }).catch(e => { console.error('내 위치를 못 씀: ' + e.message); fail(2); });
+  return stop;
+}
+// 내 위치 점과 정류장이 함께 보이게 해요
+export function zoomMe(n) { const c = C.stops.central.find(x => x.n === n); if (!map || !me || !c) return false; map.fitBounds(window.L.latLngBounds([me, stopSpot(c)]), { padding: [45 * unit(), 45 * unit()], maxZoom: 16 + zoomUp(), animate: !still.matches }); return true; }
 let ring; export function mark(n) { const c = C.stops.central.find(x => x.n === n); if (!map || !c) return; ring?.remove(); ring = window.L.circleMarker(stopSpot(c), { radius: 15 * unit(), color: C.site.theme.me, weight: 4 * unit(), fill: false, interactive: false }).addTo(map); }
 
 // 화면이 u배 크면 지도도 u배 크게 보여 줘요. 그래야 어느 화면에서나 같은 범위가 보여요
@@ -80,7 +91,7 @@ function crossings(L, z) {
 function strip(el) { $('#map', el).innerHTML = `<div class="strip"><p>${T('map.offline')}</p><ol>${C.stops.central.map(c => `<li><button class="tile ${C.work.jam.some(j => c.axis >= j.from && c.axis <= j.to) ? 'work' : ''}" data-act="go-stop" data-n="${+c.n}"><i class="no">${+c.n}</i><b>${esc(c.near)}</b></button></li>`).join('')}</ol></div>`; }
 function card(el, n) { const c = C.stops.central.find(x => x.n === n); if (!c) return; open = n; const k = $('.mcard', el); k.innerHTML = `<button class="x" data-act="card-off" aria-label="닫기">${icon('x')}</button>${stopCard(c)}`; k.hidden = false; k.scrollTop = 0; map?.setView(stopSpot(c), Math.max(map.getZoom(), 16 + zoomUp()), { animate: false }); if (map && innerWidth > 860) map.panBy([-190 * unit(), 0], { animate: false }); else map?.panBy([0, 130 * unit()], { animate: false }); }
 const box = b => b.closest('.blk');
-function dot() { layers.me?.remove(); layers.me = window.L.marker(me, { icon: window.L.divIcon({ className: '', html: '<span class="pin me"></span>', iconSize: [24 * unit(), 24 * unit()] }), title: '내 위치', alt: '내 위치' }).addTo(map); }
+function dot() { layers.me?.remove(); layers.me = window.L.marker(me, { icon: window.L.divIcon({ className: '', html: '<span class="pin me"></span>', iconSize: [24 * unit(), 24 * unit()] }), title: '내 위치', alt: '내 위치', zIndexOffset: 1000, interactive: false }).addTo(map); }
 on('tab', b => { tab = b.dataset.k; const e = box(b); $$('.tabs button', e).forEach(x => x.setAttribute('aria-pressed', x === b)); $('#mfind', e).value = ''; $('.panel', e).innerHTML = panel(); $('.panel', e).scrollTop = 0; if (!S.side) toggle(e); });
 const toggle = e => { S.side = !S.side; saveMe(); $('.mapwrap', e).classList.toggle('fold', !S.side); const b = $('.foldb', e); b.setAttribute('aria-expanded', S.side); b.setAttribute('aria-label', '옆 칸 ' + C.map[S.side ? 'fold' : 'unfold']); b.innerHTML = icon(S.side ? 'layout-sidebar-left-collapse' : 'layout-sidebar-left-expand'); setTimeout(() => map?.invalidateSize(), 260); };
 on('fold', b => toggle(box(b))); on('card-off', b => { open = null; b.closest('.mcard').hidden = true; });
