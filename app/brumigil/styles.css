@@ -1,5 +1,7 @@
 /* 브루미길 v2 디자인 시스템 (2026-12-29): 진초록 #0A5540, 기본·크게 두 글자 크기 */
 /* 글꼴은 motion.js에서 첫 화면이 뜬 뒤에, 화면에 쓰인 글자만 받아요 */
+/* 누르거나 고를 때 기기가 그리는 파란빛과 파란 테두리는 지워요. 키보드로 옮겨 다닐 때만 진초록 테두리로 자리를 보여 줘요 */
+html{-webkit-tap-highlight-color:transparent}:focus{outline:none}:focus-visible{outline:3px solid var(--brand);outline-offset:2px}input:focus-visible,textarea:focus-visible,select:focus-visible{outline:none}
 :root{
   /* 색은 다섯 단계예요: 바탕 · 카드 · 옅은 초록(보조) · 진초록(화면마다 주 단추와 지금 상태) · 주황(공사). 노랑은 내 정류장에만 써요 */
   --brand:#0A5540;--brand-soft:#E9F1ED;--bg:#F4F6F5;
