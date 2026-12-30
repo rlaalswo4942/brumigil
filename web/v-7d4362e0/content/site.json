@@ -41,8 +41,7 @@
     "stop": ["stopdetail"],
     "brt": ["about","why","tryride","compare","future","videos","more","unknown"],
     "trees": ["treehead","treecenter","treeroad","treecare","treetalk"],
-    "report": ["reportform","reportmine","reporthelp","reportsteps"],
-    "admin": ["adminreports","adminnotice","admintools"]
+    "report": ["reportform","reportmine","reporthelp","reportsteps"]
   },
   "blockNames": {
     "lookaround": "360° 체험",
@@ -72,9 +71,6 @@
     "reportform": "제보 쓰기",
     "reportmine": "담당자와 채팅",
     "reportsteps": "처리 순서",
-    "adminreports": "민원 채팅",
-    "adminnotice": "공지 쓰기",
-    "admintools": "고치기와 점검",
     "newstop": "주요 공지","board":"공지 목록(첫 화면)",
     "roadline": "브루미가 걷는 길",
     "changes": "바뀌는 것",
@@ -121,7 +117,6 @@
     "stops": "정류장",
     "stop": "정류장",
     "trees": "나무 이사",
-    "article": "공지사항",
-    "admin": "담당자 화면"
+    "article": "공지사항"
   }
 }

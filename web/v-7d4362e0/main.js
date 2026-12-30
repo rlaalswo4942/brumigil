@@ -20,12 +20,13 @@ function frame(page) {
     <a class="goapp" href="../?v=app">${icon('device-mobile', 20)}<span class="pc">${T('site.appNav')}</span><span class="ph">${T('site.appShort')}</span></a>
     <button class="btn plain menu" data-act="menu" aria-expanded="false" aria-controls="nav">${icon('menu-2')}<span>메뉴</span></button>
     <nav id="nav" aria-label="주요 메뉴">${C.site.nav.map((n, i) => `<a href="#${esc(n.id)}" ${n.id === page || (n.id === 'news' && page === 'article') ? 'aria-current="page"' : ''}>${T(`site.nav.${i}.text`)}</a>`).join('')}</nav></div>`;
-  $('#foot').innerHTML = `<div class="foot"><div class="tools"><a class="btn soft" href="#map">${icon('map', 20)}지도</a><a class="btn soft" href="#stops">${icon('bus-stop', 20)}정류장</a><a class="btn soft" href="../?v=app">${icon('device-mobile', 20)}${T('site.appNav')}</a><div class="adm"><button class="btn soft" data-act="log">${icon('bug', 20)}오류 기록 복사</button><button class="btn soft" data-act="edit">${icon('pencil', 20)}화면 고치기</button><a class="btn soft" href="#admin">${icon('lock', 20)}담당자 화면</a></div></div>
+  $('#foot').innerHTML = `<div class="foot"><div class="tools"><a class="btn soft" href="#map">${icon('map', 20)}지도</a><a class="btn soft" href="#stops">${icon('bus-stop', 20)}정류장</a><a class="btn soft" href="../?v=app">${icon('device-mobile', 20)}${T('site.appNav')}</a><div class="adm"><button class="btn soft" data-act="log">${icon('bug', 20)}오류 기록 복사</button></div></div>
     <div><b>${esc(C.site.name)}</b><p>${T('site.footer.about')}</p><p>${T('site.footer.caution')}</p><p class="dim">자료 확인 ${T('site.checked')} · ${esc(C.site.version)}</p></div>
     <div><p>${T('site.footer.phoneLabel')}</p><a class="tel" href="tel:${esc(C.site.footer.phone.replace(/[^\d]/g, ''))}">${icon('phone')}${T('site.footer.phone')}</a></div></div>`;
 }
 
 export async function render(keep = false) {
+  if (location.hash === '#admin') return location.replace('staff.html'); // 옛 주소로 온 담당자는 담당자 사이트로 보내요
   const my = ++turn, [page, arg] = where(), y = scrollY; clean.forEach(c => c.off()); clean = []; frame(page); editorBar();
   const names = C.site.pages[page], parts = await Promise.all(names.map(async (raw, i) => {
     const hidden = raw.startsWith('-'), name = raw.replace(/^-/, ''); if (hidden && !editing()) return null; if (!/^[a-z]+$/.test(name)) return null;
@@ -54,11 +55,11 @@ async function renewNews() {
 on('menu', b => { const o = b.getAttribute('aria-expanded') !== 'true'; b.setAttribute('aria-expanded', o); $('#nav').classList.toggle('open', o); });
 on('big', () => { S.big = !S.big; saveMe(); document.documentElement.classList.toggle('big', S.big); $('[data-act=big]').setAttribute('aria-pressed', S.big); }); // 다시 그리지 않아요. 쓰던 글이 지워지니까요
 on('wipe', () => { localStorage.removeItem('brumigil.edits'); location.reload(); });
-on('log', openLog); on('edit', startEdit);
+on('log', openLog);
 $('.skip').addEventListener('click', e => { e.preventDefault(); $('#main').focus(); });
 document.addEventListener('rerender', () => render(true));
 addEventListener('hashchange', () => { if (C.site) render().then(() => $('#main').focus({ preventScroll: true })); });
 history.scrollRestoration = 'manual';
 watchLog();
 const more = loadNotices(); // 화면을 기다리게 하지 않고, 받은 게 있으면 한 번 더 그려요
-load().then(() => render()).then(initChat).then(async () => { if (await more) await renewNews(); }).catch(e => { console.error('첫 화면을 못 그림: ' + e.message); $('#main').innerHTML = `<div class="wrap"><h1>화면을 불러오지 못했어요</h1><p>인터넷이나 서버를 확인하고 새로 고쳐 주세요.</p><div class="row"><button class="btn" data-act="log">오류 기록 복사</button><button class="btn soft" data-act="wipe">이 기기에서 고친 것 지우기</button></div></div>`; });
+load().then(() => render()).then(initChat).then(async () => { if (new URLSearchParams(location.search).has('edit')) startEdit(); /* 담당자 사이트의 '화면 고치기'가 여기로 와요 */ if (await more) await renewNews(); }).catch(e => { console.error('첫 화면을 못 그림: ' + e.message); $('#main').innerHTML = `<div class="wrap"><h1>화면을 불러오지 못했어요</h1><p>인터넷이나 서버를 확인하고 새로 고쳐 주세요.</p><div class="row"><button class="btn" data-act="log">오류 기록 복사</button><button class="btn soft" data-act="wipe">이 기기에서 고친 것 지우기</button></div></div>`; });
