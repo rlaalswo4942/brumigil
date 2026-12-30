@@ -17,7 +17,7 @@ export function desk(box, sb, onCount, dive) {
     if (at) list.querySelector(`[data-room="${CSS.escape(at)}"]`)?.focus();
   };
   const drawHead = () => { const r = rooms.get(open), h = $('.rm-h', room); if (!r || !h) return; const html = `<button class="x" data-back aria-label="목록으로">${icon('chevron-left')}</button><div><h2>${esc(place(r))}</h2><small>${esc(name(r))} · ${esc(when(r.at))}</small></div><div class="seg" role="group" aria-label="처리 상태">${C.report.states.map((t, i) => `<button data-state="${i}" aria-pressed="${i === r.state}">${esc(t)}</button>`).join('')}</div>`; if (h.was !== html) { h.innerHTML = html; h.was = html; } };
-  const drawLog = () => { const l = $('.tlog', room); if (!l) return; const low = l.scrollHeight - l.scrollTop - l.clientHeight < 80; l.innerHTML = msgs.map(m => `<div class="msg ${m.staff ? 'me' : ''}"><span class="sr">${esc(m.staff ? X.staff : X.citizen)}: </span>${m.photo ? pics.html(m.photo) : `<p>${esc(m.text)}</p>`}<small>${esc(when(m.at))}</small></div>`).join(''); pics.fill(l); if (low) l.scrollTop = l.scrollHeight; };
+  const drawLog = () => { const l = $('.tlog', room); if (!l) return; const low = l.scrollHeight - l.scrollTop - l.clientHeight < 80; l.innerHTML = msgs.map(m => `<div class="msg ${m.staff ? 'me' : ''}"><span class="sr">${esc(m.staff ? X.staff : X.citizen)}: </span>${m.photo ? pics.html(m.photo) : `<p>${esc(m.text)}</p>`}<small>${esc(when(m.at))}</small></div>`).join(''); pics.fill(l); if (low) l.scrollTop = l.scrollHeight; l.onscroll?.(); };
   const add = (...m) => { const have = new Set(msgs.map(x => x.id)), now = m.filter(x => x.room === open && !have.has(x.id)); if (now.length) { msgs = [...msgs, ...now].sort((a, b) => a.id - b.id); drawLog(); } };
   const loadMsgs = async () => { if (open) add(...must(await sb.from('messages').select().eq('room', open).order('id', { ascending: false }).limit(500))); };
   // 목록의 제목은 시민이 처음 쓴 글이에요. 아직 모르는 방만 받아요
@@ -28,6 +28,8 @@ export function desk(box, sb, onCount, dive) {
   function show(id, go) {
     if (open) drafts.set(open, $('textarea', room)?.value || ''); open = id; msgs = []; drawList();
     room.innerHTML = `<header class="rm-h"></header><div class="tlog" aria-live="polite" tabindex="0" aria-label="${esc(X.log)}"></div><form><textarea rows="1" maxlength="500" required aria-label="${esc(W.ph)}" placeholder="${esc(W.ph)}"></textarea><button class="btn">${icon('send', 20)}${esc(X.send)}</button></form>`; drawHead();
+    // 휴대폰 자판이 올라와 대화 칸이 줄거나 늘어도, 보고 있던 맨 아래 글이 그대로 보이게 붙잡아요
+    const l = $('.tlog', room); let gap = 0; l.onscroll = () => { gap = l.scrollHeight - l.scrollTop - l.clientHeight; }; new ResizeObserver(() => { l.scrollTop = l.scrollHeight - l.clientHeight - gap; }).observe(l);
     const f = $('form', room), t = $('textarea', f), b = $('.btn', f), fit = () => { t.style.height = 'auto'; t.style.height = Math.min(t.scrollHeight + 3, 140) + 'px'; }; t.value = drafts.get(id) || ''; t.oninput = fit; if (t.value) fit();
     t.onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); f.requestSubmit(); } };
     f.onsubmit = async e => { e.preventDefault(); const text = t.value.trim(); if (!text || b.disabled) return; b.disabled = true; try { const m = must(await sb.rpc('say', { p_room: id, p_text: text })); t.value = ''; t.style.height = ''; add(m); $('.tlog', room).scrollTop = 1e9; toast(W.sent); } catch (x) { toast(why(x)); } b.disabled = false; };

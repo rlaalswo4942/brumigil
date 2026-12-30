@@ -22,6 +22,8 @@ export default { html: () => `<div class="ad"></div>`, mount(el) {
   const box = $('.ad', el); let t, sb, dead = false;
   // 휴대폰: 대화나 공지 쓰기를 화면 전체로 열어요. 기기의 뒤로 가기로도 닫혀요
   let shut = null; const dive = f => { if (!shut) history.pushState({ ad: 1 }, ''); shut = f; box.classList.add('deep'); }, pop = () => { const f = shut; if (!f) return; shut = null; box.classList.remove('deep'); f(); }; addEventListener('popstate', pop);
+  // 아이폰은 자판이 올라와도 화면 높이가 그대로예요. 보이는 높이를 직접 재서 맞춰요 (손가락으로 키워 볼 때와 너무 낮을 때는 그대로)
+  const vv = window.visualViewport, fit = () => { const h = vv.height, on = vv.scale < 1.01 && h > 300 && document.documentElement.clientHeight - h > 100; box.style.height = on ? h + 'px' : ''; if (on) scrollTo(0, 0); }; vv?.addEventListener('resize', fit);
   const gate = m => { if (dead) return; t?.stop(); t = null; shut = null; box.classList.remove('deep'); box.innerHTML = login(m);
     $('form', box).onsubmit = async e => { e.preventDefault(); const f = e.target.elements, b = $('.btn', box); b.disabled = true; try { const { error } = await sb.auth.signInWithPassword({ email: f.email.value.trim(), password: f.password.value }); if (error) return gate(error.code === 'invalid_credentials' ? '이메일이나 비밀번호가 달라요' : why(error)); await enter(); } catch (x) { gate(why(x)); } }; };
   const leave = async () => { t?.stop(); await sb.auth.signOut({ scope: 'local' }); gate(); };
@@ -44,4 +46,4 @@ export default { html: () => `<div class="ad"></div>`, mount(el) {
     const d = dialog(W().more, `<div class="mr"><a class="btn plain" href="./" target="_blank" rel="noopener">${icon('home', 20)}${T(D + 'backSite')}<span class="sr">(새 창)</span></a><button class="btn plain" data-act="big">${icon('text-size', 20)}${T(D + 'big')}</button><a class="btn plain" href="./?edit" target="_blank" rel="noopener">${icon('pencil', 20)}${T('admin.editBtn')}<span class="sr">(새 창)</span></a><button class="btn plain" data-act="log">${icon('bug', 20)}${T('admin.logBtn')}</button><button class="btn plain" data-out>${icon('lock', 20)}${T('admin.logout')}</button></div>`);
     $('[data-out]', d).onclick = () => { d.close(); leave().catch(x => toast(why(x))); }; $('.mr', d).addEventListener('click', e => { if (e.target.closest('a,[data-act]')) d.close(); }); };
   (async () => { sb = await client('staff'); if (dead) return; if (!sb) { box.innerHTML = `<p class="rm-0">${T('report.offTitle')}</p>`; return; } await session(sb) ? await enter() : gate(); })().catch(x => { const m = why(x); sb ? gate(m) : dead || (box.innerHTML = `<p class="rm-0">${esc(m)}</p>`); });
-  return () => { dead = true; t?.stop(); removeEventListener('popstate', pop); }; } };
+  return () => { dead = true; t?.stop(); removeEventListener('popstate', pop); vv?.removeEventListener('resize', fit); }; } };
