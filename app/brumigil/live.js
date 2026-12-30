@@ -66,6 +66,8 @@ function arrivals(n, only, low = S.low, no = '') {
   out.sort((a, b) => a.m - b.m || b.live - a.live);
   return out.filter(x => (!low || lowOk(x)) && (!no || sameNo(x.r, no))).slice(0, 3);
 }
+// 번호와 방향이 같은 버스는 먼저 오는 한 대만. 두 대만 보여 주는 첫 화면에서 써요
+const onceEach = a => a.filter((x, i) => a.findIndex(y => y.r === x.r && y.d === x.d) === i);
 const liveTag = a => a.some(x => x.live) ? '<span class="tag g">실시간</span>' : '<span class="tag">시간표 추정</span>';
 const arrivalSrc = a => a.some(x => x.live) ? (a.some(x => x.by === 'tago') ? '국토교통부 버스도착정보 (공공데이터포털)' : '전주시 실시간 운행정보 (공공데이터포털)') : '전주시 노선정보 시간표로 계산한 추정';
 const noBus = () => !D ? '버스 정보를 불러오고 있어요.' : S.low ? '저상버스가 다니는 노선이 지금은 없어요. 저상버스만 보기를 끄면 다른 버스도 보여요.' : '오늘은 더 오는 버스가 없어요.';

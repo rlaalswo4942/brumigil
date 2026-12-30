@@ -9,12 +9,12 @@ html{-webkit-tap-highlight-color:transparent}:focus{outline:none}:focus-visible{
   --mine:#F3C64F;--mine-soft:#FBF3DC;--mine-ink:#6B3E00;--work:#E39A2B;--alert:#8A1414;--alert-soft:#FBEFED;--loc:#3182F6;
   /* 그림자는 한 가지예요. 카드는 옅은 선만 두르고, 그림자는 지도 위나 화면 위에 실제로 떠 있는 것(--e2)에만 써요. 초록빛 번짐은 쓰지 않아요 */
   --e1:0 0 0 1px var(--line);--e2:0 0 0 1px rgba(29,37,34,.05),0 2px 10px rgba(29,37,34,.1);--e3:0 -1px 0 var(--line);--glow:none;--glow-y:none;
-  /* 글자 크기: 보통(본문 15). --z는 휴대폰 글자 크기에 맞출 때만 1이 아니에요(app.js의 paintSize). --z1은 아래 탭처럼 자리가 정해져 더 커지면 안 되는 글에 써요 */
+  /* 글자 크기: 중간(본문 15). --z는 휴대폰 글자 크기에 맞출 때만 1이 아니에요(app.js의 paintSize). --z1은 아래 탭처럼 자리가 정해져 더 커지면 안 되는 글에 써요 */
   --z:1;--z1:1;--t-key:calc(31px*var(--z));--t-num2:calc(24px*var(--z));--t-h1:calc(19px*var(--z));--t-title:calc(17px*var(--z));--t-body:calc(15px*var(--z));--t-small:calc(14px*var(--z));--t-cap:calc(13px*var(--z));--t-min:calc(12px*var(--z));--t-in:max(14px,var(--t-body));--lh:1.5;--ic:1;
   font-family:"Pretendard Variable",Pretendard,system-ui,-apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;
 }
 @supports (-webkit-touch-callout:none){html{--t-in:max(16px,var(--t-body))}} /* 아이폰은 글 칸이 16px보다 작으면 화면을 저절로 키워요 */
-/* 글자 크기: 작게(본문 12). 배치는 보통과 같고 글자만 작아져요 */
+/* 글자 크기: 작게(본문 12). 배치는 중간과 같고 글자만 작아져요 */
 html.small{--t-key:calc(26px*var(--z));--t-num2:calc(20px*var(--z));--t-h1:calc(16px*var(--z));--t-title:calc(14px*var(--z));--t-body:calc(12px*var(--z));--t-small:calc(11px*var(--z));--t-cap:calc(11px*var(--z));--t-min:calc(11px*var(--z));}
 /* 글자 크기: 크게(본문 18). 모든 글자가 한 단계 이상 확실히 커져요 */
 html.large{--sub:#3C4541;--t-key:calc(42px*var(--z));--t-num2:calc(29px*var(--z));--t-h1:calc(24px*var(--z));--t-title:calc(21px*var(--z));--t-body:calc(18px*var(--z));--t-small:calc(17px*var(--z));--t-cap:calc(16px*var(--z));--t-min:calc(14px*var(--z));--lh:1.6;--ic:1.2}
@@ -274,7 +274,8 @@ html.large .stage2 span:not(.n){font-size:var(--t-cap)}
 @media (prefers-reduced-motion:reduce){.fill,.fill:before,.sbar5 .n:after{animation:none}}/* 홈 배경 루프 영상 (움직임 줄이기면 정지 그림) */
 
 .bell{position:relative;width:48px;height:48px;border-radius:24px;background:#fff;display:grid;place-items:center;color:var(--brand);flex:none}
-.szb span{position:relative;font-size:19px;font-weight:700;line-height:1;margin-right:5px}.szb sup{position:absolute;left:100%;top:-5px;font-size:15px;line-height:1}
+.szb{align-content:center;gap:4px}.szb sup{position:absolute;left:100%;top:-4px;font-size:13px;font-weight:700;line-height:14px}.szb b{position:relative;height:20px;font-size:18px;font-weight:700;line-height:20px}.szb.s0 b{font-size:15px}.szb.s1 b{font-size:22px}
+.szd{display:flex;gap:3px}.szd u{width:3px;height:3px;border-radius:50%;background:#C9D3CE}.szd .on{background:var(--brand)}
 .bell i{position:absolute;top:8px;right:9px;width:8px;height:8px;border-radius:50%;background:#E5483D;box-shadow:0 0 0 2px #fff}
 .dotn{width:8px;height:8px;border-radius:50%;background:var(--brand);flex:none}
 
@@ -311,7 +312,7 @@ html.large .ban b{font-size:var(--t-body)}html.large .ban small{font-size:var(--
 .kv{margin-top:10px;border-radius:16px;background:#F7F8F9;padding:4px 14px}
 .kv div{display:flex;gap:12px;padding:10px 0;border-top:1px solid #EEF0F3}.kv div:first-child{border-top:0}
 .kv dt{width:72px;flex:none;color:var(--sub);font-size:var(--t-cap);font-weight:600;padding-top:1px}.kv dd{flex:1;margin:0;font-weight:700}
-html.large .kv div{display:block}html.large .kv dt{width:auto}
+html.large .kv dt{width:88px}@media (max-width:359px){html.large .kv div{display:block}html.large .kv dt{width:auto}}
 .strip{display:flex;align-items:flex-start;margin:14px 0 4px;position:relative}
 .strip:before{content:"";position:absolute;left:12px;right:12px;top:9px;height:4px;border-radius:2px;background:var(--brand)}
 .strip span,.strip .gap{position:relative;flex:1;display:flex;flex-direction:column;align-items:center;gap:6px}

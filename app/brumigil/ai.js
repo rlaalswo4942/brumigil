@@ -63,6 +63,7 @@ function intent(q) {
   if (/공사|막힌|막혀|통제|우회|돌아가|시끄러운/.test(s)) return 'work';
   if (/^(지금(은)? ?)?(버스(는|를)? ?)?어디서 ?(타|탈)/.test(s) && !findPlace(s)) return 'walk';
   if (/건너|횡단|처음 타|어느 쪽|내리면 어디|계단|차도로|신호|의자 있|밝아|가운데 정류장(은|에|까지)? ?어떻게|타는 법/.test(s)) return 'walk';
+  if (/환승|갈아타/.test(s) && !findPlace(s) && !/어디|언제/.test(s)) return 'fare'; // 곳을 말하면 길 안내가 먼저예요
   if (/바뀌|바뀐|없어졌|못 타|길 가운데로|새 정류장|임시 정류장|정류장 번호|반대쪽|어디로 가/.test(s)) return 'change';
   const place = findPlace(s);
   if (/언제 와|몇 분|오는 버스|금방|멀었|막차|첫차|나가면|나가야|어디쯤|몇 분마다|언제 오/.test(s)) {
@@ -121,16 +122,16 @@ function reply(q) {
     out = bot(card('work', `${night ? `<div class="notice-row">${ico('alert-triangle', 's')}<div><b>1월 10일 밤 금암광장 차로 통제</b><small>밤 10시 ~ 새벽 5시 · 우회해 주세요</small></div></div>` : ''}<p>지금 공사·혼잡 구간은 <em>${JAM.length}곳</em>이에요. 공정률은 구간마다 달라요.</p><div class="segs">${WORK_SEC.slice(0, 3).map(w => `<div><span class="grow">${esc(w.n)}</span><span class="sbar"><i style="width:${w.pct}%"></i></span><b>${Math.round(w.pct)}%</b></div>`).join('')}</div>${/언제 끝|얼마나/.test(q) ? '<p class="cap mt">공사는 2027년 2월 임시 개통을 목표로 해요.</p>' : ''}`, { src: night ? '통제 공지는 예시예요' : SRC_JB, ex: night }), A_MAP('#map', '공사 지도 보기') + A_SAY);
   }
   if (t === 'open') {
-    if (/BRT가 뭐|좋아져|빨라져/.test(q)) out = bot(card('open', `<p>BRT는 <b>버스만 다니는 길 가운데 차로</b>예요. 버스가 막히지 않고 제때 와요.</p>${kv([['정류장', '길 가운데 45곳'], ['횡단보도', '58곳 → 77곳'], ['버스 시간', '약 5분 줄어요 (전주시 예상)']])}`, { src: SRC_JB }), `<a href="#brt">${ico('info-circle', 's')}BRT 알아보기</a>` + A_SAY);
+    if (/BRT가 뭐|좋아져|빨라져/.test(q)) out = bot(card('open', `<p>BRT는 <b>버스만 다니는 길 가운데 차로</b>예요. 버스가 막히지 않고 제때 와요.</p>${kv([['정류장', '길 가운데 23곳 (한 방향씩 세면 45곳)'], ['횡단보도', '58곳 → 77곳'], ['버스 시간', '약 5분 줄어요 (전주시 예상)']])}`, { src: SRC_JB }), `<a href="#brt">${ico('info-circle', 's')}BRT 알아보기</a>` + A_SAY);
     else if (/나무/.test(q)) out = bot(card('open', `<p>중앙분리대 나무 <em>252그루</em>는 공원과 길가로 옮겨 심어요.</p>`, { src: SRC_JB }), `<a href="#trees">${ico('tree', 's')}나무 이사 정보</a>` + A_SAY);
     else out = bot(card('open', `<p>임시 개통은 <b>2027년 2월</b>이 목표예요.</p>${big(dday(), '일 남았어요')}<p class="cap">누리집에는 아직 2026년 12월로 적혀 있지만, 12월 8일 발표가 더 새로운 소식이에요.</p>`, { src: '전주시 12월 8일 발표' }), `<a href="#notice">${ico('speakerphone', 's')}공지 보기</a><button data-act="alerton" data-k="개통 소식" class="y">${ico('bell', 's')}소식 오면 알림</button>` + A_SAY);
   }
   if (t === 'access') {
     const rows = /엘리베이터|계단|경사로|지팡이/.test(q) ? [['길', '계단 없이 횡단보도로 평평하게'], ['승차', '연석이 저상버스 높이와 맞아요']] : /화장실/.test(q) ? [['화장실', '정류장에는 없어요'], ['가까운 곳', '시청·금암광장 공공화장실 (예시)']] : /더울/.test(q) ? [['쉼터', '지붕 있는 쉼터'], ['여름', '그늘막과 의자 (예시)']] : [['저상버스', (l => l.length ? esc(l.slice(0, 5).join('·')) + '번에 있어요' : '확인된 노선이 없어요')(myC ? cityId(myC) == null ? [] : cityLow(cityId(myC)) : lowRoutes(my.n))], ['내 정류장', `${mine}`]], lowQ = !/엘리베이터|계단|경사로|지팡이|화장실|더울/.test(q);
     const tools = /글씨/.test(q) ? `<button data-act="setsize" data-v="1" class="y">${ico('text-size', 's')}글자 크게 켜기</button>` : /소리|눈이/.test(q) ? `<button data-act="sound" class="y">${ico('volume', 's')}답 소리로 듣기</button>` : `<a href="#mystop">${ico('wheelchair', 's')}${myC ? '정류장 보기' : '저상버스만 보기'}</a>`;
-    out = bot(card('access', `<p>${/휠체어|유모차/.test(q) ? '네, 저상버스로 탈 수 있어요. 바닥이 낮고 경사판이 나와요.' : /글씨/.test(q) ? '글자를 18px 넘게 키울 수 있어요.' : /소리|눈이/.test(q) ? '답을 소리로 읽어 드릴 수 있어요.' : '이렇게 준비돼요.'}</p>${kv(rows)}`, { src: lowQ ? '전주시 저상버스 보유 현황 2026.9.30 기준' : SRC_JB }), tools + A_SAY);
+    out = bot(card('access', `<p>${/휠체어|유모차/.test(q) ? '네, 저상버스로 탈 수 있어요. 바닥이 낮고 경사판이 나와요.' : /글씨/.test(q) ? '글자를 작게, 중간, 크게로 바꿀 수 있어요.' : /소리|눈이/.test(q) ? '답을 소리로 읽어 드릴 수 있어요.' : '이렇게 준비돼요.'}</p>${kv(rows)}`, { src: lowQ ? '전주시 저상버스 보유 현황 2026.9.30 기준' : SRC_JB }), tools + A_SAY);
   }
-  if (t === 'fare') out = bot(card('fare', `<p>요금과 갈아타기가 <b>바뀐다는 발표는 아직 없어요</b>.</p>${kv([['교통카드', '지금처럼 찍고 타요'], ['갈아타기', '지금 규칙 그대로 (발표 전)'], ['현금', '지금처럼 낼 수 있어요']])}`, { src: '12.28 기준 전주시 발표를 찾지 못했어요 · 바뀌는지는 전주시에 물어봐 주세요' }), A_SAY);
+  if (t === 'fare') out = bot(card('fare', `<p>요금과 갈아타기가 <b>바뀐다는 발표는 아직 찾지 못했어요</b>.</p><p>요금, 환승, 현금은 확인한 자료가 없어요. 전주시 대표 전화로 물어봐 주세요.</p>`, { src: '2026년 12월 30일까지 찾은 자료' }), CALL('063-222-1000', '전주시에 전화하기') + A_SAY); // 웹(web/content/faq.json의 fare)과 같은 답이에요
   if (t === 'alert') {
     const what = /5분|분 전/.test(q) ? '버스 오기 5분 전' : /내릴 때/.test(q) ? '내릴 정류장 한 정거장 전' : /정류장 바뀌/.test(q) ? '내 정류장이 바뀔 때' : /공사/.test(q) ? '공사·통제 소식' : '꼭 필요한 알림만';
     out = bot(card('alert', `<p>${/줄여/.test(q) ? '알림을 꼭 필요한 것만 남길게요.' : `<b>${what}</b> 알려 드릴까요?`}</p><button class="arow" data-act="alerton" data-k="${what}" role="switch" aria-checked="false"><span class="grow"><b>${what}</b><small>${mine}</small></span><span class="sw"></span></button>`, { src: '시연판이라 실제 알림은 가지 않아요' }), `<a href="#alerts">${ico('bell', 's')}알림 모두 보기</a>` + A_SAY);
@@ -156,15 +157,12 @@ function suggest() {
   timeQ[0] = h >= 5 && h < 10 ? '9시까지 전북대 가야 해' : timeQ[0];
   return { label: `${timeQ[1]} · ${cityMine() ? cityFavName(cityMine()) : `${my.n}번 ${shortNear(my.near).split(' · ')[0]}`} 기준`, top: [[/전북대/.test(timeQ[0]) ? 'alert' : 'arrive', timeQ[0]], ['road', '시청에서 전북대 가는데 막혀?'], ['change', '내 정류장 어디로 바뀌어?'], ['walk', '길 가운데 정류장 어떻게 가?'], ['open', '언제 개통해?']] };
 }
-// 이야깃거리는 열 때마다 네 가지씩. 1분마다 다시 그려도 바뀌지 않게 골라 둔 것을 써요
-let talkNow = null; const talkPick = () => talkNow ||= heyMix(TALK_CHIPS).slice(0, 4);
 pages.ask = () => {
   const sg = suggest();
   const hello = `<div class="bot"><span class="av"><img src="brumi-front.webp" alt=""></span><div class="bb hi1"><p><b>안녕하세요, 브루미예요.</b></p><p>마이크를 누르고 물어보세요.</p></div></div>`;
   const start = chat.length ? '' : `<section class="askstart"><div class="row"><p class="h3 grow">이렇게 물어보세요</p><span class="cap">${esc(sg.label)}</span></div>
-    ${sg.top.slice(0, 4).map(([k, q]) => `<button class="qrow" data-act="askq" data-q="${esc(q)}"><span class="aic g">${ico(QCATS.find(c => c[0] === k)[2], 's')}</span><span class="grow">${esc(q)}</span>${ico('chevron-right', 's')}</button>`).join('')}</section>
-    <section class="askstart asktalk"><p class="h3">브루미랑 이야기해요</p>${chipsQ(talkPick().map(k => CHIP[k]))}</section>`;
-  return `${topBar('AI 물어보기', '', `<button class="pill" data-act="sound" aria-pressed="${!!S.sound}">${ico('volume', 's')}${S.big ? (S.sound ? '소리 끄기' : '소리로 듣기') : S.sound ? '소리 켬' : '소리 끔'}</button>`)}
+    ${sg.top.slice(0, 4).map(([k, q]) => `<button class="qrow" data-act="askq" data-q="${esc(q)}"><span class="aic g">${ico(QCATS.find(c => c[0] === k)[2], 's')}</span><span class="grow">${esc(q)}</span>${ico('chevron-right', 's')}</button>`).join('')}</section>`;
+  return `${topBar('AI 물어보기', '', `<button class="pill" data-act="sound" aria-pressed="${!!S.sound}">${ico('volume', 's')}${S.sound ? '소리 켬' : '소리 끔'}</button>`)}
   <div class="chat" id="chat" aria-live="polite">${hello}${start}${chat.join('')}</div>
   ${GEM_ON ? '<p class="cap gemn">못 알아들은 말은 구글 제미나이에 보내 풀어요. 이름이나 전화번호는 적지 마세요.</p>' : ''}
   <div style="height:200px"></div>

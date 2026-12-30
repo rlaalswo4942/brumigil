@@ -39,7 +39,7 @@ function askSite(q) {
   if (/나무(?!철길)|가로수|녹지|소나무|느티/.test(q)) return treeAnswer(q);
   if (/사용법|이용 ?(법|방법)|타는 ?(법|방법)|영상|처음 타|좌회전|운전(자|하는) ?(은|는|편)|(운전|승용차).*(방법|어떻게)/.test(q) && !/할머니|딸|아들|엄마|아빠|보내/.test(q)) return useAnswer(q);
   if (/진행|진척|공정|몇 ?(퍼센트|프로|%)|(공사|얼마나|어디까지).*(됐|되었|했|왔)|공사 ?(일정|단계|기간)|언제 시작/.test(q)) return progressAnswer(q);
-  if (/조감도|왜 (해|하|공사|만드|바꾸)|배경|(BRT|비알티|브알티).*(이유|필요)/i.test(q) || (/몇 ?(개|곳)|늘어|줄어|개통.*(바뀌|달라)|뭐가 (바뀌|달라)/.test(q) && (COMPARE.some(([k]) => q.includes(k)) || /BRT|개통|뭐가/.test(q)))) return aboutAnswer(q);
+  if (/조감도|왜 (해|하|공사|만드|바꾸)|배경|(BRT|비알티|브알티).*(이유|필요)/i.test(q) || (/몇 ?(개|곳)|개수|늘어|줄어|개통.*(바뀌|달라)|뭐가 (바뀌|달라)/.test(q) && (COMPARE.some(([k]) => q.includes(k)) || /BRT|개통|뭐가/.test(q)))) return aboutAnswer(q);
   return null;
 }
 

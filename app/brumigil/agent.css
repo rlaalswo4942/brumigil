@@ -428,7 +428,7 @@ html.large .trt{grid-template-columns:1fr}html.large .trt li{display:grid;grid-t
 .brn{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:0;text-align:center}.brn div+div{border-left:1px solid var(--line)}.brn dt{font-size:var(--t-small);color:var(--sub)}.brn dd{margin:2px 0 0;font-size:var(--t-h1);font-weight:700;letter-spacing:-.03em;white-space:nowrap;color:var(--brand)}
 /* 점검 뒤 고친 것 (2026-12-29): 예시 표시를 읽히게, 뒤로 단추 48px, 도움 칸은 옆으로 안 밀고 한눈에 */
 .aig{font-size:var(--t-cap);color:var(--sub);line-height:1.45}
-.top .back{width:48px;height:48px}html.large .top .back{display:flex;align-items:center;width:auto;padding-right:6px;font-size:var(--t-small);font-weight:600}html.large .top .back:after{content:'뒤로'}
+.top .back{width:48px;height:48px}
 .next .main .n{font-size:var(--t-key)}.next .main .n.now{font-size:var(--t-num2)}.next .main .cap:empty,.next .dep .cap:empty{display:none}
 .lis em.wk{color:#7A4100}
 :where(b,strong){font-weight:700}
@@ -551,5 +551,4 @@ html.large .next .dep b,html.large .next .main b{min-width:0;overflow-wrap:anywh
 .mfm{display:none;flex:none;align-items:center;gap:4px;height:32px;padding:0 12px 0 9px;border:0;border-radius:16px;background:var(--mine-soft,#FFF4D2);color:#5B4300;font-size:var(--t-cap);font-weight:700;white-space:nowrap}.mfm .ic,.mfm svg{width:16px;height:16px}
 #mf:placeholder-shown:not(:focus)+.mfm,#tf:placeholder-shown:not(:focus)+.mfm{display:inline-flex}.mapp:has(.acl) .mfm{display:none!important}
 .tripf .mfm{position:absolute;right:68px;top:12px}@media(max-width:350px){.mfm{padding:0 9px}.mfm span{display:none}}#mf::placeholder,#tf::placeholder,#mq::placeholder,#tt::placeholder{color:#66716B;font-weight:500;opacity:1}
-.asktalk{margin-top:12px}.asktalk .qchips{margin-top:12px}
 .hero.hi .bub.go small:after{content:"";width:6px;height:6px;margin:1px 2px 0 3px;border:solid currentColor;border-width:1.8px 1.8px 0 0;transform:rotate(45deg)}

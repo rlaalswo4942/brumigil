@@ -12,7 +12,7 @@ const bigRow = ([to, i, t, d, k = '']) => { const tag = to[0] === '@' ? 'button'
 const homeBasic = pages.home;
 function homeBig() {
   const { my, a, can, list, name } = bigPick(), own = favOwn(), live = a.some(x => x.live), news = S.log.filter(x => !x.seen).length;
-  return `<header class="top bgt"><h1 class="logo"><img src="brumi-front.webp" alt="">브루미길</h1><div class="act">${sizeBtn()}</div></header>
+  return `<header class="top bgt"><h1 class="logo"><img src="brumi-front.webp" alt="">브루미길</h1><div class="act">${sizeDot()}</div></header>
   <div class="wrap bgh">
     <section class="card" aria-labelledby="h-next">
       <p class="sub">${own ? '내 정류장' : '아직 내 정류장을 안 골랐어요'}</p>
@@ -38,7 +38,7 @@ function homeBig() {
     <section class="card list">${NOTES().slice(0, 2).map(([h, i, t, d, k, ex]) => bigRow([h, i, t + (ex ? ' ' + EX : ''), d, k])).join('')}${bigRow(['#notice', 'speakerphone', '소식 모두 보기', '공사와 개통 소식'])}${bigRow(['#alerts', 'bell', '내 알림', news ? `새 알림 ${news}개` : '받은 알림 보기'])}</section>
   </div>`;
 }
-pages.home = () => S.big ? homeBig() : homeBasic();
+// 지금은 크게에서도 보통 첫 화면을 그대로 써요(글자만 커짐). homeBig은 어르신용 새 시안이 정해질 때까지 연결하지 않아요
 
 // 화면이 잘 안 보여도 들을 수 있게, 첫 화면의 버스 시각을 읽어 줘요. 다시 누르면 멈춰요
 function bigHear() {

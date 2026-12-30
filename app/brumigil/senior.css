@@ -1,55 +1,9 @@
-/* 큰 글씨 모드 전용 모양. 다른 모양 파일보다 뒤에 읽혀요. 기준: design/고령자_UI_가이드.md */
-/* 글자 크기(본문 18)는 styles.css의 html.large에서 정해요. 여기의 큰 글자도 --z를 곱해 휴대폰 글자 크기를 따라가요 */
-html.large{--tab:calc(98px + env(safe-area-inset-bottom))}
+/* 크게(18)는 기본 화면에서 글씨만 커져요. 글자 크기는 styles.css의 html.large에 있고, 여기에는 커진 글이 잘리지 않게 하는 줄바꿈만 있어요 */
 .stl,.micl{display:none}
-
-/* 아래 탭: 가운데 단추가 위로 튀어나와 글을 가리지 않게 다른 탭과 같은 줄에 */
-html.large .tabbar{padding-top:10px;grid-template-columns:repeat(2,minmax(0,1fr)) minmax(0,1.2fr) repeat(2,minmax(0,1fr))}
-html.large .tabbar a,html.large .tabbar .ai:not([aria-current=page]){font-size:calc(17px*var(--z1));line-height:1.4;font-weight:700;color:var(--sub)}html.large .tabbar a[aria-current=page],html.large .tabbar .ai[aria-current=page]{color:var(--brand)}
-html.large .tabbar .ai i{width:60px;height:38px;margin:0;border-radius:19px;box-shadow:none}html.large .tabbar .tw{display:none}
-
-/* 첫 화면 */
-html.large .bgt{padding-top:12px}.bgt .logo{display:flex;align-items:center;gap:8px;color:var(--brand)}.bgt .logo img{width:44px;height:44px;object-fit:contain}
-.bgh{gap:16px}.bgh>.card>.big{font-size:calc(27px*var(--z))}
-.bgb{padding:14px 0;border-top:1px solid #D5DBD8}.bgh .big+.bgb,.bgh .btn+.bgb{margin-top:14px}
-.bgb p{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px}.bgb p+p{align-items:baseline;margin-top:4px}
-.bgb .rb{min-width:0;width:auto;height:44px;padding:0 12px;font-size:calc(22px*var(--z))}.bgb b{font-size:calc(18px*var(--z));font-weight:700}
-.bgb strong{font-size:calc(36px*var(--z));font-weight:800;letter-spacing:-.03em;line-height:1.2;color:var(--brand)}.bgb p+p span{font-size:calc(18px*var(--z));font-weight:600}.bgb small{display:flex;align-items:center;gap:4px;font-size:calc(16px*var(--z))}
-.bgh .btns .btn{padding:0 8px;white-space:nowrap}
-.bgm{display:flex;align-items:center;justify-content:center;gap:16px;width:100%;min-height:96px;padding:12px 16px;border-radius:24px;background:var(--mine);color:#191F28;text-align:left;box-shadow:var(--e1)}
-.bgm .ic{width:44px;height:44px}.bgm b{display:block;font-size:calc(23px*var(--z));font-weight:800;line-height:1.3}.bgm small{font-size:calc(16px*var(--z));font-weight:600}
-body:has(#shell-voice) .bgm{display:none}/* 안드로이드 앱은 '말로 길 찾기' 단추를 따로 넣어요. 마이크 단추가 둘이면 헷갈려요 */
-.bgn{display:flex;gap:10px;padding:16px;border-radius:20px;background:var(--mine-soft);color:#4A2B00}.bgn .ic{margin-top:2px}
-html.large .bgp{min-height:88px;gap:14px;line-height:1.35;text-align:left}.bgp b{font-size:calc(22px*var(--z))}
-.bgh .list button.li{width:100%;text-align:left}html.large .bgh .li{min-height:84px}html.large .bgh .li .ii{width:52px;height:52px;border-radius:16px}html.large .bgh .li b{font-size:calc(20px*var(--z))}
-
-/* 옆으로 밀지 않고 모두 보이게 */
-html.large .chips{flex-wrap:wrap;overflow:visible}html.large .dock .chips{display:none}
-html.large .mchips{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;overflow:visible;padding-bottom:0}html.large .mchips button{height:60px;justify-content:center;padding:0 4px;border-radius:18px;font-size:calc(16px*var(--z1));line-height:1.25;text-align:center}html.large .mchips .ic{display:none}
-html.large .mapp .mz{top:216px}@media (max-height:770px){html.large .mapp .mz{grid-auto-flow:column}}html.large .mapp .mz button,html.large .mapp .mz [data-act=mapzoom]{display:grid;width:48px;height:48px}/* 낮은 화면에서는 가로로 놓아야 아래 창에 안 가려요 */
-
-/* 누르는 곳은 48px 이상, 그림 단추에는 글자 */
-html.large .mapp .mgo,html.large .mapp .mfr input,html.large .swap,html.large .mfr .mx{min-height:48px;min-width:48px}html.large .ref{width:52px;height:52px}
-html.large .live,html.large .msh .live,html.large .msh .msl{min-height:48px}html.large .sec a{display:inline-flex;align-items:center;min-height:48px;text-decoration:underline;text-underline-offset:4px}
-html.large .est{width:48px;height:48px;margin:-14px -10px -14px -6px}html.large .rv-b{width:52px;height:52px}
-html.large .mh:after{content:attr(aria-label);font-size:calc(16px*var(--z));font-weight:700;color:var(--brand);line-height:1.2}html.large .mh{height:52px;margin:0;align-content:center;gap:6px}html.large .mh i{margin:0}
-html.large .near.msn{width:100%;border-radius:26px;font-size:calc(17px*var(--z))}html.large .near.msn span{display:inline}html.large .msf{grid-template-columns:minmax(0,1fr)}
-html.large .hel-t .back{display:flex;align-items:center;width:auto;font-size:calc(17px*var(--z));font-weight:700}html.large .hel-t .back:after{content:'뒤로'}
-html.large .lis .star{display:grid;justify-items:center;align-content:center;gap:0;width:60px;height:68px;border-radius:16px}html.large .lis .stl{display:block;font-style:normal;font-size:calc(16px*var(--z));font-weight:700;line-height:1.2;color:var(--brand)}
-
-/* 정류장: 사진은 줄이고 버스 시각을 위로. 이름은 자르지 않고 다음 줄로 */
-html.large .favc{--ph:104px}html.large .favc .fv .sub{color:var(--sub)}
-html.large .msr{padding:10px 0}html.large .msr-t b,html.large .dep b{white-space:normal;overflow:visible}html.large .msr-n,html.large .msr.one .msr-n{font-size:calc(31px*var(--z))}html.large .msr-n small{font-size:calc(18px*var(--z))}
-@media (max-width:350px){html.large .msr{grid-template-columns:72px minmax(0,1fr)}html.large .msr-n{grid-column:2;margin-top:-6px;line-height:1.2}}
-html.large .st .n,html.large .crn b{font-size:calc(18px*var(--z))}html.large .cpic b{font-size:calc(16px*var(--z))}
-
-/* 물어보기: 노란 '눌러서 말하기' 단추를 한 줄로 크게 */
-html.large .dock form{flex-wrap:wrap;margin-top:0}
-html.large .dock .mic{order:-1;flex:1 0 100%;width:100%;height:68px;border-radius:20px;display:flex;align-items:center;justify-content:center;gap:10px;font-size:calc(21px*var(--z));font-weight:800}
-html.large .dock .mic .micl{display:inline}html.large .dock .mic[aria-pressed=true] .micl.a,html.large .dock .mic[aria-pressed=false] .micl.b{display:none}
-html.large .hi1 span{white-space:normal;letter-spacing:-.02em}html.large .askstart .row .cap{display:none}html.large .chat{padding-bottom:90px}
-
-/* 처음 안내 첫 장: 글자 크기부터 고를 수 있게 (보통 글씨에서도 보여요) */
-.hel>.pill{align-self:center;flex:none;margin:10px auto 0;box-shadow:var(--e1)}html.large .hel:has(>.pill) .hel-a{padding:8px 0 10px}html.large .hel>.pill{height:52px;padding:0 22px;border-radius:28px;font-size:calc(18px*var(--z))}
-/* 낮은 화면의 지도: 그림을 낮춰 지금 자리와 새 자리가 지도에 보이게 */
-@media (max-height:770px){html.large .mpk .gm{aspect-ratio:2/1}html.large .mpk .ba .to{transform:translateY(-42px)}html.large .mpk .ba figcaption{margin-bottom:4px}html.large .mapp .mz{top:210px}}
+html.large .msr-t b,html.large .dep b{white-space:normal;overflow:visible}
+/* 좁은 화면: 방향 이름이 글자 중간에서 끊기지 않게 시각을 다음 줄로 */
+@media (max-width:359px){html.large .next .main,html.large .next .dep{grid-template-columns:64px minmax(0,1fr);gap:4px 12px}html.large .next .main>:last-child,html.large .next .dep>:last-child{grid-column:1/-1;justify-self:end}}
+/* 처음 안내 첫 장의 글자 크기 단추 */
+.hel>.pill{align-self:center;flex:none;margin:10px auto 0;box-shadow:var(--e1)}
+/* '내 주변' 단추의 글자도 기본처럼 보여요 */
+html.large .near.msn{width:auto;padding:0 16px 0 13px}html.large .near.msn span{display:inline}
