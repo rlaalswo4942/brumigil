@@ -33,7 +33,7 @@ const passes = (id, day) => (routesAt[id] || []).flatMap(({ r, i }) => i === r.s
 
 // ---------- 실시간 도착 ----------
 const LV = {}; // 정류장별 마지막 응답 { t, list }
-let liveBusy = false;
+const liveAsk = {}; // 지금 묻고 있는 정류장. 같은 곳을 겹쳐 묻지 않고, 다른 곳은 기다리지 않고 바로 물어요
 let noApi = false; // 폰 앱과 공개 사이트에는 이 통로가 없어요. 없다는 답(404)을 한 번 받으면 이번에는 더 묻지 않아요
 async function lookStop(id, who = 'view') {
   if (noApi) return null;
@@ -41,14 +41,12 @@ async function lookStop(id, who = 'view') {
 }
 async function lookArrivals(n) { // 받은 지 50초가 지났으면 다시 물어요
   const ids = roadside(n), old = ids.filter(id => Date.now() - (LV[id]?.t || 0) > 50000);
-  const plan = () => { if (ids.length) busNext = Math.min(...ids.map(id => askNext(LV[id]?.t || 0))); };
+  const plan = () => { if (ids.length && seeing() === n) busNext = Math.min(...ids.map(id => askNext(LV[id]?.t || 0))); };
   if (!old.length) return plan();
-  if (liveBusy) return;
-  liveBusy = true;
-  await Promise.all(old.map(async id => { const list = await lookStop(id) || await roadStop(id); if (list || !LV[id]?.list) LV[id] = { t: +list?.at || Date.now(), list }; /* 보통 배열의 at은 함수라 숫자일 때만 써요 */ })); // 폰 앱과 공개 사이트는 /api가 없어서 슈퍼베이스로 받아요
+  await Promise.all(old.map(id => liveAsk[id] ??= (async () => { const list = await lookStop(id) || await roadStop(id); if (list || !LV[id]?.list) LV[id] = { t: +list?.at || Date.now(), list }; /* 보통 배열의 at은 함수라 숫자일 때만 써요 */ })().finally(() => { delete liveAsk[id]; }))); // 폰 앱과 공개 사이트는 /api가 없어서 슈퍼베이스로 받아요
   plan();
   while (Date.now() - favMove < 250) await new Promise(r => setTimeout(r, 120)); // 정류장을 미는 중이면 끝난 뒤에 그려요
-  liveBusy = false; render(true);
+  if (location.hash !== '#report') render(true); // 제보 글을 쓰는 중에 다시 그리면 쓰던 글이 지워져요
 }
 // 저상버스만 볼 때: 저상인 차와, 저상인지 아직 모르지만 저상버스가 다니는 노선을 남겨요. 모르는 차는 화면에 '저상 확인 안 됨'으로 적어요
 const lowOk = x => x.low || (x.low == null && hasLow(x.r));

@@ -88,15 +88,17 @@ function cityToggle(i) {
   if (c) { S.cities.splice(S.cities.indexOf(c), 1); if (S.cityOn === cityKey(c)) S.cityOn = !S.own && S.cities[0] ? cityKey(S.cities[0]) : ''; }
   else { if (favCount() >= FAV_MAX) return toast(`내 정류장은 ${FAV_MAX}곳까지예요. 하나를 빼고 담아 주세요`); const [n, lat, lng] = CITY.stops[i]; S.cities.push({ n, lat, lng }); S.cityOn = cityKey(S.cities.at(-1)); }
   save(); render(true); const b = $('.sheet [data-act=cityfav]'); if (b) b.outerHTML = cityStar(i);
-  toast(c ? `${cityName(i)} 정류장을 내 정류장에서 뺐어요` : `${cityName(i)} 정류장을 내 정류장으로 정했어요 (${favCount()}/${FAV_MAX})`); if (!c) lookMine();
+  toast(c ? `${cityName(i)} 정류장을 내 정류장에서 뺐어요` : `${cityName(i)} 정류장을 내 정류장으로 정했어요 (${favCount()}/${FAV_MAX})`); lookMine();
 }
 // 언제 다시 물을지. 서버는 같은 답을 1분 동안 줘서, 그 1분이 끝난 바로 뒤에 물어요(답의 나이가 반올림돼 60초로도 와서 65초까지 봐요). 못 받았거나(0) 서버가 더 오래 아껴 둔 답이면 1분 뒤에 물어요
 const askNext = at => { const now = Date.now(); return at > now - 65000 ? Math.max(now + 5000, at + 61000) : now + 60000; };
+// 지금 보는 정류장: 정류장 화면이면 그 번호, 아니면 내 정류장. 떠난 정류장의 늦은 답이 다음에 물을 때를 바꾸지 않게 해요
+const seeing = () => +(location.hash.match(/^#stops?-(\d+)$/)?.[1] || 0) || cityMine() || S.stop;
 let busNext = 0; // 홈·내 정류장·정류장 화면이 다음에 물을 때 (agent-ui.js의 againArr)
 const cityLv = {}; // 정류장별 마지막 실시간 답
 function lookMine() { // 지금 내 정류장에 오는 버스를 물어요
   const c = cityMine(), i = c && cityId(c); if (!c) return lookArrivals(S.stop); if (i == null) return needCity();
-  BrumiLive.ask(i, '').then(d => { if (cityMine() === c) busNext = askNext(d.at); if (cityLv[i] === d) return; cityLv[i] = d; if (['', '#home', '#mystop', '#ask'].includes(location.hash)) render(true); }).catch(() => {});
+  BrumiLive.ask(i, '').then(d => { if (seeing() === c) busNext = askNext(d.at); if (cityLv[i] === d) return; cityLv[i] = d; if (['', '#home', '#mystop', '#ask'].includes(location.hash)) render(true); }).catch(() => {});
 }
 // arrivals()와 같은 모양으로, 내 정류장에 오는 버스
 function cityArr(c, no = '', i = cityId(c)) {

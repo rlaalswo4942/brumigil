@@ -36,8 +36,7 @@ const hereTrip = (A, r) => { const i = A.here && !r.when?.edge ? r.opts.findInde
 // 버스 시각을 묻는 말이면 그 정류장의 실시간도 먼저 받아요. 5초 안에 못 받으면 시간표로 답해요
 async function hereLive() {
   if (!HERE) return;
-  const n = HERE.n, near = async () => { for (let i = 0; i < 40 && liveBusy; i++) await new Promise(r => setTimeout(r, 120)); return lookArrivals(n); }; // 홈에서 다른 정류장을 받는 중이면 끝난 뒤에 받아요
-  const get = HERE.city ? Promise.all(HERE.ids.map(i => BrumiLive.ask(i, '').then(d => { cityLv[i] = d; }).catch(() => {}))) : near();
+  const get = HERE.city ? Promise.all(HERE.ids.map(i => BrumiLive.ask(i, '').then(d => { cityLv[i] = d; }).catch(() => {}))) : lookArrivals(HERE.n);
   await Promise.race([get, new Promise(r => setTimeout(r, 5000))]);
 }
 // 카드로 답하기 전에: 이 답이 기준 정류장을 쓰는지
