@@ -15,7 +15,7 @@ export default { html: () => `<div class="wrap head"><h1>${T('report.title')}</h
       <div class="ph"><ul></ul><label class="btn soft sm"><input class="sr" type="file" accept="image/*" multiple>${icon('camera', 18)}${T('report.photoBtn')}</label><button type="button" class="btn soft sm to-short" hidden></button></div></div>
     <p class="dim">${T('report.privacy')}</p><button class="btn send">${icon('send', 20)}${T('report.send')}</button></div></form>`,
   mount(el) { const f = $('#rf', el), ph = picker($('.ph', f)), b = $('.send', f), off = $('.offbar', f), stopped = () => { off.hidden = false; b.disabled = true; };
-    client('me').then(sb => sb || stopped()).catch(e => console.warn('채팅 준비: ' + e.message));
+    if (C.report.closed) stopped(); else client('me').then(sb => sb || stopped()).catch(e => console.warn('채팅 준비: ' + e.message));
     f.onsubmit = async e => { e.preventDefault(); const d = new FormData(f), text = d.get('text').trim(); if (!text) return toast('내용을 적어 주세요'); b.disabled = true;
       try { const sb = await client('me'); if (!sb) return stopped(); await join(sb); const r = must(await sb.rpc('open_room', { p_kind: d.get('kind'), p_stop: +d.get('stop'), p_text: text })); const pics = ph.list(); if (pics.length) toast(C.report.photoSending); const bad = pics.length ? await sendPhotos(sb, r.id, pics) : 0; ta.value = ''; count(); ph.clear(); box.hidden = true; toast(bad ? C.report.photoFail : C.report.sent); document.dispatchEvent(new CustomEvent('mine', { detail: r.id })); } catch (x) { toast(why(x)); }
       b.disabled = false; };

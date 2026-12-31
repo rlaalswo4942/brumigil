@@ -4,14 +4,13 @@ const { talk, say, fmt } = AG;
 const restyleHtml = h => h.replace(/>([^<]+)</g, (_, t) => `>${AG.restyle(t)}<`);
 function applyCfg() { AG.configure(S.cfg); document.body.classList.toggle('tone-short', AG.tone() === 'short'); }
 const LVT = { jam: ['많이 막힘', 'jam'], slow: ['조금 막힘', 'slow'], ok: ['안 막힘', 'g'], none: ['확인 안 됨', ''] };
-const lvTag = k => `<span class="tag ${LVT[k][1]}">${LVT[k][0]}</span>`;
 const DIRN = { down: '한옥마을 쪽', up: '호남제일문 쪽' };
 
 // ---------- 살펴보기: 구간·방향별 버스 속도 ----------
 let RD = { v: {}, t: 0 }; // v['구간|방향'] = { t, kmh, n }
 const secSpeed = (i, dir) => { const k = ['down', 'up'].filter(d => !dir || d === dir).map(d => RD.v[i + '|' + d]).filter(x => x?.kmh && Date.now() - x.t < 900000).map(x => x.kmh); return k.length ? Math.min(...k) : null; };
 // 폰 앱과 공개 사이트에는 /api가 없어서, 말로 길 찾기와 같은 통로(슈퍼베이스, web/go/live.js)로 받아요
-// 하루 900번을 말로 길 찾기와 함께 쓰니 10분에 한 번만 묻고, 버스가 없는 새벽에는 묻지 않아요
+// 하루 횟수를 말로 길 찾기와 함께 쓰니 10분에 한 번만 묻고, 버스가 없는 새벽에는 묻지 않아요
 let roadFar = false;
 const noBusHour = () => nowMin() < 330;
 async function roadStop(id) {
@@ -365,10 +364,6 @@ pages.agent = () => {
     <button class="btn g" data-act="cfgreset">처음 설정으로</button>
   </div>`;
 };
-function tripCard() {
-  return `<section class="card tripc"><div class="row"><span class="aic g">${ico('route', 's')}</span><b class="sub grow">길 찾기</b></div><p class="big mt">어디까지 가세요?</p><p class="sub">막히는지 보고 탈 곳과 돌아가는 길을 알려 드려요</p>
-    <a class="fakein mt" href="#trip">${ico('map-pin', 's')}<span class="grow">도착할 곳 적기</span>${ico('chevron-right', 's')}</a><div class="chips mt">${QUICK.map(q => `<button class="chip" data-act="tripto" data-q="${q}">${q}</button>`).join('')}</div></section>`;
-}
 
 Object.assign(TABS, { trip: '#map', agent: '#menu' }); Object.assign(TITLES, { trip: '길 찾기', agent: '브루미 설정' });
 AC.road = ['route', '지금 도로', 'o'];
@@ -389,7 +384,7 @@ document.addEventListener('click', e => {
   if (a === 'cfgreset') { S.cfg = {}; save(); applyCfg(); render(true); toast('처음 설정으로 돌렸어요'); }
   if (a === 'tripclear') { NEAR = null; T = { ...T, from: '', to: '', none: 0, pick: 0, res: null, err: '' }; MV = null; render(true); }
   if (a === 'frommine') { T = { ...T, from: '', none: 0, res: null, err: '' }; if (T.to.trim()) runTrip(); else render(true); }
-  if (a === 'relook') { const h = location.hash; if (h === '#map') roadLook(undefined, true).then(() => render(true)); else lookMine(true); toast('다시 확인하고 있어요'); }
+  if (a === 'relook') { const h = location.hash; if (h === '#map') roadLook(undefined, true).then(() => render(true)); else lookMine(); toast('다시 확인하고 있어요'); }
 });
 document.addEventListener('input', e => { if (e.target.dataset.act === 'tripin') { if (T.res) T.pick = T.old = 1; T[e.target.dataset.k] = e.target.value; if (e.target.dataset.k === 'from') T.none = +!e.target.value.trim(); T.res = null; } });
 // 지도에서 출발지나 도착지를 바꾸면 바로 다시 찾아요
@@ -412,7 +407,14 @@ setInterval(async () => {
   else if (location.hash === '#map' && mapMode === 'now') await roadLook();
   if (RD.t !== t0 && document.activeElement?.tagName !== 'INPUT') render(true);
 }, 20000);
-applyCfg(); setInterval(agTick, 30000); setInterval(() => { if (!document.hidden && /^#?(home|mystop)?$/.test(location.hash)) render(true); }, 60000); boot();
+applyCfg(); setInterval(agTick, 30000); boot();
+// 켜 둔 화면의 버스 시각을 1분마다, 앱으로 돌아왔을 때 다시 받아요. 30분 넘게 안 만졌으면 그만 물어요 (city.js의 tripBus와 같은 기준)
+function againArr() {
+  const [, stop] = location.hash.match(/^#stops?-(\d+)$/) || [], mine = /^#?(home|mystop)?$/.test(location.hash); if (document.hidden || !D || !(stop || mine)) return;
+  if (Date.now() - touched < 1800000) { if (stop) lookArrivals(+stop); else lookMine(); }
+  render(true);
+}
+setInterval(againArr, 60000); document.addEventListener('visibilitychange', againArr);
 
 // 막힘 이름표나 색 띠를 누르면: 어느 쪽이 얼마나 막히는지, 근처 공사, 돌아가는 길
 function secSheet(i) {

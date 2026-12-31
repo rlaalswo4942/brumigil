@@ -39,11 +39,11 @@ async function lookStop(id, who = 'view') {
   if (noApi) return null;
   try { const r = await fetch(`/api/arrivals?${who === 'view' ? '' : `for=${who}&`}stop=${id}`), j = r.ok ? await r.json() : null; if (r.status === 404) noApi = true; return j?.live ? j.list : null; } catch { return null; }
 }
-async function lookArrivals(n, force) {
-  const ids = roadside(n), old = ids.filter(id => Date.now() - (LV[id]?.t || 0) > (force ? 60000 : 300000));
+async function lookArrivals(n) { // 받은 지 50초가 지났으면 다시 물어요
+  const ids = roadside(n), old = ids.filter(id => Date.now() - (LV[id]?.t || 0) > 50000);
   if (!old.length || liveBusy) return;
   liveBusy = true;
-  await Promise.all(old.map(async id => { const list = await lookStop(id) || await roadStop(id); LV[id] = { t: list?.at || Date.now(), list }; })); // 폰 앱과 공개 사이트는 /api가 없어서 슈퍼베이스로 받아요
+  await Promise.all(old.map(async id => { const list = await lookStop(id) || await roadStop(id); if (list || !LV[id]?.list) LV[id] = { t: +list?.at || Date.now(), list }; /* 보통 배열의 at은 함수라 숫자일 때만 써요 */ })); // 폰 앱과 공개 사이트는 /api가 없어서 슈퍼베이스로 받아요
   while (Date.now() - favMove < 250) await new Promise(r => setTimeout(r, 120)); // 정류장을 미는 중이면 끝난 뒤에 그려요
   liveBusy = false; render(true);
 }
@@ -59,9 +59,9 @@ function arrivals(n, only, low = S.low, no = '', most = 3) {
   const out = [], now = nowMin();
   for (const id of roadside(n).filter(id => !only || id === only)) {
     const l = LV[id], ago = l ? (Date.now() - l.t) / 1000 : 1e9, has = new Set();
-    if (l?.list && ago < 600) for (const x of l.list) { const s = x.sec - ago; if (s < 0) continue; has.add(x.std); out.push({ r: x.no, d: (D.routes[x.std]?.to || x.to) + ' 방향', low: x.low, m: Math.round(s / 60), stops: x.stops, live: true, by: x.by, id }); }
+    if (l?.list && ago < 180) for (const x of l.list) { const s = x.sec - ago; if (s < 0) continue; has.add(x.std); out.push({ r: x.no, d: (D.routes[x.std]?.to || x.to) + ' 방향', low: x.low, m: Math.floor(s / 60), stops: x.stops, live: true, by: x.by, id }); }
     const best = {};
-    for (const { r, m } of passes(id)) if (m >= now && !has.has(r.std) && !(best[r.no + r.to]?.m <= m)) best[r.no + r.to] = { r: r.no, d: r.to + ' 방향', low: null, m: Math.round(m - now), live: false, id };
+    for (const { r, m } of passes(id)) if (m >= now && !has.has(r.std) && !(best[r.no + r.to]?.m <= m)) best[r.no + r.to] = { r: r.no, d: r.to + ' 방향', low: null, m: Math.floor(m - now), live: false, id };
     out.push(...Object.values(best));
   }
   out.sort((a, b) => a.m - b.m || b.live - a.live);

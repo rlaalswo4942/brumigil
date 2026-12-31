@@ -135,7 +135,7 @@ function reply(q) {
   if (t === 'open') {
     if (/BRT가 뭐|좋아져|빨라져/.test(q)) out = bot(card('open', `<p>BRT는 <b>버스만 다니는 길 가운데 차로</b>예요. 버스가 막히지 않고 제때 와요.</p>${kv([['정류장', '길 가운데 23곳 (한 방향씩 세면 45곳)'], ['횡단보도', '58곳 → 77곳'], ['버스 시간', '약 5분 줄어요 (전주시 예상)']])}`, { src: SRC_JB }), `<a href="#brt">${ico('info-circle', 's')}BRT 알아보기</a>` + A_SAY);
     else if (/나무/.test(q)) out = bot(card('open', `<p>중앙분리대 나무 <em>252그루</em>는 공원과 길가로 옮겨 심어요.</p>`, { src: SRC_JB }), `<a href="#trees">${ico('tree', 's')}나무 이사 정보</a>` + A_SAY);
-    else out = bot(card('open', `<p>임시 개통은 <b>2027년 2월</b>이 목표예요.</p>${big(dday(), '일 남았어요')}<p class="cap">누리집에는 아직 2026년 12월로 적혀 있지만, 12월 8일 발표가 더 새로운 소식이에요.</p>`, { src: '전주시 12월 8일 발표' }), `<a href="#notice">${ico('speakerphone', 's')}공지 보기</a><button data-act="alerton" data-k="개통 소식" class="y">${ico('bell', 's')}소식 오면 알림</button>` + A_SAY);
+    else out = bot(card('open', `<p>임시 개통은 <b>2027년 2월</b>이 목표예요.</p><p class="cap">정확한 날짜는 아직 발표 전이에요. 남은 공사는 5월까지 이어져요.</p>`, { src: '전주시 12월 8일 발표' }), `<a href="#notice">${ico('speakerphone', 's')}공지 보기</a><button data-act="alerton" data-k="개통 소식" class="y">${ico('bell', 's')}소식 오면 알림</button>` + A_SAY);
   }
   if (t === 'access') {
     const rows = /엘리베이터|계단|경사로|지팡이/.test(q) ? [['길', '계단 없이 횡단보도로 평평하게'], ['승차', '연석이 저상버스 높이와 맞아요']] : /화장실/.test(q) ? [['화장실', '정류장에는 없어요'], ['가까운 곳', '시청·금암광장 공공화장실 (예시)']] : /더울/.test(q) ? [['쉼터', '지붕 있는 쉼터'], ['여름', '그늘막과 의자 (예시)']] : [['저상버스', (l => l.length ? esc(l.slice(0, 5).join('·')) + '번에 있어요' : '확인된 노선이 없어요')(HERE?.city ? [...new Set(HERE.ids.flatMap(cityLow))] : myC ? cityId(myC) == null ? [] : cityLow(cityId(myC)) : lowRoutes(my.n))], [HERE ? '가까운 정류장' : '내 정류장', `${mine}`]], lowQ = !/엘리베이터|계단|경사로|지팡이|화장실|더울/.test(q);

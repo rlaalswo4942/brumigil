@@ -1,4 +1,4 @@
-// 브루미길 앱: design/brumigil-v1/app-v2 화면에 실제 시간표·실시간 도착·지도·에이전트를 연결했어요
+// 브루미길 앱: design/brumigil-v1 시안 화면에 실제 시간표·실시간 도착·지도·에이전트를 연결했어요
 // 주소 뒤 #이름으로 화면을 바꾸는 한 페이지 앱이에요. node app/serve.mjs로 열어요.
 // 아래 탭: 홈 · 정류장 · AI 물어보기 · 지도 · 메뉴
 const $ = s => document.querySelector(s);
@@ -23,8 +23,7 @@ let chat = [], draft = null, segOn = -1;
 
 // 계산
 const workRange = () => { const p = WORK_SEC.map(x => Math.round(x.pct)); return `${Math.min(...p)}~${Math.max(...p)}%`; }; // 누리집에는 구간별 공정률만 있어요. 전체를 하나로 계산해 보여 주지 않아요
-const OPEN = new Date('2027-02-01T00:00:00+09:00');
-const dday = () => Math.max(0, Math.ceil((OPEN - Date.now()) / 86400000));
+const OPEN = Infinity; // 개통한 때부터 '개통으로 바뀐 점' 화면이 나와요. 날짜가 발표되면 new Date('2027-02-28T00:00:00+09:00')처럼 적어 주세요
 const stopBy = n => CENTRAL.find(c => c.n === +n) || CENTRAL[0];
 // '기린대로.원대한방병원'처럼 길 이름이 앞에 붙은 정류장도 이름이 비지 않게 다듬어요
 const nameParts = s => { const p = String(s || '').replace(/^기린대로[\s.]*/, '').split('.').map(x => x.trim()).filter(Boolean); return p.length ? p : [String(s || '').trim()]; };
@@ -72,7 +71,7 @@ const NOW = 2; // 지금 단계: 중앙 정류장·차로 공사 (전주시 발�
 function wkCard() {
   const head = `<div class="row"><span class="tag r">${ico('traffic-cone', 's')}공사 중</span><span class="sub">전주시 누리집 ${checked} 확인</span></div>
       <p class="big mt"><em>2027년 2월</em> 임시 개통 목표</p>
-      <p class="sub">${dday()}일 남음 · 구간별 ${workRange()} 진행</p>`;
+      <p class="sub">정확한 날짜는 발표 전 · 구간별 ${workRange()} 진행</p>`;
   const foot = `<div class="go2"><i></i>지금 <b style="color:var(--ink);margin-left:calc(4*var(--u))">정류장 공사 중</b><strong>지도 ${ico('chevron-right', 's')}</strong></div>`;
   if (WKV === 'C') return `<a class="card wk wkc" href="#map" aria-label="공사 진행 상황, 지도에서 보기">${head}
       <div class="sbar5" role="img" aria-label="5단계 중 3단계 정류장 공사 진행 중">${STAGE.map((_, i) => `<i class="${i < NOW ? 'd' : i === NOW ? 'n' : ''}"></i>`).join('')}</div>
@@ -89,8 +88,8 @@ pages.home = () => {
   const one = onceEach(a), ok = x => x.m >= walkMin(c.n), can = one.find(ok) || a.find(ok) || f, two = can !== f && one.includes(can) ? can : one[1]; // 걸어가서 탈 수 있는 버스를 둘째 줄에. 같은 버스를 두 줄로 적지 않아요
   const allT = !a.some(x => x.live); // allT: 모두 시간표로 낸 추정
   const notices = [
-    ['alert-triangle', '1월 10일 밤 금암광장 차로 통제', '밤 10시 ~ 새벽 5시', '30915', true, '#notice-road'],
-    ['tree', '중앙분리대 나무 252그루 이사', '옮겨 심는 곳 보기', '30862', false, '#trees']];
+    ['alert-triangle', '1월 10일 밤 금암광장 차로 통제', '밤 10시 ~ 새벽 5시', 'ride-now', true, '#notice-road'],
+    ['tree', '중앙분리대 나무 252그루 이사', '옮겨 심는 곳 보기', 'road-now', false, '#trees']];
   return `
   <section class="hero" aria-label="브루미 인사">
     <div class="scn" aria-hidden="true"><i class="l1"></i><i class="l2"></i><i class="l3"></i><i class="l4"></i></div>
@@ -110,11 +109,11 @@ pages.home = () => {
   </section>
   <div class="wrap mt">
     <div class="sec first"><h2>공지사항</h2><a href="#notice">전체 보기</a></div>
-    <div class="hsw"><div class="hs" tabindex="0" role="group" aria-label="공지사항, 옆으로 넘겨 보세요">${notices.map(([i, t, d, k, ex, h]) => `<a class="ban" ${linkTo(h)}><span class="art pic" ${bgPic(`ban-${k}.webp`)}><span class="chip">${ico(i)}</span></span><b>${t}</b><small>${d}${ex ? ' · 예시' : /^http/.test(h) ? ' · 기사 보기' : ''}</small></a>`).join('')}</div><div class="fvd" aria-hidden="true">${notices.map((_, i) => `<i${i ? '' : ' class="on"'}></i>`).join('')}</div></div>
+    <div class="hsw"><div class="hs" tabindex="0" role="group" aria-label="공지사항, 옆으로 넘겨 보세요">${notices.map(([i, t, d, k, ex, h]) => `<a class="ban" ${linkTo(h)}><span class="art pic" ${bgPic(`${k}.webp`)}><span class="chip">${ico(i)}</span></span><b>${t}</b><small>${d}${ex ? ' · 예시' : /^http/.test(h) ? ' · 기사 보기' : ''}</small></a>`).join('')}</div><div class="fvd" aria-hidden="true">${notices.map((_, i) => `<i${i ? '' : ' class="on"'}></i>`).join('')}</div></div>
     <div class="sec"><h2>무엇을 도와드릴까요?</h2></div>
     <div class="quad">
       <a class="q4 a" href="#trip"><b>어디로 갈까?</b><small>막힘 보고 길 찾기</small><img src="brumi-map.webp" alt=""></a>
-      ${my ? '' : `<button class="q4 b" data-act="gochange" ${bgPic((D && shotOf(sideOf(c.n))?.src) || 'ban-30992.webp')}><b>내 정류장</b><small>이렇게 바뀌어요</small></button>`}
+      ${my ? '' : `<button class="q4 b" data-act="gochange" ${bgPic((D && shotOf(sideOf(c.n))?.src) || 'road-now.webp')}><b>내 정류장</b><small>이렇게 바뀌어요</small></button>`}
       <a class="q4 c" href="#first"><b>BRT 타는 법</b><small>영상으로 쉽게</small><img src="brumi-smile.webp" alt=""></a>
       ${S.agent ? '' : `<button class="q4 e" data-act="agset"><b>출근 알림</b><small>먼저 알려 줘요</small><img src="brumi-front.webp" alt=""></button>`}
       <a class="q4 d" href="#report"><b>제보하기</b><small>사진이나 말로</small><img src="brumi-wave.webp" alt=""></a>
@@ -296,7 +295,7 @@ const NOTES = () => [
   [SRC.jbrt, 'barrier-block', `공사·혼잡 구간 ${JAM.length}곳`, '전주시 BRT 누리집'],
   ['#trees', 'tree', '길 가운데 나무 252그루 이사', '어디로 갔는지 그림으로 보기']];
 pages.notice = arg => arg === 'road' ? `${topBar('공지사항', '#notice')}
-  <div class="wrap"><section class="card"><img class="shot" src="ban-30915.webp" alt="지금 정류장을 그린 그림"><h2 class="big mt">1월 10일 밤<br>금암광장 차로 통제</h2><p class="sub">시연용 예시 글이에요. 실제 공지가 아니에요.</p>
+  <div class="wrap"><section class="card"><img class="shot" src="ride-now.webp" alt="지금 정류장을 그린 그림"><h2 class="big mt">1월 10일 밤<br>금암광장 차로 통제</h2><p class="sub">시연용 예시 글이에요. 실제 공지가 아니에요.</p>
     ${kv([['언제', '1월 10일 밤 10시 ~ 새벽 5시'], ['어디', '금암광장'], ['안내', '우회도로를 이용해 주세요']])}</section>
     <a class="btn p" href="#map">지도에서 막힘 보기</a>${ext(SRC.insta, '실제 공사 소식은 인스타그램에서')}</div>` : `${topBar('공지사항', '#home')}
   <div class="wrap">
@@ -392,7 +391,7 @@ pages.report = arg => {
       <p role="status" id="rep-status" class="cap" style="margin-top:calc(6*var(--u))"></p>
       <button class="btn p mt">${ico('sparkles', 's')}AI에게 정리 맡기기</button>
     </form>
-    <section class="card brf">${treeMore('rep', '보내면 어떻게 되나요?', `${steps([['받기', '사진·글·전화로 받아요.'], ['AI 정리', '종류를 나누고 같은 곳 제보는 묶어요.'], ['담당 확인', '안전 문제는 바로, 나머지는 하루 두 번 확인해요.'], ['결과 알리기', '처리 결과를 알려 드려요.']])}`)}</section>
+    <section class="card brf">${treeMore('rep', '보내면 어떻게 되나요?', `<p class="sub">시연판이라 지금은 이 기기에만 저장돼요. 실제 서비스에서는 이렇게 해요.</p>${steps([['받기', '사진·글·전화로 받아요.'], ['AI 정리', '종류를 나누고 같은 곳 제보는 묶어요.'], ['담당 확인', '안전 문제는 바로, 나머지는 하루 두 번 확인해요.'], ['결과 알리기', '처리 결과를 알려 드려요.']])}`)}</section>
     <a class="btn g" href="tel:063-222-1000">${ico('phone', 's')}전화로 알리기 063-222-1000</a>
   </div>`;
 };
@@ -418,7 +417,7 @@ function reply(q) {
       `<a href="#stop-${hit.n}">${ico('map-pin', 's')}정류장 보기</a><button data-act="mystop" data-n="${hit.n}" class="y">${ico('check', 's')}내 정류장으로</button><a href="#family" class="g">${ico('share', 's')}공유하기</a>${say}`);
   }
   if (/공사|막혀|혼잡|우회|통제/.test(q)) return bot(`<p>지금 공사·혼잡 구간은 <em>${JAM.length}곳</em>이에요.</p><p>${JAM.slice(0, 3).map(j => esc(j[2])).join(', ')} 등이에요. 공정률은 구간마다 ${workRange()}예요.</p>`, `<a href="#map">${ico('map', 's')}지도에서 보기</a>${say}`);
-  if (/개통|언제|끝나/.test(q)) return bot(`<p>임시 개통은 <em>2027년 2월</em>이 목표예요. 약 ${dday()}일 남았어요.</p><p>정확한 날짜는 전주시 발표 뒤 알려 드려요.</p>`, `<a href="#notice">${ico('speakerphone', 's')}공지 보기</a>${say}`);
+  if (/개통|언제|끝나/.test(q)) return bot(`<p>임시 개통은 <em>2027년 2월</em>이 목표예요.</p><p>정확한 날짜는 전주시 발표 뒤 알려 드려요.</p>`, `<a href="#notice">${ico('speakerphone', 's')}공지 보기</a>${say}`);
   if (/어떻게|건너|타요|타는|가운데|처음/.test(q)) return bot(`<p>길 가운데 정류장은 <em>횡단보도로 건너서</em> 가요.</p>${steps(RIDE.slice(0, 2), 0)}`, `<a href="#first">${ico('walk', 's')}4단계 모두 보기</a>${say}`);
   if (/저상|휠체어|유모차/.test(q)) return bot(`<p>내 정류장 화면에서 <em>저상버스만 보기</em>를 켜면 저상버스만 보여요.</p>`, `<a href="#mystop">${ico('wheelchair', 's')}내 정류장 보기</a>${say}`);
   if (/정류장|바뀌/.test(q)) { const c = stopBy(S.stop); return bot(`<p>내 정류장은 <em>${c.n}번</em>, ${esc(shortNear(c.near))} 앞 길 가운데로 바뀌어요.</p>`, `<a href="#mystop">${ico('bus-stop', 's')}내 정류장 보기</a>${say}`); }
@@ -494,7 +493,7 @@ function go() {
   if (back) trail.pop(); else trail.push([h, 0]);
   const y = trail.at(-1)[1]; render(); if (back && h !== '#ask') scrollTo(0, y);
 }
-// 화면을 새로 열 때만 실시간 정보를 물어요 (하루 호출 한도를 아끼려고)
+// 화면을 새로 열 때 실시간 정보를 물어요. 켜 둔 동안은 agent-ui.js의 againArr가 1분마다 다시 물어요
 function onShow(page, arg) {
   if (!D) return;
   if (page === 'home' || page === 'mystop') lookMine();
@@ -502,7 +501,7 @@ function onShow(page, arg) {
   if (page === 'map') { if (mapMode === 'now') roadLook().then(() => { if (location.hash === '#map' && document.activeElement?.tagName !== 'INPUT') render(true); }); }
   if (page === 'alerts' && S.log.some(x => !x.seen)) { S.log.forEach(x => { x.seen = true; }); save(); }
 }
-const foot = () => `<footer class="foot"><p>추정과 예시가 있어요. 타기 전에 표지판을 확인하세요.</p><details data-tree="foot"${treeOpen.has('foot') ? ' open' : ''}><summary>자료와 문의</summary>전주버스ON · 전주 기린대로 BRT 안내 (시연판)<br>공사 현황 출처: <a href="${SRC.jbrt}" target="_blank" rel="noopener">전주시 기린대로 BRT 누리집</a> · 전화 <a class="nb" href="tel:063-222-1000">063-222-1000</a><br>사진: 기린대로 정류장 현장 촬영 (2025.12)<br>동그라미 느낌표가 붙은 값은 추정이에요. '예시'라고 적힌 정보는 실제가 아니에요.</details></footer>`;
+const foot = () => `<footer class="foot"><p>추정과 예시가 있어요. 타기 전에 표지판을 확인하세요.</p><details data-tree="foot"${treeOpen.has('foot') ? ' open' : ''}><summary>자료와 문의</summary>전주버스ON · 전주 기린대로 BRT 안내 (시연판)<br>공사 현황 출처: <a href="${SRC.jbrt}" target="_blank" rel="noopener">전주시 기린대로 BRT 누리집</a> · 전화 <a class="nb" href="tel:063-222-1000">063-222-1000</a><br>정류장 사진: BRT 측에서 받은 사진<br>동그라미 느낌표가 붙은 값은 추정이에요. '예시'라고 적힌 정보는 실제가 아니에요.</details></footer>`;
 // 휴대폰에서 정해 둔 글자 크기를 읽어요. 브라우저마다 알려 주는 길이 달라서, 아무 데서도 못 읽으면 1(보통)로 봐요
 //   drawn: 앱 안 브라우저(웹뷰)가 이미 글자를 키워 그린 배수. 두 번 커지지 않게 --z로 되돌려요
 //   아이폰: 시스템 본문 글꼴(기본 17px)의 크기, 안드로이드 크롬: env(preferred-text-scale)

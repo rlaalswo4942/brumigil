@@ -87,14 +87,14 @@ function cityToggle(i) {
   toast(c ? `${cityName(i)} 정류장을 내 정류장에서 뺐어요` : `${cityName(i)} 정류장을 내 정류장으로 정했어요 (${favCount()}/${FAV_MAX})`); if (!c) lookMine();
 }
 const cityLv = {}; // 정류장별 마지막 실시간 답
-function lookMine(force) { // 지금 내 정류장에 오는 버스를 물어요
-  const c = cityMine(), i = c && cityId(c); if (!c) return lookArrivals(S.stop, force); if (i == null) return needCity();
+function lookMine() { // 지금 내 정류장에 오는 버스를 물어요
+  const c = cityMine(), i = c && cityId(c); if (!c) return lookArrivals(S.stop); if (i == null) return needCity();
   BrumiLive.ask(i, '').then(d => { if (cityLv[i] === d) return; cityLv[i] = d; if (['', '#home', '#mystop', '#ask'].includes(location.hash)) render(true); }).catch(() => {});
 }
 // arrivals()와 같은 모양으로, 내 정류장에 오는 버스
 function cityArr(c, no = '', i = cityId(c)) {
   if (i == null) return []; const d = cityLv[i];
-  return BrumiLive.mix(CITY, BrumiGo.board(CITY, i, new Date()), d && Date.now() - d.at < 600000 ? d : null, Date.now(), nowMin()).filter(x => (!no || sameNo(x.no, no)) && !(skipNo && sameNo(x.no, skipNo))).filter((x, k) => !k || x.left < 120).slice(0, 5).map(x => ({ r: esc(x.no), d: esc(cityTo(i, x.no, x.to)) + ' 방향', low: null, m: Math.max(0, x.left), stops: x.stops, live: x.live }));
+  return BrumiLive.mix(CITY, BrumiGo.board(CITY, i, new Date()), d && Date.now() - d.at < 180000 ? d : null, Date.now(), nowMin()).filter(x => (!no || sameNo(x.no, no)) && !(skipNo && sameNo(x.no, skipNo))).filter((x, k) => !k || x.left < 120).slice(0, 5).map(x => ({ r: esc(x.no), d: esc(cityTo(i, x.no, x.to)) + ' 방향', low: null, m: Math.max(0, x.left), stops: x.stops, live: x.live }));
 }
 const cityNone = c => CITY ? (cityId(c) == null ? '이 정류장을 자료에서 못 찾았어요. 별표를 빼고 다시 담아 주세요.' : '오늘은 더 오는 버스가 없어요.') : cityErr ? '버스 정보를 못 받았어요. 인터넷을 확인하고 다시 열어 주세요.' : '버스 정보를 불러오고 있어요.';
 function cityStop(c) { // 정류장 화면의 카드

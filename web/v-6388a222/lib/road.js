@@ -26,4 +26,3 @@ export const level = p => C.work.levels.find(l => p < l.upto) || C.work.levels.a
 export const stopName = c => String(c.near).replace(/^기린대로[\s.]*/, '').split('.').join(' · ');
 export const stopSide = c => { const g = C.stops.central.filter(x => x.near === c.near), i = g.indexOf(c); return g.length < 2 ? '' : i === 0 ? '호남제일문 쪽' : i === g.length - 1 ? '한옥마을 쪽' : '가운데'; };
 export const stopArea = c => stopSide(c) ? `${stopSide(c)} · ${c.dong}` : `${c.gu} ${c.dong}`;
-export const dday = () => { const [y, m, d] = C.work.openDate.split('-').map(Number), n = new Date(); return Math.max(0, Math.round((new Date(y, m - 1, d) - new Date(n.getFullYear(), n.getMonth(), n.getDate())) / 864e5)); };

@@ -9,7 +9,6 @@ const bigPick = () => { // 첫 버스와, 걸어가서 탈 수 있는 버스 (�
 const bigBus = a => `<div class="bgb"><p><span class="rb">${a.r}번</span><b>${a.d}</b></p><p><strong>${bigWhen(a)}</strong>${a.m < 1 || farOff(a.m) ? '' : `<span>${clock(a.m)}쯤</span>`}</p>${a.low ? `<small>${lowText(a)}</small>` : ''}</div>`;
 const bigRow = ([to, i, t, d, k = '']) => { const tag = to[0] === '@' ? 'button' : 'a', out = /^http/.test(to); return `<${tag} class="li" ${tag === 'a' ? `href="${to}"${out ? ' target="_blank" rel="noopener"' : ''}` : `data-act="${to.slice(1)}"`}><span class="ii ${k}">${ico(i)}</span><span class="grow"><b>${t}</b><small>${d}</small></span><span class="chev">${ico(out ? 'external-link' : 'chevron-right')}</span></${tag}>`; };
 
-const homeBasic = pages.home;
 function homeBig() {
   const { my, a, can, list, name } = bigPick(), own = favOwn(), live = a.some(x => x.live), news = S.log.filter(x => !x.seen).length;
   return `<header class="top bgt"><h1 class="logo"><img src="logo.svg" alt="" width="40" height="40"><img class="wm" src="wordmark.svg" alt="전주버스ON" width="134" height="24"></h1><div class="act">${sizeDot()}</div></header>
