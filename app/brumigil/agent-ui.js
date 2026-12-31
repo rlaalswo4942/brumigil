@@ -141,7 +141,7 @@ function busMore(r) {
   const b = r.bus;
   return [`타는 곳은 ${esc(D.stops[b.id]?.[0] || b.id)}, ${DIRN[r.dir]} 길가예요`, `도착 시각은 ${!r.tomorrow && arrivalsLive(b) ? '실시간 정보' : '시간표로 계산한 추정'}이에요${r.slowMin ? `. 막혀서 ${r.slowMin}분 더 걸려요` : ''}`, b.near && r.own ? `${esc(nameOf(r.own.id))}에서 기다리면 ${say(r.own.get)}쯤 도착해요` : ''];
 }
-const arrivalsLive = b => LV[b.id]?.list?.some(x => x.std === b.std && Date.now() - LV[b.id].t < 300000);
+const arrivalsLive = b => LV[b.id]?.list?.some(x => x.std === b.std && Date.now() - LV[b.id].t < 180000);
 // 구간 막힘을 색 띠 하나로: 이름은 띠 아래 끝점에 한 번씩만
 const secStrip = secs => !secs.some(s => s.kmh) ? '' : `<div class="jams" role="group" aria-label="구간별 막힘. 누르면 자세히 나와요"><div class="jsg">${secs.map(s => `<button type="button" data-act="secinfo" data-i="${s.i}" class="l-${AG.level(s.kmh)}"${s.kmh ? '' : ' disabled aria-hidden="true"'} aria-label="${esc(s.name)} ${LVT[AG.level(s.kmh)][0]}, 자세히">${s.kmh ? LVT[AG.level(s.kmh)][0] : ''}</button>`).join('')}</div><div class="jsn">${[...secs.map(s => s.name.split(' ~ ')[0]), secs.at(-1).name.split(' ~ ')[1]].map(n => `<span>${esc(n)}</span>`).join('')}</div></div>`;
 const ROAD_SRC = '버스 속도로 본 추정';

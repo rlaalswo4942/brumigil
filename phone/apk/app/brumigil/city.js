@@ -46,7 +46,7 @@ function cityShow(i) { // 찾은 정류장을 지도 가운데에 놓고 오는 
 // ---------- 정류장 안내 창 ----------
 const cityRow = i => x => `<div class="dep"><span class="rb">${esc(x.no)}</span><div class="grow"><b>${esc(cityTo(i, x.no, x.to))} 방향</b><span class="cap">${x.live ? `실시간${x.stops ? ` · 정류장 ${x.stops}개 전` : ''}` : '시간표 추정'}</span></div><div class="t"><b>${x.left < 1 ? '<span class="soon">곧 도착</span>' : inMin(x.left)}</b></div></div>`;
 function citySheet(i) {
-  const at = Date.now(), nos = cityNos(i), mate = BrumiGo.mates(CITY, i)[0], src = l => l.some(x => x.live);
+  const nos = cityNos(i), mate = BrumiGo.mates(CITY, i)[0], src = l => l.some(x => x.live);
   const buses = d => BrumiLive.mix(CITY, BrumiGo.board(CITY, i, new Date()), d, Date.now(), nowMin()).slice(0, 6), list = d => { const l = buses(d); return l.map(cityRow(i)).join('') || `<p class="sub mt">${nos.length ? '오늘은 더 오는 버스가 없어요.' : '여기는 버스가 끝나는 곳이라 내리기만 해요. 탈 때는 길 건너편으로 가세요.'}</p>`; };
   sheet(esc(cityName(i)), `<h3 class="h3">오는 버스</h3><div id="city-bus" data-i="${i}" aria-live="polite">${list(null)}</div>
     ${nos.length ? kv([['서는 버스', esc(nos.join(', '))]]) : ''}
@@ -54,7 +54,11 @@ function citySheet(i) {
     <button class="btn p mt" data-act="cityfrom" data-i="${i}">여기서 출발하기</button>
     ${cityStar(i)}
     <p class="cap mt" id="city-src">전주시 노선정보 시간표로 계산한 추정</p>`);
-  BrumiLive.ask(i, '').then(d => { const b = $('#city-bus'); if (!b || +b.dataset.i !== i) return; b.innerHTML = list(d); $('#city-src').textContent = `${src(buses(d)) ? '전주시 실시간 운행정보' : buses(d).length ? '아직 출발한 버스가 없어서 시간표로 계산한 추정' : '전주시 노선정보 시간표'} · ${clockOf(d.at || at)} 확인`; }).catch(() => {}); // 못 받으면 시간표 그대로
+  // 창을 열어 둔 동안 1분마다 다시 받아요. 3분이 넘은 정보는 버리고 시간표로 보여 줘요. 30분 넘게 안 만졌으면 그만 물어요
+  const b = $('#city-bus'); let got = null;
+  const paint = () => { if (!b.isConnected) return; const d = got && Date.now() - got.at < 180000 ? got : null, l = buses(d); b.innerHTML = list(d); b.setAttribute('aria-live', 'off'); $('#city-src').textContent = d ? `${src(l) ? '전주시 실시간 운행정보' : l.length ? '아직 출발한 버스가 없어서 시간표로 계산한 추정' : '전주시 노선정보 시간표'} · ${clockOf(d.at)} 확인` : '전주시 노선정보 시간표로 계산한 추정'; };
+  const look = () => BrumiLive.ask(i, '').then(d => { got = d; }).catch(() => {}).then(paint);
+  look(); const t = setInterval(() => { if (!b.isConnected) clearInterval(t); else if (document.hidden || Date.now() - touched > 1800000) paint(); else look(); }, 60000);
 }
 
 // ---------- 이름으로 찾기 · 내 주변 ----------
