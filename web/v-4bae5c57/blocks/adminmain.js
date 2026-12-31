@@ -3,6 +3,7 @@ import { T, $, $$, esc, icon, toast, dialog } from '../lib/ui.js';
 import { C } from '../lib/store.js';
 import { client, session, must, why } from '../lib/db.js';
 import { desk } from '../lib/desk.js';
+import { sweepPhotos } from '../lib/photo.js';
 import { day } from '../lib/pic.js';
 import { order, boss, write, pin, drop, trash, again, today } from '../lib/notices.js';
 const W = () => C.admin.desk, D = 'admin.desk.';
@@ -28,7 +29,7 @@ export default { html: () => `<div class="ad"></div>`, mount(el) {
     $('form', box).onsubmit = async e => { e.preventDefault(); const f = e.target.elements, b = $('.btn', box); b.disabled = true; try { const { error } = await sb.auth.signInWithPassword({ email: f.email.value.trim(), password: f.password.value }); if (error) return gate(error.code === 'invalid_credentials' ? '이메일이나 비밀번호가 달라요' : why(error)); await enter(); } catch (x) { gate(why(x)); } }; };
   const leave = async () => { t?.stop(); await sb.auth.signOut({ scope: 'local' }); gate(); };
   const enter = async () => { if (!must(await sb.rpc('is_staff'))) { await sb.auth.signOut({ scope: 'local' }); return gate('담당자로 등록된 계정이 아니에요'); } if (dead) return;
-    box.innerHTML = shell(); t = desk($('.desk', box), sb, n => { const b = $('.ad-n', box); b.textContent = n; b.hidden = !n; b.setAttribute('aria-label', `답할 제보 ${n}건`); }, dive); notice($('.nt', box)); };
+    box.innerHTML = shell(); t = desk($('.desk', box), sb, n => { const b = $('.ad-n', box); b.textContent = n; b.hidden = !n; b.setAttribute('aria-label', `답할 제보 ${n}건`); }, dive); notice($('.nt', box)); sweepPhotos(sb); };
   const notice = nt => { let bin = 0, gone = []; const f = $('#nf', nt), ul = $('.nl', nt), draw = () => { ul.innerHTML = bin ? goneList(gone) : list(); }, shutForm = () => { nt.dataset.view = ''; $('[data-write]', nt).focus(); };
     // 올린 공지와 지운 공지. 지운 공지는 열 때마다 새로 받아요
     const show = async i => { bin = i; $$('[data-bin]', nt).forEach((x, k) => x.setAttribute('aria-pressed', k === i)); if (!i) return draw(); ul.innerHTML = `<li class="di-0">${esc(W().wait)}</li>`; try { gone = await trash(); if (bin) draw(); } catch (x) { if (bin) ul.innerHTML = `<li class="di-0">${esc(why(x))}</li>`; } };

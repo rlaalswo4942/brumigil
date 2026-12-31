@@ -1,6 +1,7 @@
 이 폴더의 글꼴은 페이지에 나오는 글자만 남기고 이름을 바꾼 것입니다.
 These fonts are subset, renamed (Modified Versions) of the fonts below, under the SIL Open Font License 1.1.
 
+logo.woff2  "BRT Logo"  <- Pretendard Variable   https://github.com/orioncactus/pretendard
 ui.woff2    "BRT UI"    <- Pretendard Variable   https://github.com/orioncactus/pretendard
 sign5.woff2 "BRT Sign"  <- IBM Plex Sans KR Medium  https://github.com/IBM/plex
 sign7.woff2 "BRT Sign"  <- IBM Plex Sans KR Bold    https://github.com/IBM/plex

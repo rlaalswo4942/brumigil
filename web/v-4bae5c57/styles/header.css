@@ -1,4 +1,4 @@
-@font-face{font-family:"Pretendard Logo";src:url(logo.woff2) format("woff2");font-weight:45 920;font-display:swap} /* 로고 글자만 뽑은 Pretendard (전주버스ON, 부제) */
+@font-face{font-family:"BRT Logo";src:url(logo.woff2) format("woff2");font-weight:45 920;font-display:swap} /* 로고 글자만 뽑아 이름을 바꾼 Pretendard (전주버스ON, 부제, OFL.txt) */
 /* 안내 띠, 머리글, 바닥글. 양 끝을 본문과 맞춰요 */
 #bar{background:var(--bg);font-size:.875rem;color:var(--sub)}#bar>div,#top .in{width:min(calc(1120*var(--u)),100% - calc(40*var(--u)));margin:0 auto;display:flex;align-items:center;gap:calc(20*var(--u))}#bar p{margin-right:auto}#bar a,#bar button{display:inline-flex;align-items:center;gap:calc(5*var(--u));min-height:calc(38*var(--u));padding:0;border:0;background:none;color:var(--ink);font-weight:600;text-decoration:none;white-space:nowrap}#bar button[aria-pressed=true]{color:var(--brand);text-decoration:underline;text-underline-offset:.25em}
 #top{position:sticky;top:0;z-index:1500;background:var(--card);border-bottom:calc(1*var(--u)) solid var(--line)}
@@ -15,6 +15,6 @@
 @media(max-width:350px){.logo small{display:none}}
 /* 이름 '전주버스ON'이 가운데에서 꺾이지 않게: 큰 글씨에서는 이름을 조금 줄이고, 아주 작은 휴대폰에서는 그림을 빼요 */
 @media(max-width:860px){.big .logo b{font-size:.875rem}}@media(max-width:385px){.big .logo img{width:calc(36*var(--u))}}@media(max-width:350px){.goapp svg,.big .logo img{display:none}}
-.logo b,.logo small{font-family:"Pretendard Logo","Pretendard Variable",Pretendard,"Apple SD Gothic Neo","Noto Sans KR",sans-serif}
+.logo b,.logo small{font-family:"BRT Logo","Pretendard Variable",Pretendard,"Apple SD Gothic Neo","Noto Sans KR",sans-serif}
 .logo img.wm{display:block;width:auto;height:calc(21*var(--u));border-radius:0;margin:0 0 calc(3*var(--u))}@media(max-width:385px){.logo img.wm{height:calc(18*var(--u))}}
 .logo small{font-size:.75rem;letter-spacing:-.01em}

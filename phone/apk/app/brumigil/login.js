@@ -41,6 +41,7 @@ pages['join-1'] = () => `${topBar(joinData.via ? `${VIA[joinData.via]}로 가입
     <h1 class="lg-h2">약관에 동의해 주세요</h1>
     <button class="agree all" role="checkbox" aria-checked="${agree.all}" data-act="agree" data-k="all"><span class="cb">${ico('check', 's')}</span><b>모두 동의해요</b></button>
     ${[['terms', '이용약관', '필수'], ['privacy', '개인정보 수집·이용', '필수'], ['loc', '위치 정보 이용 (가까운 정류장 찾기)', '선택'], ['push', '버스·공사 알림 받기', '선택']].map(([k, t, r]) => `<button class="agree" role="checkbox" aria-checked="${agree[k]}" data-act="agree" data-k="${k}"><span class="cb">${ico('check', 's')}</span><span class="grow">${t} <em class="${r === '필수' ? 'req' : ''}">${r}</em></span><span class="chev">${ico('chevron-right', 's')}</span></button>`).join('')}
+    
     <button class="btn p mt" data-act="jnext" data-to="join-2" ${agree.terms && agree.privacy ? '' : 'disabled'}>다음</button>
   </div>`;
 
