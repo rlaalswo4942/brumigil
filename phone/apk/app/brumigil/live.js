@@ -41,9 +41,12 @@ async function lookStop(id, who = 'view') {
 }
 async function lookArrivals(n) { // 받은 지 50초가 지났으면 다시 물어요
   const ids = roadside(n), old = ids.filter(id => Date.now() - (LV[id]?.t || 0) > 50000);
-  if (!old.length || liveBusy) return;
+  const plan = () => { if (ids.length) busNext = Math.min(...ids.map(id => askNext(LV[id]?.t || 0))); };
+  if (!old.length) return plan();
+  if (liveBusy) return;
   liveBusy = true;
   await Promise.all(old.map(async id => { const list = await lookStop(id) || await roadStop(id); if (list || !LV[id]?.list) LV[id] = { t: +list?.at || Date.now(), list }; /* 보통 배열의 at은 함수라 숫자일 때만 써요 */ })); // 폰 앱과 공개 사이트는 /api가 없어서 슈퍼베이스로 받아요
+  plan();
   while (Date.now() - favMove < 250) await new Promise(r => setTimeout(r, 120)); // 정류장을 미는 중이면 끝난 뒤에 그려요
   liveBusy = false; render(true);
 }

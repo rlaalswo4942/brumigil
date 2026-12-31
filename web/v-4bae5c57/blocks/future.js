@@ -1,5 +1,0 @@
-import { T, icon } from '../lib/ui.js';
-import { C } from '../lib/store.js';
-// 다음 BRT 노선: 지도는 구워 둔 그림(만드는 법: web/server/next-map.mjs)이라 지도 서버가 막혀도 나와요. 실선은 공사 중, 점선은 계획
-const AT = [[15, 24], [83, 23], [22, 66]]; // 그림 위 길 이름 자리 [왼쪽 %, 위 %]
-export default { html: () => `<div class="wrap"><h2>${T('brt.futureTitle')}</h2><p class="lead">${T('brt.futureLead')}</p><div class="card fu"><div class="fu-m"><img src="img/next-map.webp" width="960" height="690" loading="lazy" alt="전주 지도 위의 BRT 세 노선. 기린대로는 공사 중이고 백제대로와 송천중앙로 ~ 홍산로는 계획이에요">${C.brt.future.map((f, i) => AT[i] ? `<b class="p${i + 1}" style="left:${AT[i][0]}%;top:${AT[i][1]}%" aria-hidden="true">${T(`brt.future.${i}.name`)}</b>` : '').join('')}</div><ul>${C.brt.future.map((f, i) => `<li><i class="ln p${i + 1}" aria-hidden="true"></i><div><b>${T(`brt.future.${i}.name`)}</b><small>${T(`brt.future.${i}.where`)} · ${T(`brt.future.${i}.len`)}</small></div><span class="tag ${i ? '' : 'on'}">${T(`brt.future.${i}.state`)}</span></li>`).join('')}</ul></div><p class="dim">${T('brt.futureNote')}</p><a class="more" href="#map" data-act="map-plan">${T('brt.futureBtn')}${icon('chevron-right', 18)}</a></div>` };

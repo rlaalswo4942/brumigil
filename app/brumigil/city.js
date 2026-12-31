@@ -54,11 +54,11 @@ function citySheet(i) {
     <button class="btn p mt" data-act="cityfrom" data-i="${i}">여기서 출발하기</button>
     ${cityStar(i)}
     <p class="cap mt" id="city-src">전주시 노선정보 시간표로 계산한 추정</p>`);
-  // 창을 열어 둔 동안 1분마다 다시 받아요. 3분이 넘은 정보는 버리고 시간표로 보여 줘요. 30분 넘게 안 만졌으면 그만 물어요
-  const b = $('#city-bus'); let got = null;
-  const paint = () => { if (!b.isConnected) return; const d = got && Date.now() - got.at < 180000 ? got : null, l = buses(d); b.innerHTML = list(d); b.setAttribute('aria-live', 'off'); $('#city-src').textContent = d ? `${src(l) ? '전주시 실시간 운행정보' : l.length ? '아직 출발한 버스가 없어서 시간표로 계산한 추정' : '전주시 노선정보 시간표'} · ${clockOf(d.at)} 확인` : '전주시 노선정보 시간표로 계산한 추정'; };
-  const look = () => BrumiLive.ask(i, '').then(d => { got = d; }).catch(() => {}).then(paint);
-  look(); const t = setInterval(() => { if (!b.isConnected) clearInterval(t); else if (document.hidden || Date.now() - touched > 1800000) paint(); else look(); }, 60000);
+  // 창을 열어 둔 동안 새 답이 나올 때마다(askNext) 다시 받아요. 3분이 넘은 정보는 버리고 시간표로 보여 줘요. 30분 넘게 안 만졌으면 그만 물어요
+  const b = $('#city-bus'); let got = null, next = 0, was = '';
+  const paint = () => { if (!b.isConnected) return; const d = got && Date.now() - got.at < 180000 ? got : null, l = buses(d), h = list(d); if (h !== was) b.innerHTML = was = h; b.setAttribute('aria-live', 'off'); $('#city-src').textContent = d ? `${src(l) ? '전주시 실시간 운행정보' : l.length ? '아직 출발한 버스가 없어서 시간표로 계산한 추정' : '전주시 노선정보 시간표'} · ${clockOf(d.at)} 확인` : '전주시 노선정보 시간표로 계산한 추정'; };
+  const look = () => BrumiLive.ask(i, '').then(d => { got = d; next = askNext(d.at); }).catch(() => { next = askNext(0); }).then(paint);
+  look(); const t = setInterval(() => { if (!b.isConnected) clearInterval(t); else if (document.hidden || Date.now() - touched > 1800000 || Date.now() < next) paint(); else look(); }, 10000);
 }
 
 // ---------- 이름으로 찾기 · 내 주변 ----------
@@ -90,10 +90,13 @@ function cityToggle(i) {
   save(); render(true); const b = $('.sheet [data-act=cityfav]'); if (b) b.outerHTML = cityStar(i);
   toast(c ? `${cityName(i)} 정류장을 내 정류장에서 뺐어요` : `${cityName(i)} 정류장을 내 정류장으로 정했어요 (${favCount()}/${FAV_MAX})`); if (!c) lookMine();
 }
+// 언제 다시 물을지. 서버는 같은 답을 1분 동안 줘서, 그 1분이 끝난 바로 뒤에 물어요(답의 나이가 반올림돼 60초로도 와서 65초까지 봐요). 못 받았거나(0) 서버가 더 오래 아껴 둔 답이면 1분 뒤에 물어요
+const askNext = at => { const now = Date.now(); return at > now - 65000 ? Math.max(now + 5000, at + 61000) : now + 60000; };
+let busNext = 0; // 홈·내 정류장·정류장 화면이 다음에 물을 때 (agent-ui.js의 againArr)
 const cityLv = {}; // 정류장별 마지막 실시간 답
 function lookMine() { // 지금 내 정류장에 오는 버스를 물어요
   const c = cityMine(), i = c && cityId(c); if (!c) return lookArrivals(S.stop); if (i == null) return needCity();
-  BrumiLive.ask(i, '').then(d => { if (cityLv[i] === d) return; cityLv[i] = d; if (['', '#home', '#mystop', '#ask'].includes(location.hash)) render(true); }).catch(() => {});
+  BrumiLive.ask(i, '').then(d => { if (cityMine() === c) busNext = askNext(d.at); if (cityLv[i] === d) return; cityLv[i] = d; if (['', '#home', '#mystop', '#ask'].includes(location.hash)) render(true); }).catch(() => {});
 }
 // arrivals()와 같은 모양으로, 내 정류장에 오는 버스
 function cityArr(c, no = '', i = cityId(c)) {
@@ -180,15 +183,15 @@ function busSpot(D, d, o, on, now, to) { // to: 내릴 곳. 번호가 같아도 
 }
 function tripBus() {
   const r = T.res, o = r?.opts[r.sel]; if (!o || r.tomorrow || T.as === 'car' || Date.now() - touched > 1800000) return null; // 30분 넘게 안 만졌으면 그만 물어요
-  if (TB.r !== r || TB.sel !== r.sel || Date.now() - TB.at > 55000) lookBus(r, o);
+  if (TB.r !== r || TB.sel !== r.sel || Date.now() >= TB.next) lookBus(r, o);
   return TB.r === r && TB.sel === r.sel ? TB.bus : null;
 }
 async function lookBus(r, o) {
-  const same = TB.r === r && TB.sel === r.sel && Date.now() - TB.at < 180000, me = TB = { r, sel: r.sel, at: Date.now(), bus: same ? TB.bus : null }; let bus = null;
-  try { await needCity(); const on = o.on ?? cityOf(o.id), d = on >= 0 && await BrumiLive.ask(on, ''); if (d && Date.now() - d.at < 180000) bus = busSpot(CITY, d, o, on, Date.now(), o.rid == null ? D.stops[o.via || o.dest] : null); } catch {}
+  const same = TB.r === r && TB.sel === r.sel && Date.now() - TB.at < 180000, me = TB = { r, sel: r.sel, at: Date.now(), next: askNext(0), bus: same ? TB.bus : null }; let bus = null;
+  try { await needCity(); const on = o.on ?? cityOf(o.id), d = on >= 0 && await BrumiLive.ask(on, ''); if (d) me.next = askNext(d.at); if (d && Date.now() - d.at < 180000) bus = busSpot(CITY, d, o, on, Date.now(), o.rid == null ? D.stops[o.via || o.dest] : null); } catch {}
   if (TB !== me) return; const had = me.bus; me.bus = bus; if (T.res !== r || r.sel !== me.sel || !$('#rmap') || (!had && !bus)) return;
   if (!had && MV === fitV) MV = null; paintMap(); // 처음 알았을 때만, 지도를 안 움직였으면 버스까지 보이게 맞춰요
 }
-const againBus = () => { if (!document.hidden && T.res && mapOpt.pins && $('#rmap')) paintMap(); };
-setInterval(againBus, 60000); document.addEventListener('visibilitychange', againBus); // 1분마다, 앱으로 돌아왔을 때 다시 (하루 호출 한도)
+const againBus = e => { if (document.hidden || !T.res || !mapOpt.pins || !$('#rmap') || (!e && Date.now() < (TB.next || 0))) return; paintMap(); if (!(TB.next > Date.now())) TB.next = askNext(0); };
+setInterval(againBus, 10000); document.addEventListener('visibilitychange', againBus); // 새 답이 나올 때(askNext), 앱으로 돌아왔을 때 다시 (하루 호출 한도)
 document.addEventListener('focusin', e => { if (e.target.matches?.('[data-act=tripin],[data-act=find],[data-act=filter]')) needCity(); });

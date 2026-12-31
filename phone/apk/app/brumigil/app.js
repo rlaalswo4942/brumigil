@@ -493,7 +493,7 @@ function go() {
   if (back) trail.pop(); else trail.push([h, 0]);
   const y = trail.at(-1)[1]; render(); if (back && h !== '#ask') scrollTo(0, y);
 }
-// 화면을 새로 열 때 실시간 정보를 물어요. 켜 둔 동안은 agent-ui.js의 againArr가 1분마다 다시 물어요
+// 화면을 새로 열 때 실시간 정보를 물어요. 켜 둔 동안은 agent-ui.js의 againArr가 다시 물어요
 function onShow(page, arg) {
   if (!D) return;
   if (page === 'home' || page === 'mystop') lookMine();

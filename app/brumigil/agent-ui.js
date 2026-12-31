@@ -408,13 +408,14 @@ setInterval(async () => {
   if (RD.t !== t0 && document.activeElement?.tagName !== 'INPUT') render(true);
 }, 20000);
 applyCfg(); setInterval(agTick, 30000); boot();
-// 켜 둔 화면의 버스 시각을 1분마다, 앱으로 돌아왔을 때 다시 받아요. 30분 넘게 안 만졌으면 그만 물어요 (city.js의 tripBus와 같은 기준)
-function againArr() {
+// 켜 둔 화면의 버스 시각을 새 답이 나올 때마다(city.js의 askNext), 앱으로 돌아왔을 때 다시 받아요. 분 숫자는 1분마다 새로 그려요. 30분 넘게 안 만졌으면 그만 물어요 (city.js의 tripBus와 같은 기준)
+let drew = 0;
+function againArr(e) {
   const [, stop] = location.hash.match(/^#stops?-(\d+)$/) || [], mine = /^#?(home|mystop)?$/.test(location.hash); if (document.hidden || !D || !(stop || mine)) return;
-  if (Date.now() - touched < 1800000) { if (stop) lookArrivals(+stop); else lookMine(); }
-  render(true);
+  const now = Date.now(); if (now - touched < 1800000 && (e || now >= busNext)) { busNext = askNext(0); if (stop) lookArrivals(+stop); else lookMine(); }
+  if (e || now - drew > 55000) { drew = now; render(true); }
 }
-setInterval(againArr, 60000); document.addEventListener('visibilitychange', againArr);
+setInterval(againArr, 10000); document.addEventListener('visibilitychange', againArr);
 
 // 막힘 이름표나 색 띠를 누르면: 어느 쪽이 얼마나 막히는지, 근처 공사, 돌아가는 길
 function secSheet(i) {
