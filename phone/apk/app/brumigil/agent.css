@@ -439,9 +439,8 @@ html.large .msh{flex-wrap:wrap}
 .trk ul{list-style:none;padding:0;margin-top:calc(4*var(--u))}.trk li{display:flex;justify-content:space-between;gap:calc(12*var(--u));padding:calc(4*var(--u)) 0;color:var(--sub)}.trk li em{font-style:normal;font-weight:700;color:var(--ink);text-align:right}.trk+.cap,.trk+.btn{margin-top:calc(10*var(--u))}
 /* 공사 중인 칸은 주황: 끝난 칸(초록)과 달라 보여서 지금 차오르는 중인 게 보여요 */
 .sbar5 .n{background:#FFF1D6;box-shadow:inset 0 0 0 calc(2*var(--u)) var(--work)}.sbar5 .n:after{background:repeating-linear-gradient(-45deg,#F6A11B 0 calc(8*var(--u)),#FFC04D calc(8*var(--u)) calc(16*var(--u)));background-size:calc(22.6*var(--u)) calc(22.6*var(--u))}
-.trw-p{display:block;width:calc(100% + 36*var(--u));max-width:none;height:auto;margin:calc(-18*var(--u)) calc(-18*var(--u)) calc(16*var(--u));border-radius:calc(24*var(--u)) calc(24*var(--u)) 0 0;background:#DDE8E1}.trw .cap{margin-top:calc(4*var(--u))}
+.trw .cap{margin-top:calc(4*var(--u))}
 .slab5 .n{color:#8A4B00}
-.trw-c a{display:inline-block;padding:calc(10*var(--u)) 0;color:inherit;text-decoration:underline;text-underline-offset:calc(3*var(--u))}
 /* 컴포넌트 기준. 모서리: 카드 24, 버튼·입력칸·안쪽 칸 16, 아이콘 칸 12, 작은 표시 8. 칩과 원은 높이의 절반 */
 .li .chev,.acct .chev{display:grid;place-items:center;flex:none;width:calc(24*var(--u))}.li .chev,.acct .chev,.mset .chev,.li>.ic:last-child{color:#7E8A97}.li .chev .s{opacity:1}
 .card.list>.li:last-child{padding-bottom:calc(8*var(--u))}.menu .mh2{margin:calc(4*var(--u)) 0 calc(6*var(--u))}.menu .list .mh2{margin:calc(14*var(--u)) 0 calc(2*var(--u))}.menu .card:not(.list):not(.acct){padding-bottom:calc(6*var(--u))}
