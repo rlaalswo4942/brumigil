@@ -29,7 +29,7 @@
   function choose(title, l) { document.body.className = 'choose'; $('back').hidden = false; $('quickname').textContent = title; $('quick').innerHTML = buttons(l) + '<button type="button" id="redo">' + icon('again') + '<span>' + X.redo + '</span></button>'; } // 여러 곳 가운데 고르기
   function home(kind, msg, loud) { // kind: 'to' 가는 곳 묻기, 'from' 떠나는 곳 묻기
     $('title').textContent = X.title; $('title').removeAttribute('aria-label'); $('backtext').textContent = X.back;
-    var from = kind === 'from'; S.asking = kind; S.res = null; if (S.deep) { S.deep = false; history.back(); } document.body.className = from ? 'start' : ''; $('out').innerHTML = ''; $('q').value = '';
+    var from = kind === 'from'; S.asking = kind; S.res = S.keep = null; if (S.deep) { S.deep = false; history.back(); } document.body.className = from ? 'start' : ''; $('out').innerHTML = ''; $('q').value = '';
     $('ask').textContent = from ? X.askFrom : X.ask; $('hint').textContent = from ? '' : X.example; $('dest').textContent = from ? fill(X.dest, { name: S.to.name }) : ''; $('why').textContent = from ? msg : ''; // 왜 묻는지는 질문 바로 밑에
     $('quickname').textContent = from ? X.quickFrom : X.quick; $('quick').innerHTML = (from ? '<button type="button" id="here">' + icon('pin') + '<span>' + X.mine + '</span></button>' : '') + buttons(from ? X.places.filter(function (n) { return n !== S.to.name; }).slice(0, 5) : X.places); $('back').hidden = !from; tell(from ? '' : msg || ''); if (loud) speak(msg + '. ' + $('ask').textContent);
   }
@@ -49,17 +49,25 @@
   function hear(l) {
     var me = ++run; $('q').value = l[0]; $('msg').textContent = X.loading;
     data().then(function () {
-      if (me !== run) return; var t, p, i, near;
+      if (me !== run) return; var t, p, i, near, lost;
       for (i = 0; i < l.length; i++) {
         if (S.asking === 'from') { p = G.placeIn(D, l[i]); if (p) { if (which(p.name)) return; S.from = named(p); return go(me); } }
-        else { t = G.trip(D, l[i]); if (t.to) { if (which(t.to.name)) return; S.to = named(t.to); S.from = named(t.from); return go(me); } }
+        else { t = G.trip(D, l[i]); if (t.miss) { lost = lost || t; continue; } if (t.to && (t.from || !lost)) { if (which(t.to.name)) return; S.to = named(t.to); S.from = named(t.from) || S.keep; return go(me); } }
       }
+      if (lost) return unsure(lost);
       near = []; for (i = 0; i < l.length; i++) G.similar(D, l[i]).forEach(function (n) { n = label(n); if (near.indexOf(n) < 0) near.push(n); });
       if (near.length) { choose(X.maybe, near.slice(0, 3)); tell(fill(X.heard, { q: l[0] })); speak(X.maybe + ' ' + near.slice(0, 3).join(', ')); }
       else { log('장소를 못 알아들음'); tell(X.noPlace, true); }
     }).catch(function (e) { if (me !== run) return; log('버스 자료를 못 받음: ' + e.message); tell(X.noData, true); });
   }
 
+  // 떠나는 곳이나 가는 곳 한쪽을 모를 때: 아는 쪽은 기억하고 모르는 쪽만 다시 물어요
+  function unsure(t) {
+    var msg = fill(X.noName, { name: t.miss }), l = G.similar(D, t.miss).map(label); log('장소 하나를 못 알아들음');
+    if (t.to) { S.to = named(t.to); S.from = null; home('from', msg, true); }
+    else { msg = fill(X.fromHere, { name: label(t.from.name) }) + ' ' + msg; home('to', msg, true); S.keep = named(t.from); }
+    if (l.length) { choose(X.maybe, l); tell(msg); speak(msg + '. ' + X.maybe + ' ' + l.join(', ')); }
+  }
   function label(n) { var k, i; for (k in D.ask) for (i = 0; i < D.ask[k].length; i++) if (D.ask[k][i].replace(/[ -]/g, '') === n) return D.ask[k][i]; return n; } // '신덕마을631번' → '신덕마을 63-1번'
   function named(p) { return p && { name: label(p.name), ids: p.ids }; }
   function which(n) { // 이름이 같은 마을이 여러 곳이면 버스 번호로 물어봐요
@@ -233,7 +241,7 @@
     if (b.id === 'info') { S.info = !S.info; b.setAttribute('aria-expanded', S.info); $('note').hidden = !S.info; return; } // 추정이라는 설명은 눌렀을 때만
     if (b.id === 'liveagain') { $('live').querySelector('.lt').textContent = X.liveWait; return live(S.res.list[S.pick], true); }
     if (b.id === 'here') { V.stop(); mic(false); V.wake(); S.from = null; return go(++run); } // 위치를 허용한 뒤 다시 찾기
-    if (b.id === 'redo') { run++; V.hush(); home(S.asking); return $('mic').focus(); }
+    if (b.id === 'redo') { var keep = S.keep; run++; V.hush(); home(S.asking, keep ? fill(X.fromHere, { name: keep.name }) : ''); S.keep = keep; return $('mic').focus(); }
     if (b.id === 'tolist' || (b.id === 'back' && S.deep)) { V.hush(); return S.deep ? history.back() : (list(), top()); }
     if (b.id === 'only') { S.only = !S.only; try { localStorage.setItem('brumigo.direct', S.only ? 'on' : 'off'); } catch (x) {} V.hush(); S.res = G.choices(D, S.starts, S.ends, new Date()); b.setAttribute('aria-checked', S.only); $('ways').innerHTML = '<p class="guess">' + X.loading + '</p>'; return ways(false, true); } // 옛 줄을 누르면 다른 버스가 열려서 비워 둬요
     if (b.id === 'retry' || b.id === 'back') { run++; V.hush(); S.to = S.from = S.pos = null; home('to'); window.scrollTo(0, 0); return $('mic').focus(); }

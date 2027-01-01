@@ -32,7 +32,7 @@ function segSlide(main, was) {
   if (!calm.matches) l.forEach(([r, o]) => { if (!r || !o) return; const [t, p] = r; if (o.x === p.x && o.y === p.y) return; const a = { transform: `translate(${o.x - p.x}px,${o.y - p.y}px)` }, b = { transform: 'none' }; if (Math.abs(o.w - p.w) > 1) { a.width = o.w + 'px'; b.width = p.w + 'px'; } t.animate([a, b], { duration: 220, easing: EASE }); });
 }
 function motionAfter(main, keep, was) {
-  rideWatch(main); seen.disconnect(); later.disconnect(); bgNear.disconnect(); main.querySelectorAll('[data-bg]').forEach(e => bgNear.observe(e)); main.querySelectorAll('.hero,.cpic,.c3,.th3,.gm,.trv').forEach(e => seen.observe(e));
+  rideWatch(main); seen.disconnect(); later.disconnect(); bgNear.disconnect(); main.querySelectorAll('[data-bg]').forEach(e => bgNear.observe(e)); main.querySelectorAll('.hero,.cpic,.c3,.th3,.gm,.trv,.chat .av').forEach(e => seen.observe(e));
   segSlide(main, keep && was);
   if (calm.matches || LITE) return;
   growWatch(main, keep);

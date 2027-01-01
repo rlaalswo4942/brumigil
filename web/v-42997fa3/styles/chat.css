@@ -17,3 +17,4 @@
 @media(min-width:861px){.brumi{flex-direction:column;align-items:center;gap:calc(12*var(--u));right:calc(14*var(--u))}.bub{padding-inline:calc(12*var(--u));transform-origin:50% 120%}.bub small{font-size:.875rem}.bub::after{left:50%;bottom:calc(-6.5*var(--u));transform:translateX(-50%) rotate(45deg)}}
 @media(max-width:860px){.bub{transform-origin:110% 50%;margin-right:calc(4*var(--u))}.bub::after{top:50%;right:calc(-6.5*var(--u));transform:translateY(-50%) rotate(-45deg)}.met .bub{display:none}}
 @media(prefers-reduced-motion:no-preference){.bub{animation:bub-in .7s var(--spring,ease) .5s backwards}@keyframes bub-in{from{transform:scale(0)}}.brumi:hover .bub{transform:translateY(calc(-3*var(--u)))}}
+@media(min-width:861px) and (max-height:700px){.brumi .bub{display:none}} /* 낮은 창에서는 말풍선이 단추 글을 가려요. 브루미는 그대로 있어요 */

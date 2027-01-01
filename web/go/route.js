@@ -21,9 +21,18 @@
     return best;
   }
   // "시청에서 덕진공원 가는 길" → 떠나는 곳과 가는 곳. 떠나는 곳을 말하지 않으면 from은 null
+  // 한쪽 이름을 모르면 miss에 그 말을 담아요. 모르는 채로 길을 알려 주면 반대로 가거나 엉뚱한 곳에서 떠나게 돼요
+  var HERE = /^.$|^(여기|거기|저기|어디|지금|현재|있는|우리|버스|정류장|정거장|회사|학교|숙소|호텔|중간|아무)|(곳|데|집|위치|자리)$/, SIDE = /(앞|옆|뒤|쪽|근처|맞은편|건너편)$/,
+    STAY = /^(내려|내리|내릴|하차|도착|만나|만날|모이|모여|기다|약속|볼일|놀|볼|먹)/, // "시청에서 내려줘"의 시청은 가는 곳이에요
+    FILL = /^(타|탈|갈아|환승|출발|걸어|얼마|몇|언제|어디|어떻게|버스|정류|택시|지하철|제일|가장|빨리|빠른|가까|뭐|무슨|어느|좀|가는|가려|가고|가자|가야|가기|가줘|갈|길|알려|찾아|싶|있)|(줘|세요|어요|아요|해요|니다|까|래)$/;
+  function other(s) { var l = s.split(/\s+/), i, w; for (i = 0; i < l.length; i++) { w = l[i].replace(/(까지|으?로|에|이요|[?.!,])+$/, ''); if (STAY.test(w)) return ''; if (w.length > 1 && !FILL.test(w)) return w; } return ''; } // 가는 곳으로 말한 낱말
+  function spot(s) { var l = s.trim().split(/\s+/), w = ''; while (l.length && !w) w = l.pop().replace(SIDE, ''); return HERE.test(w) ? '' : w; } // 떠나는 곳으로 말한 낱말. "서울역 앞"은 서울역
   function trip(D, text) {
-    var s = String(text), k = s.indexOf('에서'), a = k > 0 ? placeIn(D, s.slice(0, k)) : null, b = a ? placeIn(D, s.slice(k + 2)) : null;
-    return b ? { from: a, to: b } : { from: null, to: placeIn(D, s) };
+    var s = String(text), k = s.indexOf('에서'), h = k > 0 ? s.slice(0, k) : '', r = h && s.slice(k + 2), a = h ? placeIn(D, h) : null, b = h ? placeIn(D, r) : null, w;
+    if (a && b) return { from: a, to: b };
+    if (a && squash(h).replace(SIDE, '').slice(-a.name.length) === a.name && (w = other(r))) return { from: a, to: null, miss: w };
+    if (b && (w = spot(h))) return { from: null, to: b, miss: w };
+    return { from: null, to: placeIn(D, s) };
   }
   function jamo(s) { var o = [], i, c; for (i = 0; i < s.length; i++) { c = s.charCodeAt(i) - 44032; if (c < 0 || c > 11171) o.push(s[i]); else { o.push('a' + Math.floor(c / 588), 'b' + Math.floor(c % 588 / 28)); if (c % 28) o.push('c' + c % 28); } } return o; }
   function edits(a, b) { var p = [], i, j, q, d; for (j = 0; j <= b.length; j++) p[j] = j; for (i = 1; i <= a.length; i++) { d = p[0]; p[0] = i; for (j = 1; j <= b.length; j++) { q = p[j]; p[j] = Math.min(p[j] + 1, p[j - 1] + 1, d + (a[i - 1] === b[j - 1] ? 0 : 1)); d = q; } } return p[b.length]; }

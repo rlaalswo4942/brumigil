@@ -513,6 +513,12 @@ html.large .next .go>b,html.large .msb .go>b{white-space:normal}
 .hero .bub .tail{left:calc(-5*var(--u));bottom:calc(21*var(--u));width:calc(14*var(--u));height:calc(14*var(--u));filter:drop-shadow(-1px 1px 0 var(--line));opacity:calc(4*var(--p) - 2)}
 html.large .hero.tucked .bub{padding:calc(10*var(--u)) calc(14*var(--u))}
 .ban .art{filter:saturate(.88)}
+/* 버스 공지(news.js): 그림 대신 바뀐 버스 번호를 보여 줘요 */
+.ban .art.nwa{background:var(--brand-soft);color:var(--brand);grid-template-columns:auto 1fr;gap:calc(12*var(--u));align-items:center;justify-items:start;padding:0 calc(16*var(--u))}
+.nwn{display:flex;flex-wrap:wrap;gap:calc(6*var(--u))}.nwn i{font-style:normal;font-weight:700;font-size:var(--t-small);line-height:1;padding:calc(7*var(--u)) calc(9*var(--u));border-radius:calc(9*var(--u));background:#fff;white-space:nowrap}
+.nwl .li{align-items:flex-start;padding:calc(14*var(--u)) 0}.nwl .rb{min-width:calc(72*var(--u));white-space:nowrap}.nwl .tag{margin-bottom:calc(6*var(--u))}
+.nwc{align-items:flex-start;padding:0 calc(4*var(--u))}
+.nwt{white-space:pre-line;overflow-wrap:anywhere}.nwm{display:flex;flex-wrap:wrap;align-items:center;gap:calc(8*var(--u));margin-bottom:calc(12*var(--u))}.ban .art.nwa+b{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
 .scn i{background-size:auto 100%}.scn .l3{filter:blur(calc(2.5*var(--u))) saturate(.6);opacity:.65}.scn .l4{filter:blur(calc(1.8*var(--u))) saturate(.6);opacity:.75}
 @media(max-width:350px){.next .go>b,.msb .go>b{white-space:normal}}
 .li b{overflow-wrap:anywhere;min-width:0}.lis .li b{white-space:normal}
@@ -559,3 +565,14 @@ html.large .next .dep b,html.large .next .main b{min-width:0;overflow-wrap:anywh
 .hero .logo,.top .logo{font-family:"BRT Logo","Pretendard Variable",Pretendard,"Apple SD Gothic Neo","Noto Sans KR",sans-serif}
 .hero .logo img.wm{width:auto;height:calc(28*var(--u));border-radius:0}.hero .logo>img:first-child{width:calc(38*var(--u));height:calc(38*var(--u))}
 @media (max-width:374px){.hero .logo img.wm{height:calc(22*var(--u))}.hero .logo>img:first-child{width:calc(32*var(--u));height:calc(32*var(--u))}}
+
+/* 물어보기의 브루미 얼굴 (face.js). 얼굴은 동그라미 안에서만 움직여요. brumi-faces.webp: 가로 8 × 세로 7칸, 1~3줄 생각 · 4~6줄 말하기 · 7줄 가만히(3칸)와 눈웃음(5칸). 그림 만드는 법: app/character/render_faces.py */
+.chat .av{position:relative;background:#D5EEDF}.chat .av img{display:block;width:100%;height:100%;margin:0}
+.fc{display:none;position:absolute;inset:-1px;background:url(brumi-faces.webp) 0 100%/800% 700% no-repeat}.fc-ok .fc{display:block}.fc-ok .live .av img{visibility:hidden}
+.fc.think{animation:fcx .667s steps(8,jump-none) infinite,fcth 2s steps(3,jump-none) infinite}.fc.talk{animation:fcx .667s steps(8,jump-none) infinite,fctk 2s steps(3,jump-none) infinite}
+.fc.glad{background-position:71.43% 100%;animation:fcgl .4s steps(1,end)}.fc.rest{animation:fcbl 4.6s steps(1,end) infinite}
+@keyframes fcx{from{background-position-x:0}to{background-position-x:100%}}@keyframes fcth{from{background-position-y:0}to{background-position-y:33.333%}}@keyframes fctk{from{background-position-y:50%}to{background-position-y:83.333%}}
+@keyframes fcgl{0%{background-position-x:42.857%}25%{background-position-x:57.143%}55%{background-position-x:71.43%}}@keyframes fcbl{0%,96%{background-position-x:0}93%,95%{background-position-x:14.286%}94%{background-position-x:28.571%}}
+/* 물은 말이 늘 맨 위에 오게 (짧은 답이 아래 입력 칸에 가려지지 않게) */
+.chat>.me~.bot:last-child{min-height:calc(100vh - 290*var(--u));min-height:calc(100dvh - 290*var(--u));align-content:flex-start}
+.thk2{display:flex;align-items:center;gap:calc(10*var(--u))}

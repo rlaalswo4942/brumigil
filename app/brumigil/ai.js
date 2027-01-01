@@ -170,7 +170,7 @@ function suggest() {
 }
 pages.ask = () => {
   const sg = suggest();
-  const hello = `<div class="bot"><span class="av"><img src="brumi-front.webp" alt=""></span><div class="bb hi1"><p><b>안녕하세요, 브루미예요.</b></p><p>마이크를 누르고 물어보세요.</p></div></div>`;
+  const hello = `<div class="bot">${faceStill()}<div class="bb hi1"><p><b>안녕하세요, 브루미예요.</b></p><p>마이크를 누르고 물어보세요.</p></div></div>`;
   const start = chat.length ? '' : `<section class="askstart"><div class="row"><p class="h3 grow">이렇게 물어보세요</p><span class="cap">${esc(sg.label)}</span></div>
     ${sg.top.slice(0, 4).map(([k, q]) => `<button class="qrow" data-act="askq" data-q="${esc(q)}"><span class="aic g">${ico(QCATS.find(c => c[0] === k)[2], 's')}</span><span class="grow">${esc(q)}</span>${ico('chevron-right', 's')}</button>`).join('')}</section>`;
   return `${topBar('AI 물어보기', '', `<button class="pill" data-act="sound" aria-pressed="${!!S.sound}">${ico('volume', 's')}${S.sound ? '소리 켬' : '소리 끔'}</button>`)}
@@ -192,12 +192,12 @@ function ask(q) {
   if ($('#q')) $('#q').value = '';
   if (location.hash !== '#ask') { pending = q; location.hash = '#ask'; return; }
   const mark = `data-k="${++askN}"`; // 답을 기다리는 동안 또 물어도 제자리에 들어가게 표시해 둬요
-  chat.push(`<div class="me">${esc(q)}</div>`, `<div class="bot thinking" ${mark}><span class="av"><img src="brumi-front.webp" alt=""></span><div class="bb">${thinker()}</div></div>`);
+  chat.push(`<div class="me">${esc(q)}</div>`, `<div class="bot thinking" ${mark}>${faceStill()}<div class="bb"><p class="thk2" role="status"><b>브루미가 생각 중이에요</b><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span></p></div></div>`);
   render(true);
   const st = $('#ask-status'); if (st) st.textContent = '';
   setTimeout(async () => {
     let a; try { a = await answer(q); } catch (e) { console.error(e); }
-    const at = chat.findIndex(h => h.includes(mark)); if (at < 0) return; chat[at] = restyleHtml(a || reply(q));
+    const at = chat.findIndex(h => h.includes(mark)); if (at < 0) return; chat[at] = restyleHtml(a || reply(q)); if (at === chat.length - 1) faceSay(chat[at]);
     if (location.hash !== '#ask') return; render(true);
     const later = chat.slice(at + 1).join(''); // 방금 온 답을 읽어요. 그 뒤에 나온 119 안내를 읽는 중이면 끊지 않아요
     if (S.sound && !later.includes('tel:119')) speak([...document.querySelectorAll('#chat .bot')].at(-1 - (later.match(/class="bot[ "]/g) || []).length));
@@ -210,9 +210,9 @@ function speak(el) {
   document.querySelectorAll('.bot.reading').forEach(b => b.classList.remove('reading'));
   const txt = [...el.querySelectorAll('.bb p, .bb dt, .bb dd, .bb .dep b')].map(n => n.innerText).join(' ');
   const u = new SpeechSynthesisUtterance(txt); u.lang = 'ko-KR'; u.rate = .92; setVoice(u);
-  el.classList.add('reading');
+  el.classList.add('reading'); faceSee();
   if (!el.querySelector('.rd')) el.querySelector('.bb').insertAdjacentHTML('afterbegin', `<button class="rd" data-act="stopsay">${ico('volume', 's')}읽는 중 · 멈추기</button>`);
-  u.onend = u.onerror = () => { el.classList.remove('reading'); el.querySelector('.rd')?.remove(); };
+  u.onend = u.onerror = () => { el.classList.remove('reading'); el.querySelector('.rd')?.remove(); faceSee(); };
   speechSynthesis.speak(u);
 }
 
@@ -301,7 +301,7 @@ document.addEventListener('click', e => {
   if (a === 'askq' && t.closest('.sheet')) closeSheet();
   if (a === 'shareimg') openShare(+t.dataset.n || S.stop);
   if (a === 'sharego' && shareBlob) navigator.share({ files: [new File([shareBlob], shareName, { type: 'image/png' })], title: '전주버스ON' }).then(() => { closeSheet(); toast('보냈어요'); }).catch(() => {});
-  if (a === 'stopsay') { speechSynthesis?.cancel(); t.closest('.bot')?.classList.remove('reading'); t.remove(); }
+  if (a === 'stopsay') { speechSynthesis?.cancel(); t.closest('.bot')?.classList.remove('reading'); t.remove(); faceSee(); }
   if (a === 'alerton') { const on = t.getAttribute('aria-checked') !== 'true'; if (t.hasAttribute('aria-checked')) t.setAttribute('aria-checked', on); toast(on ? `${t.dataset.k} 알림을 켰어요 (시연)` : '알림을 껐어요'); }
   if (a === 'repfrom') { const q = t.dataset.q; draft = Object.assign({ text: q, photo: '' }, guess(q), t.dataset.n ? { stop: +t.dataset.n, here: true } : {}); location.hash = '#report-confirm'; }
 });

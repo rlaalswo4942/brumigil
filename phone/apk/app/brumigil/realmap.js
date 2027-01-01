@@ -60,7 +60,7 @@ let mapOpt = {};
 function mapBox(opt = {}) {
   mapOpt = opt;
   return `<div class="map real" id="rmap"><svg role="img" aria-label="${opt.pins ? `${esc(T.res.A.name)}에서 ${esc(T.res.B.name)}까지 가는 길 지도` : `기린대로 실제 지도. 중앙정류장 ${CENTRAL.length}곳과 내 정류장 ${S.stop}번`}"></svg>
-    <div class="mz"><button data-act="mapzoom" data-z="1.6" aria-label="확대">+</button><button data-act="mapzoom" data-z=".625" aria-label="축소">−</button><button data-act="nearmap" aria-label="내 주변 정류장">${ico('current-location', 's')}</button></div><button class="mtip" data-act="mtip" hidden></button><span class="osm">© OpenStreetMap</span></div>`;
+    <div class="mz"><button data-act="mapzoom" data-z="1.6" aria-label="확대">+</button><button data-act="mapzoom" data-z=".625" aria-label="축소">−</button><button data-act="nearmap" aria-label="내 주변 정류장">${ico('current-location', 's')}</button></div><button class="mtip" data-act="mtip" hidden></button><a class="osm" ${linkTo('https://www.openstreetmap.org/copyright')}>© OpenStreetMap</a></div>`;
 }
 // 지도 위에 뜬 검색창과 아래 안내 창이 가리는 만큼은 빼고 맞춰요
 const unit = () => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--u')) || 1; // 크기의 기준 한 칸(styles.css의 --u)이 몇 px인지

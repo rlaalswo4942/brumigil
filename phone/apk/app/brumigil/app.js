@@ -93,7 +93,7 @@ pages.home = () => {
   return `
   <section class="hero" aria-label="브루미 인사">
     <div class="scn" aria-hidden="true"><i class="l1"></i><i class="l2"></i><i class="l3"></i><i class="l4"></i></div>
-    <div class="bar"><span class="logo"><img src="logo.svg" alt="" width="38" height="38"><img class="wm" src="wordmark.svg" alt="전주버스ON" width="156" height="28"></span>${sizeDot()}<a class="bell" href="#alerts" aria-label="알림">${ico('bell')}${S.log.some(x => !x.seen) ? '<i></i>' : ''}</a></div>
+    <div class="bar"><span class="logo"><img src="logo.svg" alt="" width="38" height="38"><img class="wm" src="wordmark.svg" alt="전주버스ON" width="156" height="28"></span>${sizeDot()}<a class="bell" href="#alerts" aria-label="알림">${ico('bell')}${S.log.some(x => !x.seen) || newsNew().length ? '<i></i>' : ''}</a></div>
     <button class="hey" data-act="hey" aria-label="브루미에게 인사하기"><i class="spr walk"></i><i class="spr wave"></i></button>
     <a class="bub" href="${own ? '#mystop' : '#ask'}" aria-live="polite">${!own ? `<b>${heyHello()}</b>` : f ? `<b><em>${f.r}번</em>${firstBus(f.m) ? ' 첫차가' : '이'}<br> ${f.m < 1 ? '곧 도착해요!' : (farOff(f.m) ? busAt(f.m) : f.m + '분 뒤') + '에 와요!'}</b>` : `<b>${D ? '오늘 버스가<br> 모두 끝났어요' : '안녕하세요,<br> 브루미예요!'}</b>`}<small>${own ? '내 정류장 보기' : '눌러서 물어보세요'}</small><svg class="tail0" viewBox="0 0 44 26" aria-hidden="true"><path d="M14 0h30v2C34 5 24 16 1 25 11 17 15 9 14 0z" fill="currentColor"/></svg><svg class="tail" viewBox="0 0 16 16" aria-hidden="true"><rect width="16" height="16" rx="3" fill="currentColor"/></svg></a>
   </section>
@@ -109,7 +109,7 @@ pages.home = () => {
   </section>
   <div class="wrap mt">
     <div class="sec first"><h2>공지사항</h2><a href="#notice">전체 보기</a></div>
-    <div class="hsw"><div class="hs" tabindex="0" role="group" aria-label="공지사항, 옆으로 넘겨 보세요">${notices.map(([i, t, d, k, ex, h]) => `<a class="ban" ${linkTo(h)}><span class="art pic" ${bgPic(`${k}.webp`)}><span class="chip">${ico(i)}</span></span><b>${t}</b><small>${d}${ex ? ' · 예시' : /^http/.test(h) ? ' · 기사 보기' : ''}</small></a>`).join('')}</div><div class="fvd" aria-hidden="true">${notices.map((_, i) => `<i${i ? '' : ' class="on"'}></i>`).join('')}</div></div>
+    <div class="hsw"><div class="hs" tabindex="0" role="group" aria-label="공지사항, 옆으로 넘겨 보세요">${newsCards()}${notices.map(([i, t, d, k, ex, h]) => `<a class="ban" ${linkTo(h)}><span class="art pic" ${bgPic(`${k}.webp`)}><span class="chip">${ico(i)}</span></span><b>${t}</b><small>${d}${ex ? ' · 예시' : /^http/.test(h) ? ' · 기사 보기' : ''}</small></a>`).join('')}</div><div class="fvd" aria-hidden="true">${[...newsFresh().slice(0, 1), ...notices].map((_, i) => `<i${i ? '' : ' class="on"'}></i>`).join('')}</div></div>
     <div class="sec"><h2>무엇을 도와드릴까요?</h2></div>
     <div class="quad">
       <a class="q4 a" href="#trip"><b>어디로 갈까?</b><small>막힘 보고 길 찾기</small><img src="brumi-map.webp" alt=""></a>
@@ -294,13 +294,14 @@ const NOTES = () => [
   [SRC.open, 'bus-stop', '임시 개통 2027년 2월 목표', '12월 8일 전주시 발표 · 뉴스핌 기사'],
   [SRC.jbrt, 'barrier-block', `공사·혼잡 구간 ${JAM.length}곳`, '전주시 BRT 누리집'],
   ['#trees', 'tree', '길 가운데 나무 252그루 이사', '어디로 갔는지 그림으로 보기']];
-pages.notice = arg => arg === 'road' ? `${topBar('공지사항', '#notice')}
+pages.notice = arg => newsAll().some(n => n.id === arg) ? newsPage(newsAll().find(n => n.id === arg)) : arg === 'road' ? `${topBar('공지사항', '#notice')}
   <div class="wrap"><section class="card"><img class="shot" src="ride-now.webp" alt="지금 정류장을 그린 그림"><h2 class="big mt">1월 10일 밤<br>금암광장 차로 통제</h2><p class="sub">시연용 예시 글이에요. 실제 공지가 아니에요.</p>
     ${kv([['언제', '1월 10일 밤 10시 ~ 새벽 5시'], ['어디', '금암광장'], ['안내', '우회도로를 이용해 주세요']])}</section>
     <a class="btn p" href="#map">지도에서 막힘 보기</a>${ext(SRC.insta, '실제 공사 소식은 인스타그램에서')}</div>` : `${topBar('공지사항', '#home')}
   <div class="wrap">
-    <section class="card list">${NOTES().map(([h, i, t, d, k = '', ex]) => `<a class="li" ${linkTo(h)}><span class="ii ${k}">${ico(i)}</span><span class="grow"><b>${t}</b><small>${d}${ex ? ' · 예시' : ''}</small></span><span class="chev">${ico(/^http/.test(h) ? 'external-link' : 'chevron-right', /^http/.test(h) ? 's' : '')}</span></a>`).join('')}</section>
-    <div class="btns2">${ext(SRC.notice, '전북도 공고 원문')}${ext(SRC.insta, '인스타그램 소식')}</div>
+    ${newsTabs()}
+    ${newsTab === 'bus' && !newsFresh().length ? '' : `<section class="card list">${newsTab === 'work' ? '' : newsFresh().map(newsRow).join('')}${newsTab === 'bus' ? '' : NOTES().map(([h, i, t, d, k = '', ex]) => `<a class="li" ${linkTo(h)}><span class="ii ${k}">${ico(i)}</span><span class="grow"><b>${t}</b><small>${d}${ex ? ' · 예시' : ''}</small></span><span class="chev">${ico(/^http/.test(h) ? 'external-link' : 'chevron-right', /^http/.test(h) ? 's' : '')}</span></a>`).join('')}</section>`}
+    ${newsTab === 'bus' ? newsPast() : `<div class="btns2">${ext(SRC.notice, '전북도 공고 원문')}${ext(SRC.insta, '인스타그램 소식')}</div>`}
   </div>`;
 
 
@@ -323,6 +324,7 @@ pages.family = () => {
 pages.alerts = () => `${topBar('알림', '#home')}
   <div class="wrap">
     ${window.rideCard?.() || ''}
+    ${newsNew().length ? `<section class="card list">${newsNew().map(newsRow).join('')}</section>` : ''}
     ${S.log.length ? `<section class="card list">${S.log.map(x => `<div class="li"><span class="ii y">${ico('bell-ringing')}</span><span class="grow"><b>${esc(x.m)}</b><small>브루미 출근 알림 · ${esc(x.t)}</small></span></div>`).join('')}</section>` : agentCard()}
     <h2 class="h2 mt">다른 알림 ${EX}</h2>
     <section class="card list">${[
@@ -405,7 +407,7 @@ pages.admin = () => `${topBar('담당자 화면', '#menu', EX)}
 
 // ---------- AI 물어보기 (시연: 질문 낱말로 알맞은 답과 화면을 보여 줘요) ----------
 function bot(html, acts = '') {
-  return `<div class="bot"><span class="av"><img src="brumi-front.webp" alt=""></span><div class="bb">${html}${acts ? `<div class="acts">${acts}</div>` : ''}</div></div>`;
+  return `<div class="bot">${faceStill()}<div class="bb">${html}${acts ? `<div class="acts">${acts}</div>` : ''}</div></div>`;
 }
 function reply(q) {
   const words = q.split(/\s+/).map(w => w.replace(/(에서|으로|로|에|가려면|가요|은|는|이|가|을|를|앞)$/, '')).filter(w => w.length > 1 && !/정류장|버스|어디|기린대로/.test(w));
@@ -480,7 +482,7 @@ function render(keep) {
   const cur = TABS[page];
   document.querySelectorAll('.tabbar a').forEach(a => a.getAttribute('href') === cur ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
   document.title = `${TITLES[page] || '홈'} · 전주버스ON`;
-  if (page === 'ask') { const c = $('#chat'); const me = [...main.querySelectorAll('#chat .me')].at(-1); scrollTo(0, me ? me.getBoundingClientRect().top + scrollY - 12 * unit() : 0); if (pending) { const q = pending; pending = ''; ask(q); } }
+  if (page === 'ask') { faceSee(!keep); const c = $('#chat'); const me = [...main.querySelectorAll('#chat .me')].at(-1); scrollTo(0, me ? me.getBoundingClientRect().top + scrollY - 12 * unit() : 0); if (pending) { const q = pending; pending = ''; ask(q); } }
   else if (!keep) scrollTo(0, 0);
 }
 // 뒤로 가면 보던 자리로 돌아가요
