@@ -1,6 +1,7 @@
 // 자료에서 답 찾기. 서버(node)와 화면(브라우저)이 같이 써요. AI가 없어도 여기까지는 늘 같은 답이 나와요.
 const strip = s => s.replace(/^기린대로[\s.]*/, '');
 export const shortName = s => strip(s).split('.')[0].trim();
+const sameNo = (no, said) => no === said || no.split('-')[0] === said; // '3번'이라고 하면 3-1번과 3-2번도
 const grams = s => { const t = s.replace(/[^가-힣a-z0-9]/gi, ''), g = new Set(); for (let i = 0; i < t.length - 1; i++) g.add(t.slice(i, i + 2)); return g; };
 
 export function normalize(q, map) {
@@ -60,8 +61,8 @@ export function makeAsk({ docs, aliases, dialect, content }) {
     const act = /내려|내리/.test(q) ? '내려요' : '타요';
     const lines = [['지금은', `아직 길가 정류장에서 ${act}`], ['2월부터', `${shortName(m.name)} 정류장이 길 가운데로 옮겨요 (위치는 추정)`]];
     const to = ps.slice(1).find(x => !x.stops.some(s => p.stops.includes(s)));
-    if (to) { const set = x => new Set(x.stops.flatMap(n => (stops.find(s => s.meta.name === n)?.meta.routes || '').split(/[,;]\s*/)).filter(Boolean)), a = set(p), b = set(to), both = [...a].filter(x => b.has(x) && x !== noBus); lines.push([`${to.k}까지`, both.length ? `${both.slice(0, 6).map(x => x + '번').join(', ')}이 두 곳을 모두 지나요` : '한 번에 가는 버스를 자료에서 못 찾았어요']); }
-    else if (m.routes) lines.push(['버스', m.routes.split(/[,;]\s*/).filter(x => x !== noBus).slice(0, 6).map(x => x + '번').join(', ')]);
+    if (to) { const set = x => new Set(x.stops.flatMap(n => (stops.find(s => s.meta.name === n)?.meta.routes || '').split(/[,;]\s*/)).filter(Boolean)), a = set(p), b = set(to), both = [...a].filter(x => b.has(x) && !sameNo(x, noBus)); lines.push([`${to.k}까지`, both.length ? `${both.slice(0, 6).map(x => x + '번').join(', ')}이 두 곳을 모두 지나요` : '한 번에 가는 버스를 자료에서 못 찾았어요']); }
+    else if (m.routes) lines.push(['버스', m.routes.split(/[,;]\s*/).filter(x => !sameNo(x, noBus)).slice(0, 6).map(x => x + '번').join(', ')]);
     lines.push(['건너는 길', m.cross]);
     if (/휠체어|유모차|장애|전동/.test(q)) lines.push(['휠체어', '턱을 낮춘 횡단보도로 건너고, 저상버스인지 확인하고 타요']);
     if (/고령|어르신|힘들|무서|위험|할머니|할아버지/.test(q)) lines.push(['천천히', '신호등 있는 횡단보도로 건너고, 길 가운데 섬에서 쉬었다 가도 돼요']);
@@ -95,11 +96,11 @@ export function makeAsk({ docs, aliases, dialect, content }) {
       return s ? make('work', `${s.name} 구간은 ${s.pct}% 됐어요`, s.now.map(t => ['지금', t]), src(by('web-sec' + content.work.sections.indexOf(s))), { go: 'work' })
         : make('work', `지금 ${content.work.jam.length}곳이 공사로 막혀요`, [['막히는 곳', content.work.jam.map(j => j.name).join(', ')], ...content.work.sections.map(x => [x.name, x.pct + '% 됐어요'])], src(by('web-jam'), by('web-work')), { go: 'work' });
     }
-    const cn = q.match(/(?<!\d)(\d{1,2})\s*번\s*(중앙\s*)?정류장/), cd = cn && by('central-' + cn[1]);
+    const cn = q.match(/(?<![\d-])(\d{1,2})\s*번\s*(중앙\s*)?정류장/), cd = cn && by('central-' + cn[1]);
     const cm = cd && stops.find(s => s.meta.name === cd.meta.name)?.meta;
     if (cd) return make('place', `${cn[1]}번 정류장은 2월부터 ${shortName(cd.meta.name)} 앞 길 가운데에 생겨요`, [['지금은', '아직 길가 정류장에서 타요'], ['위치', '위치도에서 추정했어요'], ...(cm?.routes ? [['버스', cm.routes.split(/[,;]\s*/).slice(0, 6).map(x => x + '번').join(', ')]] : []), ...(cm?.cross ? [['건너는 길', cm.cross]] : [])], src(cd), { central: [+cn[1]], go: 'stop-' + cn[1] });
-    const rn = q.match(/(\d{1,4}(?:-\d)?)\s*번/), rs = rn ? routes.filter(d => d.meta.no === rn[1]) : [];
-    if (rs.length) return make('route', `${rn[1]}번은 2월부터 길 가운데 정류장에서 타요`, rs.slice(0, 2).map(d => [d.meta.to + ' 방향', `${[...new Set(d.meta.centrals.split(','))].join(', ')}번 정류장`]), src(...rs.slice(0, 2)), { go: 'stops' });
+    const rn = q.match(/(\d{1,4}(?:-\d)?)\s*번/), rs = rn ? routes.filter(d => sameNo(d.meta.no, rn[1])) : [];
+    if (rs.length) return make('route', `${rn[1]}번은 2월부터 길 가운데 정류장에서 타요`, rs.slice(0, 2).map(d => [(d.meta.no === rn[1] ? '' : d.meta.no + '번 ') + d.meta.to + ' 방향', `${[...new Set(d.meta.centrals.split(','))].join(', ')}번 정류장`]), src(...rs.slice(0, 2)), { go: 'stops' });
     if (rn) return make('unknown', '', [], []);
     if (ps.length) { const a = placeAnswer(ps, q, noBus); if (a) return a; }
     if (/횡단보도.*(몇|늘|개수)|유턴|좌회전|우회전|교차로/.test(q)) { const ds = web('compare').filter(d => q.includes(d.text.split(':')[0])); if (ds.length) return make('compare', '이렇게 바뀌어요', ds.map(d => d.text.split(/: (.*)/).slice(0, 2)), src(...ds), { go: 'brt' }); }

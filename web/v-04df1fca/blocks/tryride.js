@@ -16,6 +16,7 @@ function play(el) {
   li.className = 'on'; if (calm.matches) return still();
   const v = Object.assign(document.createElement('video'), { muted: true, playsInline: true, preload: 'auto', width: 1600, height: 900 });
   v.setAttribute('aria-hidden', 'true'); v.onerror = still;
+  v.onended = () => { if (my === turn && step < words().length - 1) { step++; put(el); } }; // 끝까지 보면 다음 단계로. 마지막 단계에서는 멈춰요
   v.onloadeddata = () => { if (my !== turn) return; box.replaceChildren(v); li.style.setProperty('--t', v.duration + 's'); li.className = 'on run'; v.play().catch(still); };
   v.src = s + '.mp4'; v.load();
 }
@@ -33,7 +34,7 @@ export default {
   mount: el => { fill(el); put(el, false); const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) { io.disconnect(); play(el); } }, { threshold: .5 }); io.observe($('.rd', el)); return () => { io.disconnect(); turn++; }; }
 };
 const el = b => b.closest('.blk'), go = (b, i) => { step = i; put(el(b)); };
-on('try-mode', b => { mode = b.dataset.m; const e = el(b); $$('[data-m]', e).forEach(x => x.setAttribute('aria-pressed', x.dataset.m === mode)); fill(e); go(b, 0); });
+on('try-mode', b => { mode = b.dataset.m; step = 0; const e = el(b); $$('[data-m]', e).forEach(x => x.setAttribute('aria-pressed', x.dataset.m === mode)); fill(e); go(b, 0); });
 on('try-next', b => go(b, (step + 1) % words().length));
 on('try-step', b => go(b, +b.dataset.i));
 on('try-replay', b => play(el(b)));
