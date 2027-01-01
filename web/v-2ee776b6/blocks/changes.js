@@ -1,0 +1,3 @@
+import { T, I, icon } from '../lib/ui.js';
+import { C } from '../lib/store.js';
+export default { html: () => `<div class="wrap"><h2>${T('home.changesTitle')}</h2><ul class="chg">${C.home.changes.map((_, i) => `<li>${I(`home.changes.${i}.icon`, 28)}<span>${T(`home.changes.${i}.name`)}</span><p><small>${T(`home.changes.${i}.was`)}</small>${icon('arrow-right', 18)}<span class="sr">에서</span><b>${T(`home.changes.${i}.now`)}</b></p></li>`).join('')}</ul><div class="row between"><p class="dim">${T('home.changesNote')}</p><a class="more" href="#brt">${T('home.changesBtn')}${icon('chevron-right', 18)}</a></div></div>` };

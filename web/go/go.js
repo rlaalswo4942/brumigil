@@ -54,13 +54,14 @@
         if (S.asking === 'from') { p = G.placeIn(D, l[i]); if (p) { if (which(p.name)) return; S.from = named(p); return go(me); } }
         else { t = G.trip(D, l[i]); if (t.to) { if (which(t.to.name)) return; S.to = named(t.to); S.from = named(t.from); return go(me); } }
       }
-      near = []; for (i = 0; i < l.length; i++) G.similar(D, l[i]).forEach(function (n) { if (near.indexOf(n) < 0) near.push(n); });
+      near = []; for (i = 0; i < l.length; i++) G.similar(D, l[i]).forEach(function (n) { n = label(n); if (near.indexOf(n) < 0) near.push(n); });
       if (near.length) { choose(X.maybe, near.slice(0, 3)); tell(fill(X.heard, { q: l[0] })); speak(X.maybe + ' ' + near.slice(0, 3).join(', ')); }
       else { log('장소를 못 알아들음'); tell(X.noPlace, true); }
     }).catch(function (e) { if (me !== run) return; log('버스 자료를 못 받음: ' + e.message); tell(X.noData, true); });
   }
 
-  function named(p) { return p && { name: p.name.replace(/(\d+번)$/, ' $1'), ids: p.ids }; } // '신덕마을33번' → '신덕마을 33번'
+  function label(n) { var k, i; for (k in D.ask) for (i = 0; i < D.ask[k].length; i++) if (D.ask[k][i].replace(/[ -]/g, '') === n) return D.ask[k][i]; return n; } // '신덕마을631번' → '신덕마을 63-1번'
+  function named(p) { return p && { name: label(p.name), ids: p.ids }; }
   function which(n) { // 이름이 같은 마을이 여러 곳이면 버스 번호로 물어봐요
     var l = D.ask[n]; if (!l) return false; choose(X.which, l); tell(fill(X.heard, { q: n })); speak(X.which + ' ' + l.join(', ')); return true;
   }
