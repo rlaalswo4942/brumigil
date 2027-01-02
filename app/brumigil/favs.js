@@ -67,19 +67,35 @@ function nearestStop(lat, lng) {
   for (const c of CENTRAL) for (const id of roadside(c.n)) { const p = D.stops[id], m = farM(lat, lng, p[1], p[2]); if (!best || m < best.m) best = { n: c.n, id, m }; }
   return best;
 }
+// 지금 계신 곳에서 정말 가까운 순서로 세 곳. n: 기린대로의 중앙정류장 번호, i: 기린대로 밖 정류장의 차례
+function nearPick(lat, lng) {
+  const l = CITY ? cityNear(lat, lng).map(x => { const b = citySkip.has(x.i) && nearestStop(x.lat, x.lng); return b && b.m < 60 ? { n: stopName(b.id), m: x.m, c: b.n } : { n: x.n, m: x.m, i: x.i }; })
+    : CENTRAL.map(c => roadside(c.n).reduce((b, id) => { const p = D.stops[id], m = farM(lat, lng, p[1], p[2]); return !b || m < b.m ? { n: stopName(id), m, c: c.n } : b; }, null)).filter(Boolean).sort((a, b) => a.m - b.m);
+  return l.filter((x, k) => l.findIndex(y => y.n === x.n) === k).slice(0, 3);
+}
+let nearCo = null;
+const nearHad = i => S.cities.find(c => c.n === CITY.stops[i][0] && farM(c.lat, c.lng, CITY.stops[i][1], CITY.stops[i][2]) < 60); // 벌써 담은 곳인지. 길 건너편이 아주 가까우면 같은 곳으로 봐요
+// 묻지 않고 담지 않아요. 가까운 곳을 보여 드리고 고르시게 해요
+function nearAsks(l, co) {
+  nearCo = co; const has = x => x.c ? isFav(x.c) : !!nearHad(x.i);
+  sheet('내 주변 정류장', `<p class="sub">가까운 순서예요. 담을 정류장을 눌러 주세요.</p>${l.map(x => li2(`data-act="nearadd" data-n="${x.c || ''}" data-i="${x.i ?? ''}"`, ico('star'), esc(x.n), `약 ${mText(x.m)}${has(x) ? ' · 이미 담았어요' : ''}`, has(x) ? 'y' : 'gy')).join('')}${helloOn || !CITY ? '' : `<button class="btn s mt" data-act="nearmap">${ico('map', 's')}지도에서 보기</button>`}`);
+}
+document.addEventListener('click', e => {
+  const t = e.target.closest('[data-act=nearadd],[data-act=nearmap]'); if (!t) return; closeSheet(); if (t.dataset.act === 'nearmap') return nearAt(nearCo);
+  const n = +t.dataset.n, i = +t.dataset.i; if (!n) { const c = nearHad(i); if (!c) return cityToggle(i); S.cityOn = cityKey(c); save(); render(true); lookMine(); return toast(`${cityName(i)} 정류장은 이미 담았어요`); }
+  const had = isFav(n); if (!favAdd(n)) return; render(true); toast(`${favLabel(n)} 정류장${had ? '은 이미 담았어요' : `을 내 정류장에 담았어요 (${favCount()}/${FAV_MAX})`}`); if (location.hash === '#mystop') lookArrivals(S.stop);
+});
 function nearMe() {
   if (nearBusy) return;
   if (!navigator.geolocation) return toast('이 기기에서는 위치를 쓸 수 없어요. 이름으로 찾아 주세요');
   const page = location.hash, end = t => { nearBusy = false; toast(t); if (location.hash === page) render(true); };
-  nearBusy = true; render(true); needCity();
-  navigator.geolocation.getCurrentPosition(p => {
-    const b = nearestStop(p.coords.latitude, p.coords.longitude); if (!b) return end('정류장 자료를 아직 못 불러왔어요');
-    const name = `${stopName(b.id)} 정류장`;
-    if (b.m > NEAR_MAX && CITY) { nearBusy = false; render(true); return nearAt(p.coords); } // 기린대로 밖이면 전주 전체 정류장에서 찾아 지도에 보여 줘요
-    if (b.m > NEAR_MAX) return end(`기린대로에서 멀리 계세요. 가장 가까운 ${name}까지 약 ${mText(b.m)}예요`);
-    if (p.coords.accuracy > 500) return end('위치가 정확하지 않아요. 밖에서 다시 하거나 이름으로 찾아 주세요');
-    const had = isFav(b.n); if (!favAdd(b.n)) { nearBusy = false; return render(true); }
-    end(`${name}(약 ${mText(b.m)})${had ? '은 이미 담았어요' : '을 담았어요'}`); if (page === '#mystop') lookArrivals(S.stop);
+  nearBusy = true; render(true);
+  const city = cityWait(6000);
+  navigator.geolocation.getCurrentPosition(async p => {
+    await city; const { latitude: lat, longitude: lng, accuracy } = p.coords, l = nearPick(lat, lng); if (!l.length) return end('정류장 자료를 아직 못 불러왔어요');
+    if (l[0].m > NEAR_MAX) return end(`가까운 정류장이 없어요. ${l[0].n}까지 약 ${mText(l[0].m)}예요`);
+    if (accuracy > 500) return end('위치가 정확하지 않아요. 밖에서 다시 하거나 이름으로 찾아 주세요');
+    nearBusy = false; if (location.hash !== page) return; render(true); nearAsks(l.filter(x => x.m <= NEAR_MAX), p.coords);
   }, e => end(e.code === 1 ? '위치 권한이 꺼져 있어요. 브라우저 설정에서 켜거나 이름으로 찾아 주세요' : '위치를 못 찾았어요. 잠시 뒤 다시 하거나 이름으로 찾아 주세요'), { enableHighAccuracy: true, timeout: 10000, maximumAge: 10000 });
 }
 document.addEventListener('click', e => { if (e.target.closest('[data-act=nearme]')) nearMe(); });

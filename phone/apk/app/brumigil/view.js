@@ -13,7 +13,8 @@ const noShot = new Set(); // 못 불러온 사진. 화면을 다시 그릴 때 �
 const shotBox = (id, cls = '') => { const p = id && shotOf(id); return p && !noShot.has(p.src) ? `<img class="shot ${cls}" src="${p.src}" alt="${esc(stopName(id))} 정류장 사진${p.near ? ' (맞은편)' : ''}" loading="lazy">` : `<span class="shot none ${cls}"><img src="brumi-map.webp" alt=""><small>사진 준비 중</small></span>`; };
 // 사진을 빼고 만든 앱·공개판에서는 깨진 그림 대신 '사진 준비 중'을 보여 줘요
 addEventListener('error', e => { const i = e.target; if (i.tagName !== 'IMG' || !i.src.includes('/photos/stops/')) return; noShot.add(i.getAttribute('src')); const w = i.parentElement; if (i.matches('.shot')) { w?.querySelector('.cr')?.remove(); i.outerHTML = shotBox(null, i.className.replace('shot', '').trim()); } }, true);
-const sideSeg = n => roadside(n).length < 2 ? '' : `<div class="seg seg2 mt" role="group" aria-label="가는 방향">${['한옥마을 쪽', '호남제일문 쪽'].map((t, i) => `<button data-act="side" data-n="${n}" data-v="${i}" aria-pressed="${+sideAt(n) === i}">${t}</button>`).join('')}</div>`;
+const SIDES = ['한옥마을 쪽', '호남제일문 쪽'], sideWord = n => SIDES[dirOf[sideOf(n)] > 0 ? 0 : 1];
+const sideSeg = n => roadside(n).length < 2 ? '' : `<div class="seg seg2 mt" role="group" aria-label="가는 방향">${SIDES.map((t, i) => `<button data-act="side" data-n="${n}" data-v="${i}" aria-pressed="${+sideAt(n) === i}">${t}</button>`).join('')}</div>`;
 // 지금 건널 수 있는 기린대로 횡단보도 가운데 가장 가까운 곳 (전북 횡단보도 자료, 2021.9 기준)
 function crossNear(axis) { const c = D.crosswalks.filter(x => /기린대로/.test(x.road) && x.lanes >= 5).sort((a, b) => Math.abs(a.axis - axis) - Math.abs(b.axis - axis))[0]; return c && { m: Math.round(Math.abs(c.axis - axis) / 10) * 10, signal: c.signal }; }
 const CROSS_NOTE = '없어지거나 새로 생기는 횡단보도 위치는 아직 발표 자료를 찾지 못했어요. 확인되면 여기에 표시할게요.';
@@ -29,7 +30,7 @@ const crossPic = () => `<div class="cpic"><span class="rv" data-ride="after" rol
 // 브루미가 버스를 타는 3D 영상 (만든 곳: design/ride-video, 앱에는 960px로 줄여 담음). 보일 때만 틀고, 느린 기기나 '동작 줄이기'에서는 그림만 보여요
 const rideBlob = {}, rideT = {}, stillOnly = () => LITE || matchMedia('(prefers-reduced-motion: reduce)').matches;
 const rideFile = m => rideBlob[m] ||= fetch(`ride-${m}.mp4`).then(r => r.ok ? r.blob() : Promise.reject(r.status)).then(b => URL.createObjectURL(b)).catch(() => { delete rideBlob[m]; }); // 통째로 받아 두면 아이폰에서도 나오고 단계로 바로 갈 수 있어요
-const ridePan = (m, t) => m === 'after' && t < 11.2 ? 4 : 86; // 처음 안내의 정사각 화면이 브루미를 따라가는 자리 (%)
+const ridePan = (m, t) => m === 'after' && t < 11.2 ? 4 : 86; // 잘린 화면이 브루미를 따라가는 자리 (%)
 const ridePaused = new Set();
 addEventListener('hashchange', () => { for (const m in rideT) delete rideT[m]; ridePaused.clear(); }); // 다른 화면에 갔다 오면 처음부터
 const rideStep = (box, k) => box?.parentNode.querySelectorAll('.c3 li').forEach((l, i) => l.classList.toggle('on', i === k));
@@ -41,7 +42,7 @@ async function rideOn(el) {
     v.onloadedmetadata = () => { if (rideT[m]) v.currentTime = rideT[m]; };
     v.onplaying = v.onseeked = () => v.classList.add('on');
     v.ontimeupdate = () => { rideT[m] = v.currentTime; el.style.setProperty('--pan', ridePan(m, v.currentTime) + '%'); rideStep(el.closest('.cpic'), RIDE_AT.filter(t => v.currentTime >= t - .05).length - 1); };
-    el.append(v); if (location.hash.startsWith('#hello')) rideFile('after'); // 다음 장 영상은 미리 받아 둬요
+    el.append(v);
   }
   if (el.dataset.see === '1' && !ridePaused.has(m)) v.play().catch(() => {});
 }

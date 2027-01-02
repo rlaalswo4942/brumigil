@@ -74,6 +74,10 @@ const notThis = q => {
   const h = /^(.*\S)\s+(\d[\d-]* ?번(?: ?버스)?)$/.exec(m[1]) || /^(.*(?:에서|부터|에|쯤|[,.?!]|오늘|내일|모레|요일|주말|아침|점심|저녁|밤|오전|오후|\d:\d\d|(?:\d|[한두세네섯곱덟홉열]) ?시(?: ?반| ?\d+ ?분)?))\s+(\S.*)$/.exec(m[1]); // 버스 번호만 뺄 때와, 출발지와 때는 남겨요
   return { q: ((h ? h[1] + ' ' : '') + m[3]).trim(), not: h ? h[2] : m[1] };
 };
+// 버스가 오는 시각: 노선의 stops는 [정류장, '', 거리(m), 첫 정류장에서 걸리는 시간(분)]. 걸리는 시간은 말로 길 찾기(web/go/route.js)와 같은 셈이라 어느 화면에서나 같은 시각이 나와요
+const lead = (r, i) => r.stops[i][3];
+// i에서 j까지 타는 시간(분). 지금 버스 속도(kmh)가 평소보다 느리면 그만큼 더해요
+const rideMin = (r, i, j, kmh) => lead(r, j) - lead(r, i) + (r.stops[j][2] - r.stops[i][2]) / 1000 * 60 * (1 / Math.min(R.baseKmh, kmh || R.baseKmh) - 1 / R.baseKmh);
 // board에서 dests 중 한 곳까지 갈아타지 않고 가는 노선
 function direct(D, board, dests) {
   const out = [];
@@ -103,7 +107,7 @@ function decide({ D, board, dests, arrive, walk = R.walkMin, deps = r => r.depar
   const end = toMin(arrive) - R.spareMin, ways = direct(D, board, dests), BASE = R.baseKmh, v = Math.min(BASE, kmh || BASE);
   let usual = null, pick = null;
   for (const w of ways) for (const d of deps(w.r)) {
-    const at = toMin(d) + w.r.stops[w.i][2] / 1000 / BASE * 60, ride = s => w.m / 1000 / s * 60;
+    const at = toMin(d) + lead(w.r, w.i), ride = s => rideMin(w.r, w.i, w.j, s);
     const b = { no: w.r.no, std: w.std, i: w.i, at, leave: Math.floor(at - walk - R.waitMin), dest: w.r.stops[w.j][0] };
     if (at + ride(BASE) <= end && (!usual || at > usual.at)) usual = { ...b, ride: ride(BASE), get: at + ride(BASE) };
     if (at + ride(v) <= end && (!pick || at > pick.at)) pick = { ...b, ride: ride(v), get: at + ride(v) };
@@ -114,11 +118,11 @@ function decide({ D, board, dests, arrive, walk = R.walkMin, deps = r => r.depar
 const message = (r, tone) => talk(r.early > 0 ? 'early' : r.slow ? 'slow' : 'usual', { early: r.early, time: say(r.pick.leave), bus: r.pick.no }, tone);
 // 어디로 가서 탈지: 내 정류장과 옆 정류장 가운데 가장 먼저 도착하는 곳. boards: [{ id, walk, near }], now: 분
 function whereToBoard({ D, boards, dests, now, deps = r => r.departures, kmh = null }) {
-  const v = Math.min(R.baseKmh, kmh || R.baseKmh), out = [];
+  const out = [];
   for (const b of boards) for (const w of direct(D, b.id, dests)) {
-    const off = w.r.stops[w.i][2] / 1000 / R.baseKmh * 60;
+    const off = lead(w.r, w.i);
     const at = deps(w.r).map(d => toMin(d) + off).filter(m => m >= now + b.walk).sort((x, y) => x - y)[0];
-    if (at != null) out.push({ ...b, no: w.r.no, std: w.std, at, get: at + w.m / 1000 / v * 60, dest: w.r.stops[w.j][0] });
+    if (at != null) out.push({ ...b, no: w.r.no, std: w.std, at, get: at + rideMin(w.r, w.i, w.j, kmh), dest: w.r.stops[w.j][0] });
   }
   // 도착이 3분 넘게 빠르지 않으면 덜 걷는 곳을 고름
   return out.sort((x, y) => (Math.abs(x.get - y.get) <= 3 ? x.walk - y.walk : 0) || x.get - y.get)[0] || null;
@@ -131,14 +135,14 @@ function choices({ D, boards, dests, now, deps = r => r.departures, kmh = null }
 }
 // 바로 가는 버스가 없을 때: 같은 정류장에서 한 번 갈아타는 길 가운데 가장 일찍 닿는 것 (시간표와 거리로 추정)
 function withTransfer({ D, boards, dests, now, deps = r => r.departures, kmh = null, wait = 5 }) {
-  const v = Math.min(R.baseKmh, kmh || R.baseKmh), mins = m => m / 1000 / v * 60, start = {}, all = Object.values(D.routes), D1 = new Map(), times = r => D1.get(r) || (D1.set(r, deps(r).map(toMin).sort((a, b) => a - b)), D1.get(r));
-  const next = (r, i, from) => { const off = r.stops[i][2] / 1000 / R.baseKmh * 60, d = times(r).find(m => m + off >= from); return d == null ? null : d + off; };
+  const start = {}, all = Object.values(D.routes), D1 = new Map(), times = r => D1.get(r) || (D1.set(r, deps(r).map(toMin).sort((a, b) => a - b)), D1.get(r));
+  const next = (r, i, from) => { const off = lead(r, i), d = times(r).find(m => m + off >= from); return d == null ? null : d + off; };
   for (const b of boards) for (const r of all) { // 첫 버스로 갈 수 있는 곳마다 가장 이른 도착
     const i = r.stops.findIndex(s => s[0] === b.id), at = i < 0 ? null : next(r, i, now + b.walk); if (at == null) continue;
-    for (let k = i + 1; k < r.stops.length; k++) { const id = r.stops[k][0], get = at + mins(r.stops[k][2] - r.stops[i][2]); if (!start[id] || get < start[id].get) start[id] = { id: b.id, walk: b.walk, r, no: r.no, at, get }; }
+    for (let k = i + 1; k < r.stops.length; k++) { const id = r.stops[k][0], get = at + rideMin(r, i, k, kmh); if (!start[id] || get < start[id].get) start[id] = { id: b.id, walk: b.walk, r, no: r.no, at, get }; }
   }
   let best = null;
-  for (const r of all) { const j = r.stops.findLastIndex(s => dests.includes(s[0])); for (let k = 0; k < j; k++) { const id = r.stops[k][0], a = start[id]; if (!a || a.r === r || a.no === r.no) continue; const at = next(r, k, a.get + wait); if (at == null) continue; const get = at + mins(r.stops[j][2] - r.stops[k][2]); if (!best || get < best.get - .5) best = { id: a.id, walk: a.walk, no: a.no, at: a.at, via: id, arr: a.get, no2: r.no, at2: at, get, dest: r.stops[j][0] }; } }
+  for (const r of all) { const j = r.stops.findLastIndex(s => dests.includes(s[0])); for (let k = 0; k < j; k++) { const id = r.stops[k][0], a = start[id]; if (!a || a.r === r || a.no === r.no) continue; const at = next(r, k, a.get + wait); if (at == null) continue; const get = at + rideMin(r, k, j, kmh); if (!best || get < best.get - .5) best = { id: a.id, walk: a.walk, no: a.no, at: a.at, via: id, arr: a.get, no2: r.no, at2: at, get, dest: r.stops[j][0] }; } }
   return best;
 }
 // 탈 수 있는 버스를 먼저 보여 줄 순서대로. 바로 가는 버스보다 갈아타는 편이 10분 넘게 빠르면 그 길을 먼저

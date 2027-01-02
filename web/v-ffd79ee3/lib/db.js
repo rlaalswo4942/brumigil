@@ -3,7 +3,7 @@ const SRC = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd
 let conf, lib; const made = {};
 const loadLib = () => lib ??= window.supabase ? Promise.resolve() : new Promise((ok, no) => { const s = document.createElement('script'); s.src = SRC; s.integrity = SUM; s.crossOrigin = ''; s.onload = ok; s.onerror = () => { lib = null; s.remove(); no(new Error('채팅 도구를 못 받음')); }; document.head.append(s); });
 // 시민('me')과 담당자('staff')는 따로 들어가요. 담당자는 창을 닫으면 나가져요. 아직 주소가 없으면 null
-export const config = async () => conf ??= await fetch('v-42997fa3/content/supabase.json').then(r => { if (!r.ok) throw new Error('supabase.json ' + r.status); return r.json(); });
+export const config = async () => conf ??= await fetch('v-ffd79ee3/content/supabase.json').then(r => { if (!r.ok) throw new Error('supabase.json ' + r.status); return r.json(); });
 export async function client(who) {
   await config();
   if (!conf.url || !conf.key) return null;

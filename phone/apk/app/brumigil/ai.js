@@ -35,22 +35,29 @@ const AC = {
   family: ['share', '공유하기', 'y'], report: ['camera', '불편 알리기', 'o'], clarify: ['help-circle', '한 가지만 여쭤볼게요', 'gy'],
   again: ['arrow-back-up', '다시 알려 드려요', 'gy'], none: ['sparkles', '이걸 찾으셨을까요?', 'gy']};
 const SRC_JB = `전주시 BRT 누리집 ${checked} 확인`;
-function card(type, body, { src = '', ex = false } = {}) {
-  const [i, label, tone] = AC[type];
-  return `<div class="ac" data-type="${type}"><div class="ah"><span class="aic ${tone}">${ico(i, 's')}</span><b>${label}</b>${ex ? EX : ''}</div>${body}${src ? `<p class="src">${ico('info-circle', 's')}${src}</p>` : ''}</div>`;
+// 첫 문장이 답이에요. 짧으면 제목 크기로 맨 위에 보이고, 길거나 '전주시청 기준이에요'처럼 답이 아니면 본문 크기 그대로 둬요. 카드 갈래 이름은 화면 읽어 주기에만 남겨요
+const LEAD_MAX = 34; // 크게에서 두 줄까지
+const withLead = body => body.replace(/^((?:<p class="cap">.*?<\/p>)?)<p>(.*?)<\/p>/, (m, cap, t) => (x => x.length > LEAD_MAX || /기준이에요\.$/.test(x))(t.replace(/<[^>]+>/g, '')) ? m : `${cap}<p class="a1">${t}</p>`);
+// 물어본 것만 바로 보이고, 덧붙는 말(more)과 자료 이름(src)은 '자세히'를 눌러야 나와요. 계산한 시각인데 답에 그런 표시가 없으면 접힌 줄에 '추정'이라고 적어요
+// 펼친 글은 작은 제목을 단 묶음으로 나눠요: 답에 딸린 것(grp) → 안내(기준은 here.js, 자료) → 덧붙이는 말(tips). 이름과 값은 어느 묶음에서나 같은 자리에서 시작해요
+const grp = (title, v) => !v?.length ? '' : `<section class="wg"><h4>${title}</h4>${Array.isArray(v) ? kv(v) : v}</section>`;
+const whyInfo = rows => rows ? `<section class="wg"><h4>안내</h4><dl class="kv end">${rows}</dl></section>` : '<!--안내-->';
+const whyBox = (more, rows = '', tag = '', tips = '') => `<details class="why"><summary>${tag}자세히</summary><div class="whyb">${more}${whyInfo(rows)}${tips && `<section class="wg">${tips}</section>`}</div></details>`;
+const whyRow = (k, v) => `<div><dt>${k}</dt><dd>${v}</dd></div>`;
+const caps = l => l.filter(Boolean).map(t => `<p class="cap">${t}</p>`).join('');
+function card(type, body, { src = '', ex = false, more = '', info = [], tips = [] } = {}) {
+  const tag = ex ? EX : /추정/.test(src) && !/쯤|추정|시간표 기준/.test(body) ? '추정 · ' : '';
+  return `<div class="ac" data-type="${type}"><span class="sr">${AC[type][1]}</span>${withLead(body)}${src || more || info.length || tips.length ? whyBox(more, [...info, ...(src ? [['자료', src]] : [])].map(x => whyRow(...x)).join(''), tag, caps(tips)) : tag && `<p class="src">${tag}</p>`}</div>`;
 }
 const A_SAY = `<button data-act="say" class="g" aria-label="다시 듣기">${ico('volume', 's')}다시 듣기</button>`;
 const A_SHARE = (n, k) => `<button data-act="shareimg" data-n="${n}" data-k="${k}" class="y">${ico('share', 's')}공유하기</button>`;
 const A_MAP = (href = '#map', t = '지도 열기') => `<a href="${href}">${ico('map', 's')}${t}</a>`;
-const busLead = a => a.m < 1 ? `<p><em>${a.r}번</em>이 곧 와요.</p>` : `<p><em>${a.r}번</em>${firstBus(a.m) ? ' 첫차가' : '이'} ${farOff(a.m) ? big(busAt(a.m), '에') : big(a.m, '분 뒤')} 와요.</p>`;
-const big = (n, unit) => `<div class="abig"><b>${n}</b><small>${unit}</small></div>`;
+// 첫 줄은 어느 정류장인지만 적고, 번호와 시각은 아래 두 줄에 한 번만 적어요
+// 나설 때: 이미 늦은 버스면 적지 않아요
+const goRow = (a, w) => { const left = a ? a.m - w : -1; return left < 0 ? '' : grp('나갈 때', [[`${a.r}번`, `${left <= 2 ? '지금' : farOff(left) ? busAt(left) + '에' : left + '분 뒤에'} 나서면 돼요`]]); };
+const comeSrc = l => arrivalSrc(l).replace('노선정보 시간표로 계산한 추정', '시간표 (추정)'), comeLead = at => `<p><b>${at}</b>에 오는 버스예요.</p>`, comeRows = l => l.length ? `<div class="mini">${l.slice(0, 2).map(x => depRow(x, true)).join('')}</div>` : '';
+const big = (n, unit) => `<span class="abig"><b>${n}</b>${unit}</span>`;
 const kv = rows => `<dl class="kv">${rows.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>`;
-const strip = (from, to) => {
-  const lo = Math.min(from, to), hi = Math.max(from, to), cnt = hi - lo;
-  const pts = cnt <= 4 ? Array.from({ length: cnt + 1 }, (_, i) => lo + i) : [lo, lo + 1, '…', hi - 1, hi];
-  const ord = to >= from ? pts : pts.slice().reverse();
-  return `<div class="strip" aria-label="${from}번에서 ${to}번까지 ${cnt}정거장">${ord.map(p => p === '…' ? '<i class="gap">…</i>' : `<span class="${p === from ? 's-from' : p === to ? 's-to' : ''}"><i></i><small>${p === from ? '타는 곳' : p === to ? '내리는 곳' : p + '번'}</small></span>`).join('')}</div><p class="cap">${cnt}정거장 · ${dirTo(from, to)}</p>`;
-};
 const chipsQ = list => `<div class="qchips">${list.map(([t, q]) => `<button class="chip" data-act="askq" data-q="${esc(q || t)}">${esc(t)}</button>`).join('')}</div>`;
 
 // ---------- 질문 → 의도 ----------
@@ -99,67 +106,68 @@ function reply(q) {
   if (t === 'again') return lastAnswer || reply('내 정류장 어디로 바뀌어?');
   if (t === 'ride') { // 물어본 곳에서 타는 자리: 지금과 개통 뒤
     const n = place.n, st = stopBy(n), x = D && crossNear(st.axis);
-    return lastAnswer = bot(card('change', `<p><b>${RIDE_NOW}</b></p><p>${place.guess ? `<b>${esc(place.name)}</b>에서 가까운 기린대로 버스는 개통하면` : `개통하면 <b>${esc(place.name)}</b> 쪽은`} <em>길 가운데 ${n}번 ${esc(shortNear(st.near).split(' · ')[0])}</em>에서 타요.</p>${kv([['언제부터', '2027년 2월 임시 개통 목표'], ['정류장까지', esc(place.walk.replace('정류장 ', ''))], ...(x ? [['건너는 길', `가까운 횡단보도 ${far(x.m)}${x.signal ? ' · 신호등 있음' : ''}`]] : [])])}`, { src: '정류장 번호는 실시계획 위치도로 본 추정', ex: place.guess }), A_MAP(`#stop-${n}`, '정류장 보기') + A_SHARE(n, 'change') + A_SAY);
+    return lastAnswer = bot(card('change', `<p><b>${RIDE_NOW}</b></p><p>${place.guess ? '가까운 기린대로 버스는 개통하면' : '개통하면'} <em>길 가운데 ${n}번 ${esc(shortNear(st.near).split(' · ')[0])}</em>에서 타요.</p>`, { src: '정류장 번호는 실시계획 위치도로 본 추정', ex: place.guess, more: grp('개통하면', [['언제부터', '2027년 2월 임시 개통 목표'], ['정류장까지', esc(place.walk.replace('정류장 ', ''))], ...(x ? [['건너는 길', `가까운 횡단보도 ${far(x.m)}${x.signal ? ' · 신호등 있음' : ''}`]] : [])]) }), A_MAP(`#stop-${n}`, '정류장 보기') + A_SHARE(n, 'change') + A_SAY);
   }
-  if (t === 'arrive' && myC && !place) { // 내 정류장이 기린대로 밖일 때
+  if (t === 'arrive' && /막차|첫차/.test(q)) out = bot(card('arrive', '<p><b>버스 시간표를 아직 못 받았어요.</b></p><p class="cap">잠시 뒤 다시 물어봐 주세요.</p>'), A_SAY); // 막차와 첫차는 시간표로 답해요 (when.js). 여기는 시간표가 아직 없을 때예요
+  else if (t === 'arrive' && myC && !place) { // 내 정류장이 기린대로 밖일 때
     if (!HERE) lookMine(); const i = cityId(myC), no = i == null ? '' : busNo(q), ids = HERE ? HERE.ids : [i], arr = no => hereCan(ids.flatMap(k => cityArr(myC, no, k)).sort((x, y) => x.m - y.m)), a = arr(no), l = a.length ? a : arr(''); // 물어본 번호가 없으면 여기 오는 다른 버스를 보여 줘요
-    out = bot(card('arrive', `${no && !a.length ? noThat(no, ids.some(k => cityNos(k).some(x => sameNo(x, no))), myN, l.length) : l[0] ? busLead(l[0]) : `<p>${cityNone(myC)}</p>`}<div class="mini">${l.slice(0, 2).map(x => depRow(x, true)).join('')}</div>${HERE && l[0] ? goBox(0, l[0], false, HERE.walk) : ''}${/저상|몇 분마다/.test(q) ? '<p class="cap">저상버스와 몇 분마다 오는지는 아직 기린대로 정류장만 알려 드려요.</p>' : ''}`, { src: `${myN} · ${arrivalSrc(l)}` }), (HERE ? `<button data-act="cityopen" data-i="${i}">${ico('map', 's')}정류장 보기</button>` : A_MAP('#mystop', '정류장 보기')) + A_SAY);
+    out = bot(card('arrive', `${no && !a.length ? noThat(no, ids.some(k => cityNos(k).some(x => sameNo(x, no))), myN, l.length) : l[0] ? comeLead(myN) : `<p>${cityNone(myC)}</p>`}${comeRows(l)}${/저상|몇 분마다/.test(q) ? '<p class="cap">저상버스와 몇 분마다 오는지는 아직 기린대로 정류장만 알려 드려요.</p>' : ''}`, { src: comeSrc(l), more: HERE ? goRow(l[0], HERE.walk) : '' }), (HERE ? `<button data-act="cityopen" data-i="${i}">${ico('map', 's')}정류장 보기</button>` : A_MAP('#mystop', '정류장 보기')) + A_SAY);
   } else if (t === 'arrive') {
     const n = place ? place.n : my.n, st = stopBy(n);
-    if (/막차|첫차/.test(q)) out = bot(card('arrive', `<p>${esc(shortNear(st.near).split(' · ')[0])} 기준이에요.</p>${(f => f ? kv([['첫차', AG.say(f[0]) + '쯤'], ['막차', AG.say(f[1]) + '쯤']]) : `<p>${noBus()}</p>`)(firstLast(n))}<p class="cap mt">노선마다 조금씩 달라요.</p>`, { src: '전주시 시간표로 계산한 추정' }), A_MAP(`#stop-${n}`, '정류장 보기') + A_SAY);
-    else if (/몇 분마다/.test(q)) out = bot(card('arrive', (g => g ? `<p>한옥마을 쪽 버스는 ${big(g, '분마다')} 와요.</p><p class="cap">앞으로 1시간 동안의 평균이에요.</p>` : `<p>${noBus()}</p>`)(gapNow(n)), { src: '전주시 시간표로 계산한 추정' }), A_SAY);
+    if (/몇 분마다/.test(q)) out = bot(card('arrive', (g => g ? `<p>한옥마을 쪽 버스는 약 ${big(g, '분마다')} 와요.</p>` : `<p>${noBus()}</p>`)(gapNow(n)), { src: '전주시 시간표로 계산한 추정', info: [['계산', '앞으로 1시간 동안의 평균']] }), A_SAY);
     else {
       const low = /저상|낮은 ?버스/.test(q), no = D ? busNo(q) : '', can = l => place ? l : hereCan(l), most = HERE && !place ? 12 : 3, got = can(arrivals(n, null, no ? low : low || S.low, no, most)), list = got.length || !no ? got : can(arrivals(n, null, S.low, '', most)), a = list[0];
-      const lead = no && !got.length ? noThat(no, stopsHere(n, no), esc(shortNear(st.near).split(' · ')[0]), list.length) : a ? busLead(a) + (list.some(x => x.low) || !(low || S.low) ? '' : '<p class="cap">저상버스가 다니는 노선이에요. 지금 오는 차가 저상버스인지는 확인되지 않았어요.</p>') : `<p>${low ? '저상버스가 다니는 노선이 지금은 없어요.' : noBus()}</p>`;
-      const gen = !place && !hereAsked && /^버스 (언제 와|언제 오)/.test(q.trim());
-      out = bot(card('arrive', `${gen ? `<p class="cap">내 정류장(${n}번) 기준이에요. 다른 곳이면 "시청 가는 버스"처럼 말씀해 주세요.</p>` : ''}${lead}<div class="mini">${list.slice(0, 2).map(x => depRow(x, true)).join('')}</div>${a ? HERE && !place ? goBox(n, a, false, HERE.walk) : goBox(n, a) : ''}`, { src: `${n}번 ${esc(shortNear(st.near).split(' · ')[0])} · ${arrivalSrc(list)}` }), A_MAP(`#stop-${n}`, '정류장 보기') + A_SHARE(n, 'arrive') + A_SAY);
+      const lead = no && !got.length ? noThat(no, stopsHere(n, no), esc(shortNear(st.near).split(' · ')[0]), list.length) : a ? comeLead(esc(place ? place.name : shortNear(st.near).split(' · ')[0])) + (list.some(x => x.low) || !(low || S.low) ? '' : '<p class="cap">지금 오는 차가 저상버스인지는 확인되지 않았어요.</p>') : `<p>${low ? '저상버스가 다니는 노선이 지금은 없어요.' : noBus()}</p>`;
+      out = bot(card('arrive', `${lead}${comeRows(list)}`, { src: comeSrc(list), more: !place || HERE?.n === n ? goRow(a, HERE ? HERE.walk : walkMin(n)) : '' }), // 다른 곳을 물었으면 여기서 걷는 시간은 적지 않아요
+        A_MAP(`#stop-${n}`, '정류장 보기') + A_SHARE(n, 'arrive') + A_SAY);
     }
   }
-  if (t === 'dest' && place?.transfer) out = bot(card('dest', `<p><b>${esc(place.name)}</b>은 기린대로에서 떨어져 있어요. 길 찾기에서 출발과 도착을 넣으면 탈 버스를 알려 드려요.</p>`), `<a href="#trip">${ico('route', 's')}길 찾기 열기</a>${A_SAY}`);
+  if (t === 'dest' && place?.transfer) out = bot(card('dest', `<p><b>${esc(place.name)}</b>은 기린대로에서 떨어져 있어요.</p><p>길 찾기에서 탈 버스를 찾아 드려요.</p>`), `<a href="#trip">${ico('route', 's')}길 찾기 열기</a>${A_SAY}`);
   else if (t === 'dest') {
     const p = place || { n: my.n, name: '가까운 곳', walk: '걸어서 약 4분', guess: true };
-    const from = my.n, to = p.n, same = from === to;
-    out = bot(card('dest', `<p><b>${esc(p.name)}</b>${(p.name.charCodeAt(p.name.length - 1) - 0xAC00) % 28 ? '은' : '는'} <em>${to}번 ${esc(shortNear(stopBy(to).near).split(' · ')[0])}</em>에서 내려요.</p>${same ? `<p class="cap">${HERE ? '지금 가까운 정류장이' : '내 정류장'} 바로 그곳이에요.</p>` : strip(from, to)}${same ? '' : kv([['타는 곳', `${mine.replace(/^\d+번 /, '')} (지금은 길가)`], ['내린 뒤', esc(p.walk)], ['버스', (b => b.length ? esc(b.slice(0, 4).join('·')) + '번' : '한 번에 가는 버스를 못 찾았어요')(directNos(from, roadside(to)))]])}`, { src: p.guess ? '기린대로 밖 장소는 가까운 정류장을 추정했어요' : SRC_JB, ex: p.guess }), A_MAP(`#stop-${to}`, '내리는 곳 보기') + A_SHARE(to, 'dest') + A_SAY);
+    const from = my.n, to = p.n, same = from === to, ro = w => `${esc(w)}${(w.charCodeAt(w.length - 1) - 0xAC00) % 28 ? '이에요' : '예요'}`;
+    out = bot(card('dest', same && !p.guess ? `<p>${HERE ? '지금 가까운 정류장이' : '내 정류장이'} 바로 <b>${ro(p.name)}</b>.</p>` : `<p><b>${esc(p.name)}</b>${(p.name.charCodeAt(p.name.length - 1) - 0xAC00) % 28 ? '은' : '는'} <em>${to}번 ${esc(shortNear(stopBy(to).near).split(' · ')[0])}</em>에서 내려요.</p>${same ? `<p class="cap">${HERE ? '지금 가까운 정류장이' : '내 정류장'} 바로 그곳이에요.</p>` : ''}`, { src: p.guess ? '기린대로 밖 장소는 가까운 정류장을 추정했어요' : SRC_JB, ex: p.guess, more: same ? '' : grp('가는 길', [['거리', `${Math.abs(to - from)}정거장 · ${dirTo(from, to)}`], ['타는 곳', `${mine.replace(/^\d+번 /, '')} (지금은 길가)`], ['내린 뒤', esc(p.walk)], ['버스', (b => b.length ? esc(b.slice(0, 4).join('·')) + '번' : '한 번에 가는 버스를 못 찾았어요')(directNos(from, roadside(to)))]]) }), A_MAP(`#stop-${to}`, '내리는 곳 보기') + A_SHARE(to, 'dest') + A_SAY);
   }
-  if (t === 'hospital') out = bot(card('clarify', `<p>어느 병원에 가세요? 가까운 정류장이 달라요.</p>${chipsQ([['전북대병원', '전북대병원 가려면 어디서 내려?'], ['원대한방병원', '원대한방병원 가려면 어디서 내려?'], ['청담한방병원', '청담한방병원 가려면 어디서 내려?']])}<p class="cap">다른 병원이면 이름을 말씀해 주세요.</p>`), A_SAY);
-  if ((t === 'change' || t === 'family') && myC && HERE?.n == null) out = bot(card('change', `<p><em>${myN}</em> 정류장은 길 가운데로 옮기는 정류장 23곳에 들어 있지 않아요.</p><p>기린대로에서 어디가 바뀌는지는 지도에서 볼 수 있어요.</p>`, { src: SRC_JB }), A_MAP('#map', '바뀌는 곳 보기') + A_SAY);
-  else if (t === 'change') out = bot(card('change', `<p>${/반대쪽/.test(q) ? '개통하면 반대쪽 가는 버스도 같은 정류장, 길 가운데에서 타요. 지금은 길 건너편 길가에서 타요.' : `${HERE ? '개통하면 가까운 중앙정류장은' : '내 정류장은'} <em>${my.n}번</em>이에요.`}</p><div class="bfaf"><div><small>지금</small><b>길가 정류장</b></div><span>${ico('arrow-right')}</span><div class="on"><small>바뀌면</small><b>길 가운데 ${my.n}번</b></div></div>${kv([['언제부터', '2027년 2월 임시 개통 목표'], ['내리는 곳', '같은 정류장, 길 가운데']])}`, { src: SRC_JB }), (HERE ? A_MAP(`#stop-${my.n}`, '정류장 보기') : A_MAP('#mystop', '내 정류장 보기')) + A_SHARE(my.n, 'change') + A_SAY);
+  if (t === 'hospital') out = bot(card('clarify', `<p>어느 병원에 가세요?</p>${chipsQ([['전북대병원', '전북대병원 가려면 어디서 내려?'], ['원대한방병원', '원대한방병원 가려면 어디서 내려?'], ['청담한방병원', '청담한방병원 가려면 어디서 내려?']])}`), A_SAY);
+  if ((t === 'change' || t === 'family') && myC && HERE?.n == null) out = bot(card('change', `<p><em>${myN}</em> 정류장은 길 가운데로 옮기지 않아요.</p>`, { src: SRC_JB, info: [['옮기는 곳', '기린대로의 정류장 23곳']] }), A_MAP('#map', '바뀌는 곳 보기') + A_SAY);
+  else if (t === 'change') out = bot(card('change', `<p>${/반대쪽/.test(q) ? '지금은 길 건너편 길가에서 타요.</p><p>개통하면 반대쪽 버스도 길 가운데 같은 정류장에서 타요.' : `개통하면 <em>길 가운데 ${my.n}번</em>에서 타요.</p><p>지금은 길가 ${esc(shortNear(my.near).split(' · ')[0])} 정류장이에요.`}</p>`, { src: SRC_JB, more: grp('개통하면', [['언제부터', '2027년 2월 임시 개통 목표'], ['내리는 곳', '같은 정류장, 길 가운데']]) }), (HERE ? A_MAP(`#stop-${my.n}`, '정류장 보기') : A_MAP('#mystop', '내 정류장 보기')) + A_SHARE(my.n, 'change') + A_SAY);
   if (t === 'walk') {
     const extra = /계단|다리/.test(q) ? '<p class="ok">계단 없이 평평하게 건너요. 연석 높이도 저상버스에 맞춰요.</p>' : /차도로/.test(q) ? '<p class="warn">차도로 바로 건너면 위험해요. 꼭 횡단보도 신호를 기다려 주세요.</p>' : /신호/.test(q) ? '<p class="ok">BRT 정류장 앞 횡단보도는 걷기 편하게 신호를 넉넉히 줄 예정이에요.</p>' : /의자|밝아/.test(q) ? '<p class="ok">쉼터에 의자와 조명이 생겨요. 밤에도 밝게 비춰요.</p>' : '';
-    out = bot(card('walk', `<p><b>${RIDE_NOW}</b></p>${extra}<p class="cap">개통하면 이렇게 타요</p>${steps(RIDE.slice(0, 3), 0)}`, { src: SRC_JB }), `<a href="#first">${ico('walk', 's')}4단계 모두 보기</a>` + A_SHARE(my.n, 'walk') + A_SAY);
+    const ste = steps(RIDE.slice(0, 3).map(([t]) => [t])), how = `<p class="cap mt">개통하면 이렇게 타요</p>${ste}`, now = /^(지금(은)? ?)?(버스(는|를)? ?)?어디(에)?서/.test(q.trim()); // "지금 어디서 타?"에는 지금 타는 곳만 답해요
+    out = bot(card('walk', extra || now ? extra || `<p><b>${RIDE_NOW}</b></p>` : `<p><b>${RIDE_NOW}</b></p>${how}`, { src: SRC_JB, more: extra || now ? grp('개통하면 이렇게 타요', ste) : '', info: extra ? [['지금', '타던 길가 정류장에서 그대로 타요']] : [] }), `<a href="#first">${ico('walk', 's')}4단계 모두 보기</a>` + A_SHARE(my.n, 'walk') + A_SAY);
   }
   if (t === 'work') {
     const night = /밤|통제|언제야/.test(q);
-    out = bot(card('work', `${night ? `<div class="notice-row">${ico('alert-triangle', 's')}<div><b>밤에 막는 길은 인스타그램에 올라와요</b><small>전주시 BRT 인스타그램 @jbrt_2026</small></div></div>` : ''}<p>지금 공사·혼잡 구간은 <em>${JAM.length}곳</em>이에요. 공정률은 구간마다 달라요.</p><div class="segs">${WORK_SEC.slice(0, 3).map(w => `<div><span class="grow">${esc(w.n)}</span><span class="sbar"><i style="width:${w.pct}%"></i></span><b>${Math.round(w.pct)}%</b></div>`).join('')}</div>${/언제 끝|얼마나/.test(q) ? '<p class="cap mt">공사는 2027년 2월 임시 개통을 목표로 해요.</p>' : ''}`, { src: SRC_JB }), (night ? `<a href="${SRC.insta}" target="_blank" rel="noopener">${ico('brand-instagram', 's')}인스타그램 보기</a>` : '') + A_MAP('#map', '공사 지도 보기') + A_SAY);
+    out = bot(card('work', `${night ? `<div class="notice-row">${ico('alert-triangle', 's')}<div><b>밤에 막는 길은 인스타그램에 올라와요</b><small>전주시 BRT 인스타그램 @jbrt_2026</small></div></div>` : ''}<p>지금 공사·혼잡 구간은 <em>${JAM.length}곳</em>이에요.</p><p class="cap">${JAM.map(j => esc(j[2])).join(', ')}</p>${/언제 끝|얼마나/.test(q) ? '<p class="mt">공사는 2027년 2월 임시 개통을 목표로 해요.</p>' : ''}`, { src: SRC_JB, more: grp('구간별 공사', `<div class="segs">${WORK_SEC.slice(0, 3).map(w => `<div><span class="grow">${esc(w.n)}</span><span class="sbar"><i style="width:${w.pct}%"></i></span><b>${Math.round(w.pct)}%</b></div>`).join('')}</div>`) }), (night ? `<a href="${SRC.insta}" target="_blank" rel="noopener">${ico('brand-instagram', 's')}인스타그램 보기</a>` : '') + A_MAP('#map', '공사 지도 보기') + A_SAY);
   }
   if (t === 'open') {
-    if (/BRT가 뭐|좋아져|빨라져/.test(q)) out = bot(card('open', `<p>BRT는 <b>버스만 다니는 길 가운데 차로</b>예요. 버스가 막히지 않고 제때 와요.</p>${kv([['정류장', '길 가운데 23곳 (한 방향씩 세면 45곳)'], ['횡단보도', '58곳 → 77곳'], ['버스 시간', '약 5분 줄어요 (전주시 예상)']])}`, { src: SRC_JB }), `<a href="#brt">${ico('info-circle', 's')}BRT 알아보기</a>` + A_SAY);
+    if (/BRT가 뭐|좋아져|빨라져/.test(q)) out = bot(card('open', `<p>BRT는 <b>버스만 다니는 길 가운데 차로</b>예요.</p><p>버스가 막히지 않고 제때 와요.</p>`, { src: SRC_JB, more: grp('달라지는 점', [['정류장', '길 가운데 23곳 (한 방향씩 세면 45곳)'], ['횡단보도', '58곳 → 77곳'], ['버스 시간', '약 5분 줄어요 (전주시 예상)']]) }), `<a href="#brt">${ico('info-circle', 's')}BRT 알아보기</a>` + A_SAY);
     else if (/나무/.test(q)) out = bot(card('open', `<p>중앙분리대 나무 <em>252그루</em>는 공원과 길가로 옮겨 심어요.</p>`, { src: SRC_JB }), `<a href="#trees">${ico('tree', 's')}나무 이사 정보</a>` + A_SAY);
-    else out = bot(card('open', `<p>임시 개통은 <b>2027년 2월</b>이 목표예요.</p><p class="cap">정확한 날짜는 아직 발표 전이에요. 남은 공사는 5월까지 이어져요.</p>`, { src: '전주시 12월 8일 발표' }), `<a href="#notice">${ico('speakerphone', 's')}공지 보기</a>` + A_SAY);
+    else out = bot(card('open', `<p>임시 개통은 <b>2027년 2월</b>이 목표예요.</p>`, { src: '전주시 12월 8일 발표', more: grp('일정', [['정확한 날', '아직 발표 전이에요'], ['남은 공사', '5월까지 이어져요']]) }), `<a href="#notice">${ico('speakerphone', 's')}공지 보기</a>` + A_SAY);
   }
   if (t === 'access') {
-    const rows = /엘리베이터|계단|경사로|지팡이/.test(q) ? [['길', '계단 없이 횡단보도로 평평하게'], ['승차', '연석이 저상버스 높이와 맞아요']] : /화장실/.test(q) ? [['화장실', '정류장에는 없어요'], ['가까운 곳', '시청·금암광장 공공화장실 (예시)']] : /더울/.test(q) ? [['쉼터', '지붕 있는 쉼터'], ['여름', '그늘막과 의자 (예시)']] : [['저상버스', (l => l.length ? esc(l.slice(0, 5).join('·')) + '번에 있어요' : '확인된 노선이 없어요')(HERE?.city ? [...new Set(HERE.ids.flatMap(cityLow))] : myC ? cityId(myC) == null ? [] : cityLow(cityId(myC)) : lowRoutes(my.n))], [HERE ? '가까운 정류장' : '내 정류장', `${mine}`]], lowQ = !/엘리베이터|계단|경사로|지팡이|화장실|더울/.test(q);
+    const rows = /엘리베이터|계단|경사로|지팡이/.test(q) ? [['길', '계단 없이 횡단보도로 평평하게'], ['승차', '연석이 저상버스 높이와 맞아요']] : /화장실/.test(q) ? [['화장실', '정류장에는 없어요'], ['가까운 곳', '시청·금암광장 공공화장실 (예시)']] : /더울/.test(q) ? [['쉼터', '지붕 있는 쉼터'], ['여름', '그늘막과 의자 (예시)']] : [['저상버스', (l => l.length ? esc(l.slice(0, 5).join('·')) + '번에 있어요' : '확인된 노선이 없어요')(HERE?.city ? [...new Set(HERE.ids.flatMap(cityLow))] : myC ? cityId(myC) == null ? [] : cityLow(cityId(myC)) : lowRoutes(my.n))], [HERE ? '가까운 곳' : '내 정류장', `${mine}`]], lowQ = !/엘리베이터|계단|경사로|지팡이|화장실|더울/.test(q), tool = /글씨|소리|눈이/.test(q);
     const tools = /글씨/.test(q) ? `<button data-act="setsize" data-v="1" class="y">${ico('text-size', 's')}글자 크게 켜기</button>` : /소리|눈이/.test(q) ? `<button data-act="sound" class="y">${ico('volume', 's')}답 소리로 듣기</button>` : HERE ? HERE.city ? `<button data-act="cityopen" data-i="${HERE.ids[0]}">${ico('map', 's')}정류장 보기</button>` : A_MAP(`#stop-${my.n}`, '정류장 보기') : `<a href="#mystop">${ico('wheelchair', 's')}${myC ? '정류장 보기' : '저상버스만 보기'}</a>`;
-    out = bot(card('access', `<p>${/휠체어|유모차/.test(q) ? '네, 저상버스로 탈 수 있어요. 바닥이 낮고 경사판이 나와요.' : /글씨/.test(q) ? '글자를 작게, 중간, 크게로 바꿀 수 있어요.' : /소리|눈이/.test(q) ? '답을 소리로 읽어 드릴 수 있어요.' : '이렇게 준비돼요.'}</p>${kv(rows)}`, { src: lowQ ? '전주시 저상버스 보유 현황 2026.9.30 기준' : SRC_JB }), tools + A_SAY);
+    out = bot(card('access', `<p>${/휠체어|유모차/.test(q) ? '네, 저상버스로 탈 수 있어요.' : /글씨/.test(q) ? '글자를 작게, 중간, 크게로 바꿀 수 있어요.' : /소리|눈이/.test(q) ? '답을 소리로 읽어 드릴 수 있어요.' : '이렇게 준비돼요.'}</p>${tool ? '' : kv(lowQ ? rows.slice(0, 1) : rows)}`, tool ? {} : { src: lowQ ? '전주시 저상버스 보유 현황 2026.9.30 기준' : SRC_JB, more: lowQ ? grp('저상버스', [['타기', '바닥이 낮고 경사판이 나와요'], ...rows.slice(1)]) : '' }), tools + A_SAY);
   }
-  if (t === 'fare') out = bot(card('fare', `<p>요금과 갈아타기가 <b>바뀐다는 발표는 아직 찾지 못했어요</b>.</p><p>요금, 환승, 현금은 확인한 자료가 없어요. 전주시 대표 전화로 물어봐 주세요.</p>`, { src: '2026년 12월 30일까지 찾은 자료' }), CALL('063-222-1000', '전주시에 전화하기') + A_SAY); // 웹(web/content/faq.json의 fare)과 같은 답이에요
+  if (t === 'fare') out = bot(card('fare', `<p><b>요금은 확인한 자료가 아직 없어요.</b></p><p>전주시 대표 전화로 물어봐 주세요.</p>`, { src: '2026년 12월 30일까지 찾은 것', more: grp('다른 요금', [['환승, 현금', '확인한 자료가 없어요'], ['바뀌는 점', '요금과 갈아타기가 바뀐다는 발표는 아직 찾지 못했어요']]) }), CALL('063-222-1000', '전주시에 전화하기') + A_SAY); // 웹(web/content/faq.json의 fare)과 같은 답이에요
   if (t === 'alert') {
     // 진짜로 울리는 것은 승차 알림(ride-ui.js)과 평일 출근 알림(agent-ui.js)뿐이에요. 없는 알림은 켜진 척하지 않아요
     const no = /바뀌|공사|소식/.test(q), less = /줄여|많아/.test(q), set = `<a href="#agent">${ico('settings', 's')}출근 알림 정하기</a>`;
     out = no ? bot(card('alert', '<p><b>그 소식은 아직 알림으로 보내 드리지 못해요.</b></p><p>새 소식은 공지사항에 모아 둬요.</p>'), `<a href="#notice">${ico('speakerphone', 's')}공지사항 보기</a>` + A_SAY)
-      : less ? bot(card('alert', '<p>울리는 알림은 <b>승차 알림</b>과 <b>출근 알림</b> 두 가지예요.</p><p class="cap">승차 알림은 도착하면 저절로 꺼지고, 출근 알림은 아래에서 끌 수 있어요.</p>'), set + A_SAY)
-      : bot(card('alert', '<p>가실 곳을 말씀해 주시면 <b>버스 오기 5분 전과 2분 전, 내릴 정류장 바로 앞</b>에서 알려 드려요.</p><p class="cap">"30분 뒤에 시청 갈 거야"처럼 말씀해 주세요.</p>'), set + A_SAY);
+      : less ? bot(card('alert', '<p>울리는 알림은 <b>승차 알림</b>과 <b>출근 알림</b> 두 가지예요.</p>', { more: grp('끄는 법', [['승차 알림', '도착하면 저절로 꺼져요'], ['출근 알림', '아래 단추로 꺼요']]) }), set + A_SAY)
+      : bot(card('alert', '<p><b>가실 곳을 말씀해 주시면 알려 드려요.</b></p><p class="cap">"30분 뒤에 시청 갈 거야"처럼 말씀해 주세요.</p>', { more: grp('알려 드리는 때', [['탈 때', '버스 오기 5분 전과 2분 전'], ['내릴 때', '내릴 정류장 바로 앞']]) }), set + A_SAY);
   }
-  if (t === 'family' && (!myC || HERE?.n != null)) out = bot(card('family', `${/설정/.test(q) ? '<p>다른 사람 휴대폰의 설정을 대신 바꿔 드릴 수는 없어요.</p>' : ''}<p><b>개통 시 변경사항</b>을 카드 한 장으로 공유할 수 있어요.</p><div class="shprev" data-act="shareimg" data-n="${my.n}" data-k="family" role="button" aria-label="공유할 그림 미리 보기"><img src="brumi-front.webp" alt=""><div><b>${esc(stopWho(my.n)[0])} · 길 가운데 ${my.n}번</b><small>${esc(stopAddr(my.n))} (추정)</small></div><span>${ico('chevron-right', 's')}</span></div>`), A_SHARE(my.n, 'family'));
+  if (t === 'family' && (!myC || HERE?.n != null)) out = bot(card('family', `${/설정/.test(q) ? '<p>다른 사람 휴대폰의 설정을 대신 바꿔 드릴 수는 없어요.</p>' : ''}<p><b>개통 시 변경사항</b>을 카드로 보내 드려요.</p><div class="shprev" data-act="shareimg" data-n="${my.n}" data-k="family" role="button" aria-label="공유할 그림 미리 보기"><img src="brumi-front.webp" alt=""><div><b>${esc(stopWho(my.n)[0])} · 길 가운데 ${my.n}번</b><small>${esc(stopAddr(my.n))} (추정)</small></div><span>${ico('chevron-right', 's')}</span></div>`), A_SHARE(my.n, 'family'));
   if (t === 'report') {
     if (/내가 말한|어떻게 됐/.test(q)) { const r = S.reports.at(-1); out = bot(card('report', r ? `<p><b>${esc(kindOf(r.kind)[1])} · ${r.stop}번</b></p>${REPORT_OFF ? `<p>${esc(r.t)}에 적어 두셨어요. 이 휴대폰에만 있고 전주시에는 가지 않았어요.</p>` : steps([['접수', r.t], ['담당 확인', '안전 문제는 바로'], ['결과 알림', '']], 1)}` : '<p>아직 보내신 제보가 없어요.</p>', { src: '이 기기에 저장된 제보' }), `<a href="#report-mine">${ico('list-details', 's')}내 제보 보기</a>` + A_SAY); }
-    else { const g = guess(q); out = bot(card('report', `${REPORT_OFF ? '<p><b>지금은 제보를 받지 않아요.</b> 급한 일은 전주시에 전화해 주세요.</p><p class="cap">적어 두시면 이 휴대폰에만 남아요.</p>' : '<p>이렇게 정리했어요. 맞으면 보내 주세요.</p>'}${kv([['종류', esc(kindOf(g.kind)[1])], ['위치', `${g.stop}번 ${esc(shortNear(stopBy(g.stop).near).split(' · ')[0])}`], ['내용', esc(q)]])}`, {}), `${REPORT_OFF ? CALL('063-222-1000', '전주시에 전화하기') : ''}<button data-act="repfrom" data-n="${g.here ? g.stop : ''}" data-q="${esc(q)}" class="p">${ico('send', 's')}${REPORT_OFF ? '휴대폰에 적어 두기' : '이대로 제보하기'}</button>${REPORT_OFF ? '' : `<a href="#report">${ico('camera', 's')}사진 더하기</a>`}`); }
+    else { const g = guess(q), facts = [['종류', esc(kindOf(g.kind)[1])], ['위치', `${g.stop}번 ${esc(shortNear(stopBy(g.stop).near).split(' · ')[0])}`], ['내용', esc(q)]]; out = bot(card('report', `${REPORT_OFF ? '<p><b>지금은 제보를 받지 않아요.</b> 급한 일은 전주시에 전화해 주세요.</p>' : '<p>이렇게 정리했어요. 맞으면 보내 주세요.</p>'}${REPORT_OFF ? '' : kv(facts)}`, REPORT_OFF ? { more: grp('적을 내용', facts), tips: ['적어 두시면 이 휴대폰에만 남아요.'] } : {}), `${REPORT_OFF ? CALL('063-222-1000', '전주시에 전화하기') : ''}<button data-act="repfrom" data-n="${g.here ? g.stop : ''}" data-q="${esc(q)}" class="p">${ico('send', 's')}${REPORT_OFF ? '휴대폰에 적어 두기' : '이대로 제보하기'}</button>${REPORT_OFF ? '' : `<a href="#report">${ico('camera', 's')}사진 더하기</a>`}`); }
   }
   if (t === 'clarify') {
     const opts = /시장/.test(q) ? [['모래내시장', '모래내시장 가려면 어디서 내려?'], ['남부시장', '남부시장 가려면 어떻게 가?'], ['다른 곳', '']] : /병원/.test(q) ? [['전북대병원', '전북대병원 가려면 어디서 내려?'], ['원대한방병원', '원대한방병원 가려면 어디서 내려?'], ['청담한방병원', '청담한방병원 가려면 어디서 내려?']] : /언제 와|언제 오/.test(q) ? [[myTag, '우리 정류장에 지금 오는 버스 뭐 있어?'], ['시청 가는 버스', '시청 가는 버스 언제 와?'], ['전북대 가는 버스', '전북대 쪽 가는 거 금방 와?']] : [[myTag, '내 정류장 어디로 바뀌어?'], ['시청', '시청 가려면 어디서 내려?'], ['한옥마을', '한옥마을 가려면 어떻게 가?']];
     out = bot(card('clarify', `<p>${/언제 와|언제 오/.test(q) ? '어느 쪽 버스를 기다리세요?' : '어디를 말씀하시는지 골라 주세요.'}</p>${chipsQ(opts.filter(o => o[1]))}`), A_SAY);
   }
-  if (!out) out = bot(card('none', `<p class="cap">다르게 한 번 더 말씀해 주시면 다시 찾아볼게요.</p><p class="cap">사람이 다쳤거나 위급하면 먼저 <b>119</b>에 전화해 주세요.</p>${chipsQ([['내 정류장', '내 정류장 어디로 바뀌어?'], ['공사 구간', '오늘 막힌 길 있어?'], ['타는 법', '길 가운데 정류장 어떻게 가?']])}`, { src: '전화 063-222-1000 (전주시)' }), A_SAY);
+  if (!out) out = bot(card('none', `<p>다르게 한 번 더 말씀해 주세요.</p><p class="cap">사람이 다쳤거나 위급하면 먼저 <b>119</b>에 전화해 주세요.</p>${chipsQ([['내 정류장', '내 정류장 어디로 바뀌어?'], ['공사 구간', '오늘 막힌 길 있어?'], ['타는 법', '길 가운데 정류장 어떻게 가?']])}`, { src: '전화 063-222-1000 (전주시)' }), A_SAY);
   lastAnswer = out;
   return out;
 }
@@ -179,7 +187,7 @@ pages.ask = () => {
   return `${topBar('AI 물어보기', '', `<button class="pill" data-act="sound" aria-pressed="${!!S.sound}">${ico('volume', 's')}${S.sound ? '소리 켬' : '소리 끔'}</button>`)}
   <div class="chat" id="chat" aria-live="polite">${hello}${start}${chat.join('')}</div>
   ${GEM_ON ? '<p class="cap gemn">못 알아들은 말은 구글 제미나이에 보내 풀어요. 이름이나 전화번호는 적지 마세요.</p>' : ''}
-  <p class="cap gemn">가까운 정류장을 찾을 때 위치를 물어봐요. 위치는 이 기기 안에서만 써요.</p>
+  ${chat.length ? '' : '<p class="cap gemn">가까운 정류장을 찾을 때 위치를 물어봐요. 위치는 이 기기 안에서만 써요.</p>'}
   <div style="height:calc(200*var(--u))"></div>
   <div class="dock">
     ${chat.length ? `<div class="chips">${['아까 그거 다시', '내 정류장 어디로 바뀌어?', '오늘 막힌 길 있어?'].map(q => `<button class="chip" data-act="askq" data-q="${esc(q)}">${esc(q)}</button>`).join('')}</div>` : ''}
@@ -211,7 +219,7 @@ function speak(el) {
   if (!('speechSynthesis' in window)) { toast('이 기기에서는 소리로 읽을 수 없어요'); return; }
   speechSynthesis.cancel();
   document.querySelectorAll('.bot.reading').forEach(b => b.classList.remove('reading'));
-  const txt = [...el.querySelectorAll('.bb p, .bb dt, .bb dd, .bb .dep b')].map(n => n.innerText).join(' ');
+  const txt = [...el.querySelectorAll('.bb p, .bb dt, .bb dd, .bb .dep b')].filter(n => !n.closest('details:not([open])')).map(n => n.innerText).join(' ');
   const u = new SpeechSynthesisUtterance(txt); u.lang = 'ko-KR'; u.rate = .92; setVoice(u);
   el.classList.add('reading'); faceSee();
   if (!el.querySelector('.rd')) el.querySelector('.bb').insertAdjacentHTML('afterbegin', `<button class="rd" data-act="stopsay">${ico('volume', 's')}읽는 중 · 멈추기</button>`);
@@ -222,13 +230,13 @@ function speak(el) {
 // ---------- 바텀시트 · 토스트 ----------
 function sheet(title, html) {
   closeSheet();
-  document.body.insertAdjacentHTML('beforeend', `<div class="sheet-bg" data-act="closesheet"></div><div class="sheet" role="dialog" aria-modal="true" aria-label="${esc(title)}"><i class="grab"></i><header><b>${title}</b><button data-act="closesheet" aria-label="닫기">${ico('x')}</button></header><div class="sbody">${html}</div></div>`);
+  document.body.insertAdjacentHTML('beforeend', `<div class="sheet-bg" data-act="closesheet"></div><div class="sheet" role="dialog" aria-modal="true" aria-label="${esc(title)}"><i class="grab"></i><header><b>${title}</b><button data-act="closesheet" aria-label="닫기">${ico('x')}</button></header><div class="sbody">${tie(html)}</div></div>`);
   requestAnimationFrame(() => document.querySelector('.sheet')?.classList.add('on'));
-  document.querySelector('.sheet [data-act=closesheet]')?.focus();
+  document.querySelector('.sheet [data-act=closesheet]')?.focus(); popIn();
 }
 // 닫을 때도 아래로 미끄러져 내려가요
-function byeSheet() { if (LITE || calm.matches) return closeSheet(); const l = [...document.querySelectorAll('.sheet,.sheet-bg')]; l.forEach(e => { e.classList.remove('on'); e.classList.add('bye'); e.inert = true; }); setTimeout(() => l.forEach(e => e.remove()), 300); }
-function closeSheet() { document.querySelectorAll('.sheet,.sheet-bg').forEach(e => e.remove()); }
+function byeSheet() { if (LITE || calm.matches) return closeSheet(); const l = [...document.querySelectorAll('.sheet,.sheet-bg')]; l.forEach(e => { e.classList.remove('on'); e.classList.add('bye'); e.inert = true; }); setTimeout(() => l.forEach(e => e.remove()), 300); popOut(); }
+function closeSheet() { document.querySelectorAll('.sheet,.sheet-bg').forEach(e => e.remove()); popOut(); }
 let toastT = [];
 let toastAt = 0;
 function toast(msg) {

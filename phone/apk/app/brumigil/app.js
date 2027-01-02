@@ -35,9 +35,10 @@ const checked = SRC.checked.slice(5).replace('-', '.');
 const walkMin = () => AG.rules.walkMin; // 메뉴 > 브루미 설정에서 바꿔요
 
 // ---------- 공통 조각 ----------
-function depRow(a, small = false, plain = false, go = false) { // go: 누르면 그 버스의 시간표가 열려요 (times.js)
-  const el = go ? 'button' : 'div'; // plain: 위에 이미 "시간표 추정"이라고 적혀 있으면 줄마다 또 적지 않아요
-  return `<${el} class="dep"${go ? toTimes(a) : ''}><span class="rb${a.low === false ? ' l' : ''}">${a.r}</span><div class="grow"><b>${a.d}</b><span class="cap">${plain && a.low == null && !S.low ? '' : lowText(a)}</span></div><div class="t"><b>${a.m < 1 ? '<span class="soon">곧 도착</span>' : inMin(a.m)}</b>${small || farOff(a.m) ? '' : `<span class="cap" style="justify-content:flex-end">${clock(a.m)}쯤</span>`}</div></${el}>`;
+// "2분 뒤", "오후 11시 24분", "약 3분"은 좁은 폰에서도 한 줄로 붙어 있게 해요. 보이는 글만 고치고, 단추에 담아 둔 질문은 그대로 둬요
+const tie = h => h.replace(/>[^<]+/g, t => t.replace(/((?:^>|\d)(?:분|시간)) (?=뒤|전(?:[과에,. ]|$))|(\d시간?|오전|오후|약) (?=\d)/g, m => m.slice(0, -1) + '\u00a0'));
+function depRow(a, small = false) {
+  return `<div class="dep"><span class="rb${a.low === false ? ' l' : ''}">${a.r}</span><div class="grow"><b>${a.d}</b><span class="cap">${lowText(a)}</span></div><div class="t"><b>${a.m < 1 ? '<span class="soon">곧 도착</span>' : inMin(a.m)}</b>${small || farOff(a.m) ? '' : `<span class="cap" style="justify-content:flex-end">${clock(a.m)}쯤</span>`}</div></div>`;
 }
 // 홈에는 양쪽 방향 버스가 같이 나와요. 누른 버스가 서는 쪽(id)의 시간표를 열어요
 const toTimes = a => ` data-act="times" data-no="${a.r}" data-to="${a.d.replace(/ 방향$/, '')}"${a.id ? ` data-id="${a.id}"` : ''}`;
@@ -65,7 +66,6 @@ const sizeTell = () => `글자 크기 ${sizeName(sizeShown())}, 누르면 ${size
 // 홈 위의 동그란 단추: 누를 때마다 작게, 중간, 크게로 바로 바뀌어요. 아래 점 세 개가 지금 크기를 알려 줘요. 크게 다음은 작게라서 그때만 +가 −로 바뀌어요
 const sizeDots = () => `<span class="szd" aria-hidden="true">${SIZES.slice(1).map(([v]) => `<u${v === sizeShown() ? ' class="on"' : ''}></u>`).join('')}</span>`;
 const sizeDot = () => `<button class="bell szb s${sizeShown()}" data-act="size" aria-label="${sizeTell()}"><b aria-hidden="true">가<sup>${S.big ? '−' : '+'}</sup></b>${sizeDots()}</button>`;
-const sizeBtn = () => `<button class="pill" data-act="size" aria-label="${sizeTell()}">${ico('text-size', 's')}글자 ${sizeName(sizeShown())}</button>`;
 
 const SEC_RANGE = [[0, 3770], [3770, 7100], [7100, ROAD_LEN]];
 // 홈 공사 진행 카드. WKV: 'B' 단계 아이콘(지금 단계가 차오름), 'C' 막대 + 큰 개통 제목
@@ -84,12 +84,21 @@ function wkCard() {
       <div class="stage2">${STAGE.map(([t, n], i) => `<span class="${i < NOW ? 'd' : i === NOW ? 'n' : ''}"><i>${i === NOW ? '<b class="fill"></b>' : ''}${ico(i < NOW ? 'check' : n)}</i>${t}${i === NOW ? '<small>진행 중</small>' : ''}</span>`).join('')}</div>${foot}</a>`;
 }
 
+// 고른 방향의 정류장에 오는 버스만 보여 줘요. 처음에는 세 대, 걸어가서 탈 수 있는 버스가 그 안에 없으면 그 버스까지. 나머지는 '더 보기'로 열어요
+let moreAt = ''; // 펼쳐 둔 정류장
+addEventListener('hashchange', () => { moreAt = ''; });
+function busList(n) {
+  const id = D && sideOf(n), all = arrivals(n, id, S.low, '', 12), first = Math.max(3, all.findIndex(x => x.m >= walkMin(n)) + 1), open = moreAt === `${n}/${id}`;
+  return { id, a: open ? all : all.slice(0, first), none: id && arrivals(n).length ? '이쪽 방향은 지금 오는 버스가 없어요' : noBus(), btn: all.length > first ? `<button class="mrb" data-act="morebus" data-k="${n}/${id}" aria-expanded="${open}">${open ? '접기' : `${all.length - first}대 더 보기`}</button>` : '' };
+}
+document.addEventListener('click', e => { const t = e.target.closest('[data-act=morebus]'); if (!t) return; moreAt = moreAt === t.dataset.k ? '' : t.dataset.k; render(true); $('[data-act=morebus]')?.focus({ preventScroll: true }); });
+
 // ---------- 화면 ----------
 const pages = {};
 
 pages.home = () => {
-  const c = stopBy(S.stop), my = cityMine(), a = my ? cityArr(my) : arrivals(c.n), f = a[0], own = favOwn(); // my: 기린대로 밖의 내 정류장
-  const one = onceEach(a), ok = x => x.m >= walkMin(c.n), can = one.find(ok) || a.find(ok) || f, two = can !== f && one.includes(can) ? can : one[1]; // 걸어가서 탈 수 있는 버스를 둘째 줄에. 같은 버스를 두 줄로 적지 않아요
+  const c = stopBy(S.stop), my = cityMine(), id = D && !my && sideOf(c.n), all = my ? cityArr(my) : arrivals(c.n, id, S.low, '', 12), f = all[0], own = favOwn(); // my: 기린대로 밖의 내 정류장, id: 고른 방향의 길가 정류장
+  const one = onceEach(all), ok = x => x.m >= walkMin(c.n), can = one.find(ok) || all.find(ok) || f, two = can !== f && one.includes(can) ? can : one[1], a = [f, two].filter(Boolean); // 걸어가서 탈 수 있는 버스를 둘째 줄에. 같은 버스를 두 줄로 적지 않아요
   const allT = !a.some(x => x.live); // allT: 모두 시간표로 낸 추정
   const notices = [
     ['bus-stop', '임시 개통 2027년 2월 목표', '12월 8일 전주시 발표', 'ride-after-card', SRC.open],
@@ -104,12 +113,12 @@ pages.home = () => {
   </section>
   ${window.rideCard?.() || ''}
   <section class="card next" aria-labelledby="h-next">
-    <div class="hd"><span id="h-next">${my ? esc(cityFavName(my)) : `<i class="no">${c.n}번 · </i>${esc(nameParts(c.near)[0])}`}</span>${own ? '<span class="mine">내 정류장</span>' : '<a class="tag y" href="#stops">정류장 정하기</a>'}<button class="live" data-act="relook" aria-label="${a.some(x => x.live) ? '실시간' : '시간표 추정'}, 다시 확인">${ico('refresh', 's')}${a.some(x => x.live) ? '실시간' : ''}</button></div>
-    ${f ? `<button class="main"${toTimes(f)}><span class="rb">${f.r}</span><div class="grow"><b>${f.d}</b><br><span class="cap">${allT && f.low == null && !S.low ? '' : lowText(f)}</span></div><span class="n${f.m < 1 ? " now" : ""}">${f.m < 1 ? "곧 도착" : inMin(f.m)}</span></button>
-    ${f.live && f.stops ? `<div class="way" role="img" aria-label="${f.stops}정거장 전"><p><i class="bs">${ico('bus', 's')}</i>${'<i></i>'.repeat(Math.min(f.stops - 1, 5))}<i class="me2"></i></p><span>${f.stops}정거장 전</span><span>내 정류장</span></div>` : ''}` : `<p class="sub mt">${my ? cityNone(my) : noBus()}</p>`}
-    ${two ? depRow(two, true, allT, true) : ''}
+    <div class="hd"><span id="h-next">${my ? esc(cityFavName(my)) : `<i class="no">${c.n}번 · </i>${esc(id ? stopName(id) : nameParts(c.near)[0])}`}</span>${own ? '<span class="mine">내 정류장</span>' : '<a class="tag y" href="#stops">정류장 정하기</a>'}<button class="live" data-act="relook" aria-label="${a.some(x => x.live) ? '실시간' : '시간표 추정'}, 다시 확인">${ico('refresh', 's')}${a.some(x => x.live) ? '실시간' : ''}</button></div>
+    ${f ? `${busRow(f, 0, a, true, '분 뒤')}
+    ${f.live && f.stops ? `<div class="way" role="img" aria-label="${f.stops}정거장 전"><p><i class="bs">${ico('bus', 's')}</i>${'<i></i>'.repeat(Math.min(f.stops - 1, 5))}<i class="me2"></i></p><span>${f.stops}정거장 전</span><span>내 정류장</span></div>` : ''}` : `<p class="sub mt">${my ? cityNone(my) : id && arrivals(c.n).length ? '이쪽 방향은 지금 오는 버스가 없어요' : noBus()}</p>`}
+    ${two ? busRow(two, 1, a, true, '분 뒤') : ''}
     ${S.low && !my ? `<button class="pill mt" data-act="low">${ico('wheelchair', 's')}모든 버스 보기</button>` : ''}
-    <div class="srcr"><p class="cap src1">길가 정류장 기준${allT && f ? ' · 추정 시간' : ''}</p>${D && (!my || cityId(my) != null) ? `<button class="ttg" data-act="times"${f?.id ? ` data-id="${f.id}"` : ''}>${ico('clock', 's')}시간표 보기</button>` : ''}</div>
+    <div class="srcr"><p class="cap src1">${id ? `${sideWord(c.n)} 길가` : '길가 정류장 기준'}${allT && f ? ' · 추정 시간' : ''}</p>${D && (!my || cityId(my) != null) ? `<button class="ttg" data-act="times"${f?.id ? ` data-id="${f.id}"` : ''}>${ico('clock', 's')}시간표 보기</button>` : ''}</div>
   </section>
   </div>
   <div class="wrap mt">
@@ -131,24 +140,29 @@ pages.home = () => {
 };
 
 // 내 정류장: 사진·이름·방향·오는 버스를 카드 하나로 이어서 보여 줘요
-const busRow = (a, i, all, go) => { const w = a.low ? ico('wheelchair', 's') + '저상버스' : S.low && a.low == null ? '저상 확인 안 됨' : a.low == null && !a.live && all.some(x => x.live) ? '시간표 추정' : ''; const el = go ? 'button' : 'div'; return `<${el} class="msr${i ? '' : ' one'}${a.m < 1 ? ' now' : ''}"${go ? toTimes(a) : ''}><span class="rb">${a.r}</span><span class="msr-t"><b>${a.d}</b>${w ? `<small>${w}</small>` : ''}</span><span class="msr-n">${a.m < 1 ? '곧 도착' : inMin(a.m, '분')}</span></${el}>`; };
+// 오는 버스 한 줄: 번호, 방향, 저상, 시간. 여러 대여도 높이가 모두 같아요. 실시간과 섞여 있을 때만 시간표로 낸 시간 앞에 '추정'을 적어요
+const busRow = (a, i, all, go, unit = '분') => {
+  const el = go ? 'button' : 'div', ask = S.low && a.low == null, to = a.d.replace(/ 방향$/, ''), guess = !a.live && all.some(x => x.live);
+  return `<${el} class="msr${i ? '' : ' one'}${a.m < 1 ? ' now' : ''}"${go ? toTimes(a) : ''}><span class="rb">${a.r}</span> <span class="msr-t${ask ? ' two' : ''}"><b><span>${to}</span> ${to === a.d ? '' : '<i>방향</i>'}</b> ${a.low ? `<small>${ico('wheelchair', 's')}저상</small>` : ask ? '<small>저상 확인 안 됨</small>' : ''}</span> <span class="msr-n">${guess ? '<i>추정</i> ' : ''}${a.m < 1 ? '곧 도착' : inMin(a.m, unit)}</span></${el}>`;
+};
 // 내 정류장의 오는 버스: 누르면 그 버스의 시간표가 열려요 (times.js)
 const myRows = a => a.map((x, i, l) => busRow(x, i, l, true)).join('');
+const guessNote = a => a.some(x => x.live) && a.some(x => !x.live) ? '추정은 시간표로 계산한 시간이에요. ' : '';
 // 나서는 때와 시간표 보기를 한 줄에
 const rowFoot = (go, btn) => go || btn ? `<div class="ttw">${go}${btn}</div>` : '';
 const timesBtn = () => `<button class="ttg" data-act="times">${ico('clock', 's')}시간표 보기</button>`;
 pages.mystop = () => {
   const find = D ? `<div class="msf">${findBox()}${nearBtn(true)}</div>` : '';
-  const c = stopBy(S.stop), id = D && sideOf(c.n), a = arrivals(c.n, id), j = jamAt(c.axis), live = a.some(x => x.live), t = live ? '실시간' : '시간표 추정', my = cityMine();
+  const c = stopBy(S.stop), { id, a, none, btn } = busList(c.n), j = jamAt(c.axis), live = a.some(x => x.live), t = live ? '실시간' : '시간표 추정', my = cityMine();
   return `${topBar('정류장', '', `<a class="pill" href="#stops">${ico('list-details', 's')}전체 보기</a>`)}
   <div class="wrap">
     ${find}
     ${my ? favTabs() + cityStop(my) : favBox(c, `<div class="msb">${sideSeg(c.n)}
       <div class="msh"><h2 class="h2">오는 버스</h2><button class="live" data-act="relook" aria-label="${t}, 다시 확인">${live ? t : ''}${ico('refresh', 's')}</button><button class="msl" role="switch" aria-checked="${!!S.low}" data-act="low">${ico(S.low ? 'check' : 'wheelchair', 's')}저상버스만</button></div>
-      ${a.length ? myRows(a) : `<p class="sub mt">${id && arrivals(c.n).length ? '이쪽 방향은 지금 오는 버스가 없어요' : noBus()}</p>`}
+      ${a.length ? myRows(a) + btn : `<p class="sub mt">${none}</p>`}
       ${rowFoot(a.length ? goBox(c.n, a.find(x => x.m >= walkMin(c.n)) || a[0]) : '', id ? timesBtn() : '')}
       ${j ? `<p class="msj">${ico('barrier-block', 's')}근처 공사: ${esc(j[2])}</p>` : ''}
-      ${a.length ? `<p class="cap">${live ? arrivalSrc(a) : '시간표로 계산한 추정 시간이에요'}</p>` : ''}</div>`)}
+      ${a.length ? `<p class="cap">${live ? guessNote(a) + arrivalSrc(a) : '시간표로 계산한 추정 시간이에요'}</p>` : ''}</div>`)}
     ${D && !my ? changeCard(c) : ''}
   </div>`;
 };
@@ -160,21 +174,22 @@ function sideHint(c) {
 }
 pages.stops = arg => {
   if (arg) {
-    const c = stopBy(arg), j = jamAt(c.axis), i = CENTRAL.indexOf(c), prev = CENTRAL[i - 1], next = CENTRAL[i + 1];
-    return `${topBar(`${esc(nameParts(c.near)[0])} 정류장`, '#stops')}
+    const c = stopBy(arg), { id, a, none, btn } = busList(c.n), near = id ? nameParts(D.stops[id][0]) : [], j = jamAt(c.axis), i = CENTRAL.indexOf(c), // near: 고른 방향의 정류장 이름. 길 건너편과 이름이 다른 곳이 있어요
+      prev = CENTRAL[i - 1], next = CENTRAL[i + 1];
+    return `${topBar(`${esc(near[0] || nameParts(c.near)[0])} 정류장`, '#stops')}
     <div class="wrap">
       <section class="card">${favSlide(c.n, true)}
-        ${kv([['위치', `${esc(c.gu)} ${esc(c.dong)}`], ['가까운 곳', esc(shortNear(c.near))], ['개통 뒤', `길 가운데 ${c.n}번 정류장${est('pos')}`]])}
+        ${kv([['위치', `${esc(c.gu)} ${esc(c.dong)}`], ['가까운 곳', esc(near.join(' · ') || shortNear(c.near))], ['개통 뒤', `길 가운데 ${c.n}번 정류장${est('pos')}`]])}
         ${sideSeg(c.n)}
         ${j ? `<div class="warn mt">${ico('barrier-block', 's')}근처 공사: ${esc(j[2])}</div>` : ''}
         ${starBtn(c.n, true)}</section>
-      <section class="card"><div class="row"><h2 class="h2 grow">오는 버스</h2>${liveTag(arrivals(c.n))}</div>${arrivals(c.n).map(busRow).join('') || `<p class="sub mt">${noBus()}</p>`}<p class="cap mt">개통 전이라 지금의 길가 정류장 기준이에요 · ${arrivalSrc(arrivals(c.n))}</p></section>
+      <section class="card"><div class="row"><h2 class="h2 grow">오는 버스</h2>${liveTag(a)}</div>${a.length ? a.map((x, k, l) => busRow(x, k, l)).join('') + btn : `<p class="sub mt">${none}</p>`}<p class="cap mt">개통 전이라 지금의 길가 정류장 기준이에요 · ${guessNote(a)}${arrivalSrc(a)}</p></section>
       <section class="card"><h2 class="h2">개통 뒤 타는 방법</h2>${crossPic()}</section>
       <div class="btns">${prev ? `<a class="btn g" href="#stop-${prev.n}">${ico('chevron-left', 's')}${prev.n}번</a>` : ''}${next ? `<a class="btn g" href="#stop-${next.n}">${next.n}번${ico('chevron-right', 's')}</a>` : ''}</div>
       <p class="cap">번호와 위치는 전북도 공고(2025-03-27) 위치도로 본 추정이에요. 바뀔 수 있어요.</p>
     </div>`;
   }
-  return `${topBar('정류장 고르기', helloOn ? '#hello-5' : '#mystop')}${helloOn ? '<div class="pickbar"><a class="btn p" href="#hello-5">다 골랐어요</a></div>' : ''}
+  return `${topBar('정류장 고르기', helloOn ? '#hello-3' : '#mystop')}${helloOn ? '<div class="pickbar"><a class="btn p" href="#hello-3">다 골랐어요</a></div>' : ''}
   <div class="wrap">
     <div class="msf"><label class="sr" for="filter">정류장 이름으로 찾기</label><input class="field" type="text" id="filter" data-act="filter" placeholder="정류장 이름으로 찾기">${D ? nearBtn(true) : ''}</div>
     <p class="sub favn">별을 누르면 내 정류장이 돼요 <b>${favCount()}/5곳</b></p>
@@ -456,7 +471,7 @@ function render(keep) {
   document.body.classList.toggle('hello-on', helloOn && page === 'stops');
   if (keep) favKeep(main);
   const q0 = keep && page === 'ask' && $('#q'), typed = q0 && q0.value && [q0.value, document.activeElement === q0, q0.selectionEnd]; // 다시 그려도 쓰던 글은 그대로 둬요
-  main.innerHTML = pages[page](arg) + (page === 'ask' ? '' : foot());
+  main.innerHTML = tie(pages[page](arg) + (page === 'ask' ? '' : foot()));
   if (typed) { const q = $('#q'); q.value = typed[0]; if (typed[1]) { q.focus({ preventScroll: true }); q.setSelectionRange(typed[2], typed[2]); } }
   if (keep) main.querySelector('.hero')?.classList.add('still0');
   favPlace(main); watchBars(main, bars); motionAfter(main, keep, mo);
@@ -475,13 +490,11 @@ function render(keep) {
 }
 // 뒤로 가면 보던 자리로 돌아가요
 history.scrollRestoration = 'manual';
-const trail = [[location.hash || '#home', 0]];
-addEventListener('scroll', () => { if (trail.at(-1)[0] === (location.hash || '#home')) trail.at(-1)[1] = scrollY; }, { passive: true });
+addEventListener('scroll', () => { if (trail[HI]?.[0] === (location.hash || '#home')) trail[HI][1] = scrollY; }, { passive: true });
 function go() {
-  const h = location.hash || '#home', back = trail.at(-2)?.[0] === h;
+  const back = arrive(); if (back == null) return;
   navDir = back ? -1 : 1;
-  if (back) trail.pop(); else trail.push([h, 0]);
-  const y = trail.at(-1)[1]; render(); if (back && h !== '#ask') scrollTo(0, y);
+  const [h, y] = trail[HI]; render(); if (back && h !== '#ask') scrollTo(0, y);
 }
 // 화면을 새로 열 때 실시간 정보를 물어요. 켜 둔 동안은 agent-ui.js의 againArr가 다시 물어요
 function onShow(page, arg) {
@@ -514,10 +527,10 @@ function setSize(v) { S.size = v; paintSize(); save(); render(true); }
 document.addEventListener('visibilitychange', () => { if (document.hidden) return; const { drawn, k } = phoneText(); if (drawn + '/' + k !== phoneK) { paintSize(); render(true); } }); // 설정을 바꾸고 돌아오면 바로 맞춰요
 
 addEventListener('hashchange', go);
-// 위쪽 뒤로 단추: 정해 둔 화면이 아니라 바로 앞에 보던 화면으로 (안내는 순서대로)
+// 위쪽 뒤로 단추: 정해 둔 화면이 아니라 바로 앞에 보던 화면으로 (안내와 제보는 순서대로)
 document.addEventListener('click', e => {
-  const b = e.target.closest('.top .back'), was = trail.at(-2)?.[0], step = /^#(hello|report-)/; if (!b || helloOn || !was || step.test(was) || step.test(location.hash)) return;
-  e.preventDefault(); location.hash = was;
+  const b = e.target.closest('.top .back,.hel-t .back,.pickbar a'), was = wasAt(), step = /^#(hello|report-)/; if (!b) return;
+  e.preventDefault(); if (was && !helloOn && !step.test(was) && !step.test(location.hash)) history.back(); else backTo(b.getAttribute('href'));
 });
 document.addEventListener('click', e => {
   const t = e.target.closest('[data-act]'); if (!t || t.tagName === 'FORM' || t.tagName === 'SELECT' || t.tagName === 'INPUT') return;

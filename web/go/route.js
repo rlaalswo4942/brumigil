@@ -1,7 +1,7 @@
 // 말로 길 찾기의 계산: 말에서 가는 곳 찾기, 가까운 정류장, 갈아타지 않는 길과 가장 빠른 길. 화면과 상관없는 순수한 계산이에요
 // 오래된 폰에서도 돌도록 새 문법(?. ?? 등)을 쓰지 않아요. 시각은 시간표와 거리로만 계산하고 지어내지 않아요
 (function (root) {
-  // 버스는 한 정류장에 1.2분, 정류장 사이가 멀면 시속 40km로 셈해요. 전주시 도착 예정 345건(2026-12-29 저녁 9시)과 견줘 정한 값이라 낮에는 더 걸릴 수 있어요
+  // 버스는 한 정류장에 1.2분, 정류장 사이가 멀면 시속 40km로 셈해요. 전주시 도착 예정 345건(2026-12-29 저녁 9시)과 견줘 정한 값이라 낮에는 더 걸릴 수 있어요. 앱의 기린대로 화면도 이 셈을 써요(data/scripts/build_app_data.mjs가 data-lite.json에 담아요). 바꾸면 그 스크립트를 다시 돌려 주세요
   var HOP = 1.2, FAST = 40, WALK = 50, BEND = 1.3; // 어르신 걸음(1분에 50m), 길이 굽은 만큼
   var NEAR = 800, FAR = 2000, SWAP = 4, SLOWER = 15; // 걸어갈 거리 m, 이보다 멀면 안내하지 않음, 갈아탈 때 여유(분), 직통이 이만큼 늦어도 직통 먼저(분)
   // 앱의 live.js에 있는 쉬는 날과 같아요
@@ -74,7 +74,7 @@
 
   // ---------- 길 찾기 ----------
   function far(D) { // 자료의 '앞 정류장에서 온 거리(10m)'를 '처음부터 걸리는 시간(분)'으로 한 번만 바꿔요
-    if (D.ready) return; D.routes.forEach(function (r) { for (var i = 1, m = 0; i < r[5].length; i += 2) r[5][i] = m += i > 1 ? Math.max(HOP, r[5][i] / 100 / FAST * 60) : 0; }); D.ready = true;
+    if (D.ready) return; D.routes.forEach(function (r) { for (var i = 1, m = 0; i < r[5].length; i += 2) r[5][i] = m = Math.round((m + (i > 1 ? Math.max(HOP, r[5][i] / 100 / FAST * 60) : 0)) * 1000) / 1000; }); D.ready = true;
   }
   function ready(D, type) { // 요일에 맞는 시각만 남긴 노선
     far(D);

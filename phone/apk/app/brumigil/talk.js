@@ -10,6 +10,7 @@ const DIALECT = [
   [/(징허게|겁나게?|허벌나게)\s?/g, '아주 '], [/(언능|싸게싸게)/g, '빨리'], [/([오가되])는?\s?겨(?=[\s?]|$)/g, '$1는 거예요'], [/(뭐시|머시)/g, '뭐'], [/막혔?어라우?/g, '막혀요'], [/막히(남|냐)/g, '막혀'], [/([가-힣])라우(?=[\s?]|$)/g, '$1요']];
 const HOURS = ['한', '두', '세', '네', '다섯', '여섯', '일곱', '여덟', '아홉', '열', '열한', '열두'];
 DIALECT.push([/(열두|열한|열|한|두|세|네|다섯|여섯|일곱|여덟|아홉)\s?시(?=\s?(까지|반|에|쯤|\d))/g, (m, h) => HOURS.indexOf(h) + 1 + '시']);
+DIALECT.push([/마지막 ?(버스|차(?=[\s,?.!가는를은야]|$))/g, '막차'], [/(^|\s)첫 ?버스/g, '$1첫차']);
 const plain = q => DIALECT.reduce((s, [a, b]) => s.replace(a, b), q.normalize('NFC')).replace(/\s+/g, ' ').trim();
 
 // 부탁 하나에서 필요한 조회를 골라요
@@ -52,7 +53,7 @@ function movedAnswer(q) {
   if (!/타던|탔던|원래 타|늘 타/.test(q) || !/어디|이제|어떻게|바뀌/.test(q)) return null;
   const p = findPlace(q); if ((!p || p.transfer) && baseCity()) return reply('내 정류장 어디로 바뀌어?'); // 기린대로 밖이면 바뀌는 정류장이 아니에요
   const n = p && !p.transfer ? p.n : baseN(), c = stopBy(n), x = D && crossNear(c.axis);
-  return bot(card('change', `<p><b>${esc(p?.name || shortNear(c.near).split(' · ')[0])}</b>에서 타던 버스는 개통하면 <em>길 가운데 ${n}번</em>에서 타요.</p><p class="ok">지금은 타던 곳에서 그대로 타면 돼요.</p>${kv([['언제부터', '2027년 2월 임시 개통 목표'], ...(x ? [['건너는 길', `가까운 횡단보도 ${far(x.m)}${x.signal ? ' · 신호등 있음' : ''}`]] : [])])}`, { src: '정류장 번호는 실시계획 위치도로 본 추정' }), A_MAP(`#stop-${n}`, '정류장 보기') + A_SHARE(n, 'family') + A_SAY);
+  return bot(card('change', `<p><b>${esc(p?.name || shortNear(c.near).split(' · ')[0])}</b>에서 타던 버스는 개통하면 <em>길 가운데 ${n}번</em>에서 타요.</p><p>지금은 타던 곳에서 그대로 타면 돼요.</p>`, { src: '정류장 번호는 실시계획 위치도로 본 추정', more: grp('개통하면', [['언제부터', '2027년 2월 임시 개통 목표'], ...(x ? [['건너는 길', `가까운 횡단보도 ${far(x.m)}${x.signal ? ' · 신호등 있음' : ''}`]] : [])]) }), A_MAP(`#stop-${n}`, '정류장 보기') + A_SHARE(n, 'family') + A_SAY);
 }
 const nearN = m => CENTRAL.reduce((a, c) => Math.abs(c.axis - m) < Math.abs(a.axis - m) ? c : a).n;
 const byRule = async q => { if (/타던|탔던|원래 타|늘 타|횡단보도/.test(q) && !findPlace(q) && (askSite(q) || movedAnswer(q))) await findHere(); return await lineAnswer(q) || await rideAnswer(q) || await nearAnswer(q) || movedAnswer(q) || await manyAnswer(q) || await whenAnswer(q) || (AG.parseArrive(q) ? null : askSite(q)) || await askAgent(q); };

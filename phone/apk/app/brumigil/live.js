@@ -29,7 +29,7 @@ function roadside(n) {
     .sort((a, b) => Math.abs(a[0] - c.axis) - Math.abs(b[0] - c.axis))[0]?.[4]).filter(Boolean);
 }
 // 한 정류장을 지나는 버스들의 시각(분). out은 첫 정류장을 떠나는 시각. day를 안 주면 오늘
-const passes = (id, day) => (routesAt[id] || []).flatMap(({ r, i }) => i === r.stops.length - 1 ? [] : depsFor(r, day).map(d => ({ r, out: AG.toMin(d), m: AG.toMin(d) + r.stops[i][2] / 1000 / AG.rules.baseKmh * 60 })));
+const passes = (id, day) => (routesAt[id] || []).flatMap(({ r, i }) => i === r.stops.length - 1 ? [] : depsFor(r, day).map(d => ({ r, out: AG.toMin(d), m: AG.toMin(d) + r.stops[i][3] })));
 
 // ---------- 실시간 도착 ----------
 const LV = {}; // 정류장별 마지막 응답 { t, list }
@@ -73,8 +73,7 @@ const onceEach = a => a.filter((x, i) => a.findIndex(y => y.r === x.r && y.d ===
 const liveTag = a => a.some(x => x.live) ? '<span class="tag g">실시간</span>' : '<span class="tag">시간표 추정</span>';
 const arrivalSrc = a => a.some(x => x.live) ? (a.some(x => x.by === 'tago') ? '국토교통부 버스도착정보 (공공데이터포털)' : '전주시 실시간 운행정보 (공공데이터포털)') : '전주시 노선정보 시간표로 계산한 추정';
 const noBus = () => !D ? '버스 정보를 불러오고 있어요.' : S.low ? '저상버스가 다니는 노선이 지금은 없어요. 저상버스만 보기를 끄면 다른 버스도 보여요.' : '오늘은 더 오는 버스가 없어요.';
-// 첫차·막차, 배차 간격 (시간표로 계산)
-function firstLast(n) { const m = roadside(n).flatMap(id => passes(id).map(x => x.m)); return m.length ? [Math.min(...m), Math.max(...m)] : null; }
+// 배차 간격 (시간표로 계산)
 function gapNow(n) { const id = roadside(n)[0], now = nowMin(), c = id ? passes(id).filter(x => x.m >= now && x.m < now + 60).length : 0; return c ? Math.max(1, Math.round(60 / c)) : null; }
 function lowRoutes(n) { const has = new Set(D.lowfloor.filter(x => +x[3] > 0).map(x => x[0])); return [...new Set(roadside(n).flatMap(id => (routesAt[id] || []).map(x => x.r.no.split('-')[0])))].filter(x => has.has(x)); }
 const stopsHere = (n, no) => roadside(n).some(id => (routesAt[id] || []).some(x => sameNo(x.r.no, no)));

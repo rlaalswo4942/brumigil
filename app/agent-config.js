@@ -3,7 +3,7 @@
 globalThis.BRUMI_CONFIG = {
   tone: 'friendly', // 처음 말투: friendly | polite | short
   rules: {
-    baseKmh: 17,      // 평소 버스 속도 (추정)
+    baseKmh: 17,      // 평소 버스 속도 (추정). 지금 막히는지 견줄 때만 써요. 버스가 오는 시각은 data-lite.json에 담긴 시간으로 셈해요
     spareMin: 3,      // 도착 여유 (분)
     waitMin: 2,       // 정류장에서 기다리는 여유 (분)
     walkMin: 5,       // 집에서 정류장까지 (분)

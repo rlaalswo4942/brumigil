@@ -57,23 +57,24 @@ function nearAsk(q) {
 AC.near = ['current-location', '가까운 정류장', 'g'];
 const hereAgain = q => hereWhy === 'far' ? '' : ` <button type="button" class="chip" data-act="hereagain" data-q="${esc(q)}">${hereWhy === 'off' ? '위치 켜고 다시 묻기' : '위치 다시 찾기'}</button>`;
 // 지금 계신 곳을 모르면 답할 수 없는 말: 까닭과 다시 찾는 단추를 보여 줘요
-const needHere = q => bot(card('near', `<p><b>지금 계신 곳을 알아야 찾을 수 있어요.</b></p><p class="cap">${HERE_NO[hereWhy] || HERE_NO.late} 지금은 못 찾았어요.${hereAgain(q)}</p><p class="cap">"시청에서 전북대 가는 버스"처럼 출발할 곳을 말씀하셔도 돼요.</p>`), A_MAP('#map', '지도에서 찾기') + A_SAY);
+const needHere = q => bot(card('near', `<p><b>지금 계신 곳을 알아야 찾을 수 있어요.</b></p><p class="cap">${HERE_NO[hereWhy] || HERE_NO.late} 못 찾았어요.${hereAgain(q)}</p>`, { tips: ['"시청에서 전북대 가는 버스"처럼 출발할 곳을 말씀하셔도 돼요.'] }), A_MAP('#map', '지도에서 찾기') + A_SAY);
 async function nearAnswer(q) {
   let at = D && !findPlace(q) ? nearAsk(q) : null, P = null; if (at == null) return null;
   if (/^(내|우리) ?(정류장|집)$/.test(at) && !favOwn()) at = '';
   if (at) { if (!CITY) await cityWait(4000); P = placeOf(at); if (!P) return null; } else { await findHere(); P = HERE; }
   if (!P) return needHere(q);
   const l = nearStops(P.lat, P.lng).filter(x => x.m <= NEAR_MAX).slice(0, 3); if (!l.length) return null;
-  return bot(card('near', `<p>${at ? `${esc(P.mine ? '내 정류장' : P.name)}에서 ` : ''}가장 가까운 정류장은 <em>${esc(l[0].n)}</em>${(l[0].n.charCodeAt(l[0].n.length - 1) - 0xAC00) % 28 ? '이에요' : '예요'}.</p>${kv(l.map(x => [`${mText(x.m)}`, `<b>${esc(x.n)}</b><br><small class="sub">걸어서 약 ${hereWalk(x.m)}분</small>`]))}<p class="cap mt">${RIDE_NOW}</p>`, { src: '정류장 자리: 전주시 노선정보' }), (at ? A_MAP('#map', '지도에서 찾기') : `<button data-act="nearme2" class="y">${ico('map', 's')}지도에서 보기</button>`) + A_SAY);
+  return bot(card('near', `<p>${at ? `${esc(P.mine ? '내 정류장' : P.name)}에서 ` : ''}가장 가까운 정류장은 <em>${esc(l[0].n)}</em>${(l[0].n.charCodeAt(l[0].n.length - 1) - 0xAC00) % 28 ? '이에요' : '예요'}.</p><p>걸어서 약 ${hereWalk(l[0].m)}분 (${mText(l[0].m)})</p>`, { src: '정류장 자리: 전주시 노선정보', more: grp('다음으로 가까운 곳', l.slice(1).map(x => [mText(x.m), `${esc(x.n)} · 걸어서 약 ${hereWalk(x.m)}분`])), info: [['타는 곳', '지금은 타던 길가 정류장 그대로']] }), (at ? A_MAP('#map', '지도에서 찾기') : `<button data-act="nearme2" class="y">${ico('map', 's')}지도에서 보기</button>`) + A_SAY);
 }
 document.addEventListener('click', e => { const t = e.target.closest('[data-act=nearme2],[data-act=hereagain]'); if (!t) return; if (t.dataset.act === 'nearme2') return goNear(); hereLate = 0; ask(t.dataset.q); });
-// 답 맨 앞에 어디 기준인지 적어요
+// 어디 기준인지 적어요. 위치로 찾았으면 '자세히' 안에, 위치를 못 찾아 다른 곳 기준이면 답보다 먼저
 const HERE_NO = { off: '위치를 볼 수 없어서', late: '위치를 찾지 못해서', rough: '위치가 정확하지 않아서', far: '가까이에 정류장이 없어서' };
 function hereNote(q, out) {
   if (!hereAsked || /이 정류장|data-act="nearme2"|지금 계신 곳을 알아야/.test(out)) return out;
   if (HERE && HERE.n == null && /data-type="report"/.test(out)) return out.replace('<div class="bb">', m => `${m}<p class="cap heard">기린대로 밖에 계신 것 같아요. 위치는 내 정류장으로 넣어 두었으니 맞는 곳으로 바꿔 주세요.</p>`);
   const mine = esc(cityMine() ? cityFavName(cityMine()) : shortNear(stopBy(S.stop).near).split(' · ')[0]);
-  const t = HERE ? `지금 계신 곳에서 가장 가까운 <b>${esc(HERE.name)}</b> 정류장 기준이에요. 걸어서 약 ${HERE.walk}분${HERE.off > 100 ? `, 위치 오차 약 ${mText(HERE.off)}` : ''}`
+  const t = HERE ? whyRow('기준', `${esc(HERE.name)}, 걸어서 약 ${HERE.walk}분${HERE.off > 100 ? ` (위치 오차 약 ${mText(HERE.off)})` : ''}`)
     : `${HERE_NO[hereWhy] || HERE_NO.late} ${favOwn() ? `내 정류장(<b>${mine}</b>) 기준으로` : `<b>${mine}</b> 정류장을 예로`} 알려 드려요.${hereAgain(q)}`;
-  return out.replace('<div class="bb">', m => `${m}<p class="cap heard">${t}</p>`);
+  if (HERE && (/data-type="(clarify|family)"/.test(out) || (/data-type="access"/.test(out) && !/<details/.test(out)))) return out; // 되묻는 말과 글자 크기 답에는 기준이 없고, 공유 카드에는 정류장이 이미 적혀 있어요
+  return HERE ? /<details class="why">/.test(out) ? out.replace(/<dl class="kv end">|<!--안내-->/, m => m[1] === 'd' ? m + t : whyInfo(t)) : out.replace(/<\/div>(<div class="acts">|<\/div><\/div>$)/, m => whyBox('', t) + m) : out.replace('<div class="bb">', m => `${m}<p class="cap heard">${t}</p>`);
 }

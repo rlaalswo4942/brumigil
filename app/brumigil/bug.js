@@ -17,7 +17,7 @@ let bug = null, bugPhone = '', bugOpen = null; // bugOpen: 서버가 오류를 �
 const bugNew = () => ({ kind: '', page: bugFrom(), text: '', info: true, pics: [], state: '', say: '' });
 // 메뉴로 오기 바로 전에 보던 화면
 function bugFrom() {
-  const h = [...trail].reverse().map(x => x[0].slice(1)).find(x => !/^(menu|bug)$/.test(x)) || 'home', p = { stops: 'mystop', stop: 'mystop', work: 'map' }[h.split('-')[0]] || h.split('-')[0];
+  const h = [...trail].reverse().filter(Boolean).map(x => x[0].slice(1)).find(x => !/^(menu|bug)$/.test(x)) || 'home', p = { stops: 'mystop', stop: 'mystop', work: 'map' }[h.split('-')[0]] || h.split('-')[0];
   return BUG_PAGES.some(x => x[0] === p) ? p : 'etc';
 }
 // 휴대폰 이름과 운영체제. 크롬은 이름을 숨기고(K) 따로 물어야 알려 줘요

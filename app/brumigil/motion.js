@@ -16,7 +16,7 @@ const segKey = s => s.getAttribute('aria-label') || '';
 const spot = s => { const b = s.querySelector('[aria-pressed=true]'); return b && { x: b.offsetLeft, y: b.offsetTop, w: b.offsetWidth, h: b.offsetHeight }; };
 const swKey = b => b.innerText.trim();
 const starKey = b => b.dataset.n || b.innerText;
-const NUMS = '.next .n,.next .dep .t b,.msr-n'; // 도착 시간 숫자
+const NUMS = '.msr-n'; // 도착 시간 숫자
 function motionBefore(main) {
   return { star: new Set([...main.querySelectorAll('.star[aria-pressed=true]')].map(starKey)), hasStar: !!main.querySelector('.star'), num: [...main.querySelectorAll(NUMS)].map(e => e.textContent), seg: new Map([...main.querySelectorAll('.seg')].map(s => [segKey(s), spot(s)])), sw: new Map([...main.querySelectorAll('[role=switch]')].map(b => [swKey(b), b.getAttribute('aria-checked')])), chosen: main.querySelector('[data-act=mapmode][aria-pressed=true]')?.dataset.k };
 }

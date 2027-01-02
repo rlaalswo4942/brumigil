@@ -128,15 +128,28 @@ function lastTime(o, r) {
   const run = !o.no2 && YD?.day === dayKey(1) && D.routes[o.std] && AG.lastRide(D.routes[o.std], YD.runs[o.std], o); if (run) return `어제는 ${hs(run.get)}쯤 도착했어요`;
   const g = r && !r.tomorrow && S.trips?.[dayKey(1)]?.[tripKey(r)]; return Number.isFinite(g) ? `어제 찾았을 땐 ${hs(g)} 도착 예정` : '';
 }
-function rideMain(o, r) {
-  const ld = lastTime(o, r), day = dayOf(r);
+// first: 길 찾기 화면에서는 몇 시에 나갈지를 맨 위에 보여요. 지도와 AI 답에서는 버스 줄 아래에 둬요
+function rideMain(o, r, first = false) {
+  const ld = lastTime(o, r), day = dayOf(r), out = `<b>${day}${hs(o.at - o.walk)}에 나가세요</b>`, walk = `걸어서 ${span(o.at - o.walk, o.at)}분`;
   const said = o.no2 ? trText({ tr: o }) : talk('board', { stop: nameOf(o.id) + (o.near ? '(옆 정류장)' : ''), bus: o.no });
-  return `${r.when ? r.when.next ? `<p class="sub">${r.when.edge ? '막차는 이미 떠났어요' : '그때는 버스가 끝나요'}. <b>다음 날 첫차</b>예요.</p>` : r.when.edge ? `<p><b>${esc(r.when.day)} ${r.when.straight ? '갈아타지 않는 ' : ''}${r.when.edge}예요.</b></p>` : `<p><b>${esc(r.when.label)}에 나서면 이렇게 가요.</b></p>` : r.tomorrow ? '<p class="sub">오늘 버스는 끝났어요. <b>내일 첫차</b>예요.</p>' : ''}<div class="ride${r.when ? ' mt' : ''}"><p class="sr">${esc(said)}. ${say(o.get)}쯤 도착해요.</p><div aria-hidden="true">
+  return `${r.when ? r.when.next ? `<p class="sub">${r.when.edge ? '막차는 이미 떠났어요' : '그때는 버스가 끝나요'}. <b>다음 날 첫차</b>예요.</p>` : r.when.edge ? `<p><b>${esc(r.when.day)} ${r.when.straight ? '갈아타지 않는 ' : ''}${r.when.edge}예요.</b></p>` : `<p><b>${esc(r.when.label)}에 나서면 이렇게 가요.</b></p>` : r.tomorrow ? '<p class="sub">오늘 버스는 끝났어요. <b>내일 첫차</b>예요.</p>' : ''}${first && o.walk ? `<div class="outat"><div>${out}<small>정류장까지 ${walk}</small></div>${est('time')}</div>` : ''}<div class="ride${r.when ? ' mt' : ''}"><p class="sr">${esc(said)}. ${say(o.get)}쯤 도착해요.</p><div aria-hidden="true">
     <div class="rr">${o.no2 ? ride(o.no, nameOf(o.id), `${day}${hs(o.at)} 타기`, optMin(o)) : ride(o.no, nameOf(o.id), day + rideLine(o), optMin(o))}</div>
     ${o.no2 ? `<div class="rr nx">${ride(o.no2, nameOf(o.via), `${hs(o.at2)} 갈아타고 ${hs(o.get)} 도착`)}</div>` : ''}</div>
     ${o.off && (o.off !== r.B.name || o.last) ? `<p class="sub">${esc(o.off)}에서 내려요${o.last ? ` · 걸어서 ${o.last}분` : ''}</p>` : ''}${r.foot ? `<p class="sub">처음부터 걸어가도 약 ${r.foot}분이에요</p>` : ''}
-    ${o.walk ? `<div class="go">${ico('walk')}<b>${day}${hs(o.at - o.walk)}에 나가세요</b><small>걸어서 ${span(o.at - o.walk, o.at)}분</small>${est('time')}</div>` : ''}${ld ? `<p class="yd">${ico('clock', 's')}<span>${ld}</span></p>` : ''}</div>`;
+    ${!first && o.walk ? `<div class="go">${ico('walk')}${out}<small>${walk}</small>${est('time')}</div>` : ''}${ld ? `<p class="yd">${ico('clock', 's')}<span>${ld}</span></p>` : ''}</div>`;
 }
+// 답 카드의 길: 언제 나가서, 무엇을 타고, 언제 닿는지만 적어요. 나머지는 goMore로 접어 둬요
+function goShort(o, r, off) {
+  const w = r.when, day = dayOf(r), note = w ? w.next ? `${w.edge ? '막차는 이미 떠났어요' : '그때는 버스가 끝나요'}. 다음 날 첫차예요.` : w.edge ? `${esc(w.day)} ${w.straight ? '갈아타지 않는 ' : ''}${w.edge}예요.` : '' : r.tomorrow ? '오늘 버스는 끝났어요. 내일 첫차예요.' : '', head = note && `<p class="cap">${note}</p>`;
+  const said = o.no2 ? trText({ tr: o }) : talk('board', { stop: nameOf(o.id) + (o.near ? '(옆 정류장)' : ''), bus: o.no });
+  const getOff = o.off && (off || o.off !== r.B.name) ? `<p class="off">${esc(o.off)}에서 내려요</p>` : ''; // 버스 안에서 봐야 하는 말이라 접지 않아요. 가는 곳과 이름이 같으면 물었을 때만 적어요
+  return `${head}<p class="a1">${day}${o.walk ? `${hs(o.at - o.walk)}쯤 나가세요` : `${hs(o.at)}쯤 타세요`}</p><div class="ride"><p class="sr">${esc(said)}. ${say(o.get)}쯤 도착해요.${getOff ? ` ${esc(o.off)}에서 내려요.` : ''}</p><div aria-hidden="true">${o.no2
+    ? `<div class="rr">${ride(o.no, nameOf(o.id), `${hs(o.at)} 타기`, optMin(o))}</div><div class="rr nx">${ride(o.no2, nameOf(o.via), `${hs(o.at2)} 갈아타고 ${hs(o.get)}쯤 도착`)}</div>`
+    : `<div class="rr">${ride(o.no, nameOf(o.id), `${hs(o.at)} 타고 ${hs(o.get)}쯤 도착`, optMin(o))}</div>`}${getOff}</div></div>`;
+}
+const goMore = (o, r, after = []) => grp('가는 길', [o.walk && !r.A.here && ['정류장까지', `걸어서 ${span(o.at - o.walk, o.at)}분`], o.last && ['내린 뒤', `걸어서 ${o.last}분`], r.foot && ['걸어가면', `처음부터 약 ${r.foot}분`], lastTime(o, r) && ['어제', lastTime(o, r).replace(/^어제(는| 찾았을 땐) /, '')], ...after].filter(Boolean));
+// 어디서 내리는지 물으면, 가는 곳과 이름이 같아도 내릴 곳을 적어요
+const OFF_Q = /내려|내리/;
 function busMore(r) {
   const b = r.bus;
   return [`타는 곳은 ${esc(D.stops[b.id]?.[0] || b.id)}, ${DIRN[r.dir]} 길가예요`, `도착 시각은 ${!r.tomorrow && arrivalsLive(b) ? '실시간 정보' : '시간표로 계산한 추정'}이에요${r.slowMin ? `. 막혀서 ${r.slowMin}분 더 걸려요` : ''}`, b.near && r.own ? `${esc(nameOf(r.own.id))}에서 기다리면 ${say(r.own.get)}쯤 도착해요` : ''];
@@ -157,18 +170,19 @@ function tripParts(r, as) {
       strip + more([seen, s ? '돌아가는 길은 후보예요. ' + (via ? '카카오맵에서 두 길의 시간을 견줘 보세요' : '카카오맵은 다른 길을 알려 줄 수도 있어요') : '', out])];
   }
   const o = r.opts[r.sel], n = r.opts.length - 1;
-  return [seg + (o ? rideMain(o, r) : `<p class="lead2">${esc(talk('nobus'))}</p><p class="sub">바로 가거나 한 번 갈아타는 버스가 없어요.</p>`) + (location.hash === '#map' && n > 0 ? `<button type="button" class="omore" data-act="sheettoggle">다른 버스 ${n}개${ico('chevron-right', 's')}</button>` : ''),
+  return [seg + (o ? rideMain(o, r, !!seg) : `<p class="lead2">${esc(talk('nobus'))}</p><p class="sub">바로 가거나 한 번 갈아타는 버스가 없어요.</p>`) + (location.hash === '#map' && n > 0 ? `<button type="button" class="omore" data-act="sheettoggle">다른 버스 ${n}개${ico('chevron-right', 's')}</button>` : ''),
     `${optList(r)}${strip}<div class="via">${link('g', kakao(r.A, r.B, 'traffic'), '카카오맵')}${r.bus ? `<button class="btn s" data-act="tripalert">${ico('bell-ringing', 's')}출근 알림</button>` : ''}</div>${more([...(r.bus ? busMore(r) : r.tr ? ['시간표로 계산한 길이에요. 갈아탈 때 5분 넘게 여유를 뒀어요'] : []), seen, out])}`];
 }
 // 출발 칸: 처음엔 '내 정류장'. 지우면(T.none) 빈칸으로 두고 '출발할 곳'을 물어요. 말없이 내 정류장으로 돌아가지 않아요
 const fromVal = () => T.none ? '' : T.from || '내 정류장', MINE_BTN = () => `<button type="button" class="mfm" data-act="frommine" aria-label="내 정류장에서 출발">${ico('star', 's')}<span>내 정류장</span></button>`;
-const tripResult = (r, as) => `<section class="card res" aria-live="polite"><p class="sub">${esc(r.A.name)} → ${esc(r.B.name)}</p>${tripParts(r, as).join('')}</section>`;
+const tripResult = (r, as) => `<section class="card res" aria-live="polite">${T.edit ? `<p class="sub">${esc(r.A.name)} → ${esc(r.B.name)}</p>` : ''}${tripParts(r, as).join('')}</section>`;
 const LOOK = [['가는 길 찾기', '출발지와 도착지에서 가까운 정류장을 찾아요'], ['막히는 곳 보기', '지금 달리는 버스가 얼마나 느린지 봐요'], ['알려 주기', '어디서 탈지, 어디로 돌아갈지 알려 줘요']];
+// 길을 찾은 뒤에는 출발과 도착 칸을 한 줄로 접어요. '바꾸기'를 누르면(T.edit) 다시 펴지고, 다시 찾거나 다른 화면에 갔다 오면 접혀요
 const QUICK = ['전북대학교', '한옥마을', '금암광장', '전주시청'];
 pages.trip = () => {
   return `${topBar('길 찾기', '#home', `<a class="pill" href="#agent">${ico('settings', 's')}설정</a>`)}
   <div class="wrap">
-    <form class="card tripf" data-act="trip">
+    ${T.res && !T.busy && !T.edit ? `<section class="card sumr"><b>${esc(T.res.A.name)} → ${esc(T.res.B.name)}</b><button type="button" class="tag" data-act="tripedit" aria-label="출발과 도착 바꾸기">바꾸기</button></section>` : `<form class="card tripf" data-act="trip">
       <div class="ft"><label for="tf"><i class="a"></i><span class="sr">출발</span></label><input id="tf" data-act="tripin" data-k="from" value="${esc(fromVal())}" placeholder="출발할 곳" autocomplete="off" aria-label="어디서 출발하세요?">${MINE_BTN()}
       <button type="button" class="swap" data-act="tripswap" aria-label="출발과 도착 바꾸기">${ico('arrows-exchange', 's')}</button>
       <label for="tt"><i class="b"></i><span class="sr">도착</span></label><input id="tt" data-act="tripin" data-k="to" value="${esc(T.to)}" placeholder="어디까지 가세요?" autocomplete="off" aria-label="어디까지 가세요?"></div>
@@ -176,7 +190,7 @@ pages.trip = () => {
       ${T.res && !T.busy ? '' : `<div class="mt">${asSeg()}</div>`}
       ${T.err ? `<p class="warn mt" role="alert">${ico('alert-triangle', 's')}${esc(T.err)}</p>` : ''}
       <button class="btn p mt"${T.busy ? ' disabled' : ''}>길 찾기</button>
-    </form>
+    </form>`}
     ${T.busy ? `<section class="card" aria-live="polite">${thinker('브루미가 생각 중이에요')}${steps(LOOK, T.busy - 1)}</section>` : ''}
     ${T.res && !T.busy ? restyleHtml(tripResult(T.res, T.as)) + (T.res.trip ? `${mapBox(tripMap(T.res))}${T.as === 'car' ? mapLegend() : ''}` : '') : ''}
   </div>`;
@@ -191,9 +205,9 @@ async function runTrip() {
   else if (A.name === B.name) T.err = '출발과 도착이 같아요';
   else if ((A.city != null || B.city != null) && farM(A.lat, A.lng, B.lat, B.lng) < 700) T.err = `가까워서 걸어가는 편이 빨라요 (약 ${mText(farM(A.lat, A.lng, B.lat, B.lng))})`;
   if (T.err) { T.res = null; return render(true); }
-  T.busy = 1; T.pick = 1; T.res = null; NEAR = null; render(true);
+  T.busy = 1; T.pick = 1; T.edit = 0; T.res = null; NEAR = null; render(true);
   T.res = await lookTrip(A, B, n => { T.busy = n + 1; render(true); });
-  keepTrip(T.res); T.busy = 0; MV = null; sheetUp = false; mapMode = 'now'; render(true); if (location.hash === '#trip') $('.res')?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+  keepTrip(T.res); T.busy = 0; MV = null; sheetUp = false; mapMode = 'now'; render(true); if (location.hash === '#trip') $('.sumr')?.scrollIntoView({ block: 'start', behavior: 'smooth' });
 }
 // "효자광장에서 한옥마을 가는 버스"처럼 출발과 도착을 함께 말했는지
 function fromTo(q) { const m = String(q).match(/^\s*(집|.{2,14}?)에서\s*(.{2,14}?)(?:까지|으로|로|에)?\s*(?:가는|가려|가고|갈|가$|버스|어떻게|어케|몇 ?번|$)/); if (!m || /타던|내리|타는/.test(m[2]) || noHome(m[1])) return null; const A = placeOf(m[1]), B = placeOf(m[2]); return A && B && A.name !== B.name ? [A, B] : null; }
@@ -204,7 +218,7 @@ const asSeg = () => `<div class="seg seg2" role="group" aria-label="무엇으로
 // 버스 / 운전을 바꿀 때: 지도와 나머지 화면은 그대로 두고 안내 칸만 갈아 끼워요 (전에는 지도 그림까지 다시 만들어 버벅였어요)
 function asSwap() {
   const main = $('#main'), sheet = main.querySelector('.msheet'), res = main.querySelector('.res'), was = motionBefore(main), at = document.activeElement?.dataset?.act === 'tripas';
-  if (sheet) sheet.innerHTML = mapSheet(); else if (res && T.res) res.outerHTML = restyleHtml(tripResult(T.res, T.as)); else if (!main.querySelector('.tripf')) return render(true);
+  if (sheet) sheet.innerHTML = tie(mapSheet()); else if (res && T.res) res.outerHTML = tie(restyleHtml(tripResult(T.res, T.as))); else if (!main.querySelector('.tripf')) return render(true);
   main.querySelectorAll('[data-act=tripas]').forEach(b => b.setAttribute('aria-pressed', b.dataset.k === T.as));
   if (sheet) placeSheet(); else { main.querySelector('.legend')?.remove(); if (T.as === 'car') $('#rmap')?.insertAdjacentHTML('afterend', mapLegend()); }
   segSlide(main, was);
@@ -226,23 +240,23 @@ async function goTo(q) {
   if (!CITY) await cityWait(4000); if (!CITY) return null;
   const s = q.split('에서').at(-1), hit = GO_Q.test(q) || k === 'dest' ? BrumiGo.placeIn(CITY, s) : cityNames(s.replace(/[?!.~]+$/, '').trim()); return hit ? placeOf(hit.name) : null;
 }
-function goCard(A, B, r) {
-  const link = askTrip({ from: A.mine ? '' : A.name, to: B.name, as: 'bus', busy: 0, res: r, err: '' }), o = r.opts[r.sel], n = findPlace(B.name), after = n && !n.transfer && !n.guess ? [['개통하면', `길 가운데 ${n.n}번 정류장에서 내려요 (추정)`]] : [];
-  return bot(card('dest', `<p class="cap">${esc(A.name)} → ${esc(B.name)}</p>${o ? rideMain(o, r) + (after.length && !r.when ? kv(after) : '') + (r.when ? whenNote(r.when) : '') : `<p>${esc(r.when?.only ? `${r.when.only}번은 여기서 ${B.name}까지 바로 가지 않아요.` : talk('nobus'))}</p>`}`, { src: r.when ? WHEN_SRC(r.when) : `전주시 시간표로 계산한 추정 · ${clockOf(r.t)}` }), `<a href="#trip" ${link}>${ico('map', 's')}지도로 자세히</a>${A_SAY}`);
+function goCard(A, B, r, q = '') {
+  const link = askTrip({ from: A.mine ? '' : A.name, to: B.name, as: 'bus', busy: 0, res: r, err: '' }), o = r.opts[r.sel], n = findPlace(B.name), after = n && !n.transfer && !n.guess && !r.when ? [['개통하면', `길 가운데 ${n.n}번에서 내려요 (추정)`]] : [];
+  return bot(card('dest', `<p class="cap">${esc(A.name)} → ${esc(B.name)}</p>${o ? goShort(o, r, OFF_Q.test(q)) + (r.when ? whenLow(r.when) : '') : `<p>${esc(r.when?.only ? `${r.when.only}번은 여기서 ${B.name}까지 바로 가지 않아요.` : talk('nobus'))}</p>`}`, { src: r.when ? WHEN_SRC(r.when) : `전주시 시간표 (추정) · ${clockOf(r.t)}`, more: o ? goMore(o, r, after) : '', tips: o && r.when ? whenTips(r.when) : [] }), `<a href="#trip" ${link}>${ico('map', 's')}지도로 보기</a>${A_SAY}`);
 }
 // "우리 집 가려면 뭐 타?": 집은 등록한 내 정류장으로 봐요. 출발은 지금 계신 곳이에요
 const HOME_Q = /((^|[\s,.])(우리 ?|저희 ?)?집|(^|[\s,.])(내|우리|등록한) ?정류장)(에|으로|까지)? ?(가려|가는|가야|가고|가자|갈|돌아가)/;
 const noHome = t => /(^|\s)집$/.test(t.trim()) && !favOwn(); // 등록한 곳이 없으면 집이 어디인지 몰라요
 async function homeAnswer(q, when) {
-  if (!favOwn()) return bot(card('dest', `<p><b>내 정류장을 아직 등록하지 않으셔서 어디로 가실지 몰라요.</b></p><p class="cap">한 번 등록해 두시면 어디서든 가는 버스를 찾아 드려요. "시청 가는 버스"처럼 물어보셔도 돼요.</p>`), A_MAP('#mystop', '내 정류장 등록하기') + A_SAY);
+  if (!favOwn()) return bot(card('dest', `<p><b>내 정류장을 아직 등록하지 않으셔서 어디로 가실지 몰라요.</b></p>`, { tips: ['한 번 등록해 두시면 어디서든 가는 버스를 찾아 드려요.', '"시청 가는 버스"처럼 물어보셔도 돼요.'] }), A_MAP('#mystop', '내 정류장 등록하기') + A_SAY);
   if (ROAD_Q.test(q)) return null;
   const p = q.split('에서'), A = p.length > 1 ? placeOf(p[0]) : await basePlace(), B = myPlace(); if (!A || !B) return null;
   if (A.mine) return needHere(q); // 위치를 못 받았는데 집 근처라고 말하지 않아요
   if (A.name === B.name) return bot(card('dest', `<p>지금 가까운 정류장이 바로 내 정류장, <b>${esc(B.name)}</b>${(B.name.charCodeAt(B.name.length - 1) - 0xAC00) % 28 ? '이에요' : '예요'}.</p>`), A_MAP('#mystop', '정류장 보기') + A_SAY);
-  return goTrip(A, B, when);
+  return goTrip(A, B, when, q);
 }
-async function goTrip(A, B, when) { // 길을 찾아 카드로
-  const r = await lookTrip(A, B, undefined, when); return r ? goCard(A, B, hereTrip(A, r)) : null;
+async function goTrip(A, B, when, q) { // 길을 찾아 카드로
+  const r = await lookTrip(A, B, undefined, when); return r ? goCard(A, B, hereTrip(A, r), q) : null;
 }
 // 답에 나온 길은 그 답의 '지도로 보기'를 누를 때 지도에 올려요. 답을 기다리다 다른 화면에서 적은 출발·도착은 덮지 않아요
 const askTrips = [];
@@ -254,7 +268,7 @@ async function askAgent(q, when = null) { // when: 때를 정한 질문 (when.js
   if (t) return agAsk(t);
   const home = HOME_Q.test(q) && await homeAnswer(q, when); if (home) return home;
   const go = await goTo(q);
-  if (go) { const ft = fromTo(q), A = ft ? ft[0] : await basePlace(), B = ft ? ft[1] : go; if (A && A.name !== B.name) return goTrip(A, B, when); }
+  if (go) { const ft = fromTo(q), A = ft ? ft[0] : await basePlace(), B = ft ? ft[1] : go; if (A && A.name !== B.name) return goTrip(A, B, when, q); }
   const ft = !ROAD_Q.test(q) && fromTo(q);
   if (intent(q) === 'dest' && !ft) await findHere();
   if (!(ROAD_Q.test(q) || ft || (baseCity() && intent(q) === 'dest')) || intent(q) === 'report') return null; // 내 정류장이 기린대로 밖이면 '어디서 내려?'도 전주 전체에서 찾아요
@@ -262,28 +276,32 @@ async function askAgent(q, when = null) { // when: 때를 정한 질문 (when.js
   const B = ft ? ft[1] : placeOf(clean(hasFrom ? p.slice(1).join(' ') : q)), A = ft ? ft[0] : hasFrom ? placeOf(p[0]) : B && await basePlace();
   if (B && A && A.name !== B.name) {
     const got = await lookTrip(A, B, undefined, when); if (!got) return null; when = got.when;
-    const r = hereTrip(A, got), link = askTrip({ from: A.mine ? '' : A.name, to: B.name, as, busy: 0, res: r, err: '' });
-    return bot(card(when ? 'dest' : 'road', `<p class="cap">${esc(A.name)} → ${esc(B.name)}</p>${as === 'car' || ROAD_Q.test(q) ? `<p><b>${esc(roadLine(r))}.</b></p>` : ''}${as === 'car' ? (r.onRoad ? `${secStrip(r.secs)}${carShort(r)}` : '') : r.opts[r.sel] ? rideMain(r.opts[r.sel], r) : `<p>${esc(talk('nobus'))}</p>`}${r.part && !r.city ? '<p class="cap mt">기린대로 밖 길은 확인하지 못했어요.</p>' : ''}${when ? whenNote(when) : ''}`, { src: when ? WHEN_SRC(when) : `${r.city ? '전주시 시간표로 계산한 추정' : ROAD_SRC} · ${clockOf(r.t)}` }), `<a href="#trip" ${link}>${ico('map', 's')}지도로 자세히</a>${A_SAY}`);
+    const r = hereTrip(A, got), o = r.opts[r.sel], link = askTrip({ from: A.mine ? '' : A.name, to: B.name, as, busy: 0, res: r, err: '' });
+    return bot(card(when ? 'dest' : 'road', `<p class="cap">${esc(A.name)} → ${esc(B.name)}</p>${as === 'car' || ROAD_Q.test(q) ? `<p><b>${esc(roadLine(r))}.</b></p>` : ''}${as === 'car' ? (r.onRoad ? `${secStrip(r.secs)}${carShort(r)}` : '') : o ? goShort(o, r, OFF_Q.test(q)).replace('"a1"', ROAD_Q.test(q) ? '"mt"' : '"a1"') : `<p>${esc(talk('nobus'))}</p>`}${when ? whenLow(when) : ''}`, { src: when ? WHEN_SRC(when) : `${r.city ? '전주시 시간표 (추정)' : ROAD_SRC} · ${clockOf(r.t)}`, more: o && as !== 'car' ? goMore(o, r) : '', info: r.part && !r.city ? [['못 본 곳', '기린대로 밖 길']] : [], tips: when ? whenTips(when) : [] }), `<a href="#trip" ${link}>${ico('map', 's')}지도로 보기</a>${A_SAY}`);
   }
   if (when) return ROAD_Q.test(q) ? whenRoad(when) : null;
   await roadLook(); const secs = DET.sections.map((_, i) => secInfo(i));
   return bot(card('road', `<p><b>${esc(AG.roadAdvice(secs, as === 'car').text)}.</b></p>${secStrip(secs)}`, { src: ROAD_SRC }), `<a href="#trip">${ico('route', 's')}출발·도착 넣기</a>${A_SAY}`);
 }
 const carShort = r => { const ad = AG.roadAdvice(r.secs, true); return ad.sec ? `<p class="ok mt">${esc(talk('detour', { road: ad.sec.roads[0] }))} (후보)</p>` : ''; };
-// "9시까지 전북대 가야 해" 한마디로 출근 알림 켜기
+// "9시까지 전북대 가야 해" → 어떤 알림이 될지 보여 드리고, '알림 켜기'를 누르셔야 켜져요
+const agOffers = [];
 async function agAsk(t) {
-  if (t.once) return bot(card('alert', '<p><b>하루만 울리는 알림은 아직 없어요.</b></p><p class="cap">"내일 아침 8시에 시청 가는 버스"처럼 나설 때를 말씀하시면 그때 길을 찾아 드려요. 평일마다 울리는 알림은 "9시까지 전북대 가야 해"라고 말씀해 주세요.</p>'), A_SAY);
+  if (t.once) return bot(card('alert', '<p><b>하루만 울리는 알림은 아직 없어요.</b></p>', { more: grp('이렇게 말씀해 보세요', [['하루만', '"내일 아침 8시에 시청 가는 버스"'], ['평일마다', '"9시까지 전북대 가야 해"']]) }), A_SAY);
   const p = t.rest.split('에서'), A = p.length > 1 && !noHome(p[0]) ? placeOf(p[0]) : favOwn() && !HOME_Q.test(t.rest) ? myPlace() : await basePlace(), B = placeOf(clean(p.at(-1)) || p.at(-1)); // 날마다 울리는 알림이라 등록한 내 정류장에서 출발해요. 등록한 곳이 없을 때만 지금 계신 곳
   const no = m => bot(card('alert', `<p><b>${esc(m)}.</b></p>`), `<button data-act="agset">${ico('settings', 's')}직접 고르기</button>`);
   if (!B || !A) return no('어디로 가는지 다시 말해 주세요');
   if (!A.ids.length || !B.ids.length) return no('출근 알림은 아직 기린대로를 지나는 버스만 돼요');
+  if (agSame(A, B)) return bot(card('alert', `<p><b>타는 곳과 가는 곳이 모두 ${esc(B.name)}예요.</b></p><p class="cap">어디서 타시는지 골라 주세요.</p>`), `<button data-act="agset" data-k="${agOffers.push({ board: null, name: B.name, arrive: t.arrive }) - 1}" class="y">${ico('settings', 's')}타는 곳 고르기</button>`);
   const plan = agPlan(A, B, t.arrive), r = plan && agDecide(plan); if (!r?.ok) return no(talk('noway'));
-  agStart(plan);
-  return bot(card('alert', `<p><b>${esc(talk('started'))}.</b></p>${kv([['가는 길', `${esc(nameOf(plan.board))} → ${esc(plan.name)}${A.mine ? '<br><small class="sub">내 정류장에서 출발</small>' : ''}`], ['도착', `${say(AG.toMin(plan.arrive))}까지`], ['막히지 않으면', `${say(r.pick.leave)}에 ${esc(r.pick.no)}번${est('time')}`]])}`, { src: '전주시 시간표와 실시간 버스 속도로 판단해요' }), `<a href="#home">${ico('home', 's')}홈에서 보기</a><button data-act="agdemo" class="y">${ico('bell-ringing', 's')}막히는 날 미리 보기</button>${A_SAY}`);
+  const k = agOffers.push(plan) - 1;
+  return bot(card('alert', `<p><b>평일마다 이렇게 알려 드릴까요?</b></p>${kv([['가는 길', `${esc(nameOf(plan.board))} → ${esc(plan.name)}`], ['도착', `${say(AG.toMin(plan.arrive))}까지`]])}<p class="cap mt">${AG_OPEN}</p>`, { src: '전주시 시간표와 실시간 버스 속도로 판단해요', more: grp('나갈 때', [['안 막히면', `${say(r.pick.leave)}쯤 나서서 ${esc(r.pick.no)}번`], ...(A.mine ? [['출발', '내 정류장']] : [])]) }), `<button data-act="agon" data-k="${k}" class="y">${ico('bell-ringing', 's')}알림 켜기</button><button data-act="agset" data-k="${k}">${ico('settings', 's')}바꾸기</button>${A_SAY}`);
 }
 
 // ---------- 출근 알림 ----------
+const AG_OPEN = '앱을 켜 두셨을 때만 알려 드려요.'; // 꺼진 앱에서는 울리지 않아요. 켜는 자리마다 같은 말로 적어요
 let AGL = { t: 0 };
+const agSame = (A, B) => A.name === B.name || A.ids.some(id => B.ids.includes(id)) || farM(A.lat, A.lng, B.lat, B.lng) < 300; // 타는 곳과 가는 곳이 같으면 알릴 버스가 없어요
 const agPlan = (A, B, arrive) => { const b = A.ids.map(id => [id, AG.direct(D, id, B.ids).length]).sort((x, y) => y[1] - x[1])[0]; return b?.[1] ? { board: b[0], dests: B.ids, name: B.name, arrive, sent: null } : null; };
 const agDecide = (p, kmh = null) => AG.decide({ D, board: p.board, dests: p.dests, arrive: p.arrive, deps: depsFor, kmh });
 const agKey = p => p.board + '>' + p.dests.join();
@@ -293,7 +311,7 @@ async function agLook(p) { // 내리는 곳으로 오는 버스들의 실시간 
   ways.forEach(w => { const k = w.r.stops[w.j][0]; c[k] = (c[k] || 0) + 1; });
   const stop = Object.entries(c).sort((a, b) => b[1] - a[1])[0]?.[0]; if (!stop) return;
   AGL = { t: Date.now(), key };
-  const l = await lookStop(stop, 'agent'), v = l && AG.liveSpeed(ways, l); if (v && AGL.key === key) AGL = { ...AGL, ...v };
+  const l = await lookStop(stop, 'agent') || await roadStop(stop), v = l && AG.liveSpeed(ways, l); if (v && AGL.key === key) AGL = { ...AGL, ...v };
 }
 async function agTick() {
   const p = S.agent; if (!D || !p || dayType() !== 'wd') return;
@@ -308,8 +326,9 @@ function agNotify(m) {
   try { if (window.Notification?.permission === 'granted') new Notification('브루미 출근 알림', { body: m, icon: 'brumi-front.webp' }); } catch {}
 }
 function agStart(plan) { S.agent = plan; save(); try { if (window.Notification?.permission === 'default') Notification.requestPermission().catch(() => {}); } catch {} agTick(); }
+function agStop() { S.agent = null; save(); }
 function agWhy(r, L, demo) {
-  return steps([['살펴보기', demo ? `버스가 시속 ${L.kmh}km로 달린다고 가정 (예시)` : L ? `지금 버스 속도 시속 ${Math.round(L.kmh)}km (실시간 ${L.n}대)` : `아직 실시간 정보가 없어 평소 속도 시속 ${AG.rules.baseKmh}km로 봐요 (추정)`],
+  return steps([['살펴보기', demo ? `버스가 시속 ${L.kmh}km로 달린다고 가정 (예시)` : L ? `지금 버스 속도 시속 ${Math.round(L.kmh)}km (실시간 ${L.n}대)` : `아직 실시간 정보가 없어 평소처럼 다닌다고 봐요 (추정)`],
     ['판단하기', `${esc(r.pick.no)}번 ${fmt(r.pick.at)}에 타면 ${fmt(r.pick.get)} 도착${r.early > 0 ? `. 평소 타던 ${esc(r.usual.no)}번(${fmt(r.usual.at)})은 늦을 수 있어요` : ''}`],
     ['알리기', `${fmt(r.alertAt)}에 한 줄로 알려 드려요`]]);
 }
@@ -323,6 +342,7 @@ function agentCard() {
   if (!r.ok) return `<section class="card">${head('gy')}<p class="big mt">${esc(talk('noway'))}</p></section>`;
   const gone = nowMin() > r.pick.leave, hot = !gone && r.early > 0;
   return `<section class="card${hot ? ' hot' : ''}">${head(hot ? 'y' : 'g')}<p class="big mt">${esc(gone ? talk('gone', { time: say(r.pick.leave) }) : AG.message(r))}</p>
+    <p class="cap">${AG_OPEN}</p>
     <details class="why"><summary>왜 이렇게 판단했나요?</summary>${agWhy(r, L)}<p class="cap">시간표와 거리로 계산한 추정이에요 · 출처 전주시 노선정보·실시간 버스 정보 (공공데이터포털)</p></details>
     <button class="btn y mt" data-act="agdemo">막히는 날 미리 보기</button></section>`;
 }
@@ -333,17 +353,16 @@ function agDemo() {
   const v = { alert: say(r.alertAt), kmh, ubus: r.usual?.no, utime: r.usual ? say(r.usual.at) : '', arrive: say(AG.toMin(p.arrive)), bus: r.pick.no, time: say(r.pick.at), get: say(r.pick.get) };
   sheet('막히는 날엔 이렇게 말해 줄게요', `<div class="card hot"><div class="row"><span class="aic y">${ico('bell-ringing', 's')}</span><b class="sub grow">${fmt(r.alertAt)} · 나가기 ${AG.rules.noticeMin}분 전</b>${EX}</div><p class="big mt">${esc(AG.message(r))}</p></div><div class="talkb"><img src="brumi-wave.webp" alt=""><div>${[r.usual ? 'demo1' : 'demo0', 'demo2', 'demo3'].map(k => `<p>${esc(talk(k, v))}</p>`).join('')}</div></div><button class="btn p mt" data-act="closesheet">좋아요</button>`);
 }
-function agSet() {
+function agSet(p = S.agent) { // p: 미리 적어 둘 내용. 여기서는 켜지 않아요
   if (!D) return toast('버스 정보를 불러오고 있어요');
-  const p = S.agent;
   sheet('출근 알림', `<form data-act="agsave"><p class="sub">평일마다 막히는지 먼저 살펴보고 알려 드려요.</p>
-    <label class="fl" for="agf">어디서 타세요?</label><input class="field" id="agf" list="agpl" value="${esc(p ? nameOf(p.board) : '내 정류장')}" autocomplete="off">
+    <label class="fl" for="agf">어디서 타세요?</label><input class="field" id="agf" list="agpl" value="${esc(!p ? '내 정류장' : p.board ? nameOf(p.board) : '')}" autocomplete="off">
     <label class="fl" for="agd">어디로 가세요?</label><input class="field" id="agd" list="agpl" value="${esc(p?.name || '전북대학교')}" autocomplete="off">
     <datalist id="agpl">${['내 정류장', ...new Set(D.axis.map(a => nameOf(a[4])))].map(n => `<option value="${esc(n)}">`).join('')}</datalist>
     <label class="fl" for="aga">몇 시까지 도착해야 해요?</label><input class="field" id="aga" type="time" required value="${p?.arrive || '09:00'}">
     <p role="alert" class="ferr" id="agerr"></p>
-    <button class="btn p mt">알림 켜기</button>${p ? '<button type="button" class="btn g mt" data-act="agoff">알림 끄기</button>' : ''}
-    <p class="cap mt">지금은 앱이 켜져 있을 때만 알려 드려요.</p></form>`);
+    <button class="btn p mt">알림 켜기</button>${S.agent ? '<button type="button" class="btn g mt" data-act="agoff">알림 끄기</button>' : ''}
+    <p class="cap mt">${AG_OPEN}</p></form>`);
 }
 
 // ---------- 브루미 설정 ----------
@@ -374,12 +393,14 @@ document.addEventListener('click', e => {
   if (a === 'secgo') { byeSheet(); T.as = 'car'; T.res = null; T.to = ''; T.pick = 0; mapMode = 'now'; MV = null; sheetUp = true; sheetLow = false; if (location.hash === '#map') render(true); else location.hash = '#map'; }
   if (a === 'tripas' && T.as !== t.dataset.k) { T.as = t.dataset.k; asSwap(); }
   if (a === 'tripswap' && !T.to.trim() && !(T.from || '').trim()) toast('도착지를 먼저 적어 주세요'); else if (a === 'tripswap') { const was = fromVal(); T.none = +!T.to.trim(); [T.from, T.to] = [T.to === '내 정류장' ? '' : T.to, was]; T.res = null; if (location.hash === '#map' && T.to.trim()) runTrip(); else render(true); }
+  if (a === 'tripedit') { T.edit = 1; render(true); $('#tt')?.focus(); }
   if (a === 'tripto') { T.to = t.dataset.q; if (location.hash !== '#trip') location.hash = '#trip'; setTimeout(runTrip); }
   if (a === 'mapgo') { T = { ...T, to: t.dataset.q }; sheetUp = false; runTrip(); }
-  if (a === 'tripalert') { const r = T.res, p = r && agPlan(D.stops[r.bus.id] ? { ids: [r.bus.id] } : r.A, r.B, S.agent?.arrive || '09:00'); if (p) { agStart(p); agSet(); } else if (r) toast(talk('noway')); }
-  if (a === 'agset') agSet();
+  if (a === 'tripalert') { const r = T.res, p = r && agPlan(D.stops[r.bus.id] ? { ids: [r.bus.id] } : r.A, r.B, S.agent?.arrive || '09:00'); if (p) agSet(p); else if (r) toast(talk('noway')); }
+  if (a === 'agset') agSet(agOffers[t.dataset.k]);
+  if (a === 'agon' && agOffers[t.dataset.k]) { agStart(agOffers[t.dataset.k]); chat.push(restyleHtml(bot(card('alert', `<p><b>${esc(talk('started'))}.</b></p><p class="cap">${AG_OPEN} "출근 알림 꺼 줘"라고 말씀하시면 꺼져요.</p>`), `<a href="#home">${ico('home', 's')}홈에서 보기</a><button data-act="agdemo">막히는 날 미리 보기</button><button data-act="agoff">${ico('x', 's')}알림 끄기</button>`))); if (location.hash === '#ask') render(true); }
   if (a === 'agdemo') agDemo();
-  if (a === 'agoff') { S.agent = null; save(); closeSheet(); render(true); toast('출근 알림을 껐어요'); }
+  if (a === 'agoff') { agStop(); closeSheet(); render(true); toast('출근 알림을 껐어요'); }
   if (a === 'cfg') { const v = t.dataset.v; S.cfg = { ...S.cfg, [t.dataset.k]: /^\d+$/.test(v) ? +v : v }; save(); applyCfg(); render(true); }
   if (a === 'cfgreset') { S.cfg = {}; save(); applyCfg(); render(true); toast('처음 설정으로 돌렸어요'); }
   if (a === 'tripclear') { NEAR = null; T = { ...T, from: '', to: '', none: 0, pick: 0, res: null, err: '' }; MV = null; render(true); }
@@ -394,9 +415,9 @@ document.addEventListener('submit', e => {
   const a = e.target.dataset.act;
   if (a === 'trip' || a === 'mapfind') { e.preventDefault(); if (a === 'mapfind') { const ft = fromTo(T.to); if (ft) [T.from, T.to] = [ft[0].name, ft[1].name]; document.activeElement?.blur(); } if (!T.busy) runTrip(); }
   if (a === 'agsave') {
-    e.preventDefault(); const A = placeOf($('#agf').value), B = placeOf($('#agd').value), p = A && B && agPlan(A, B, $('#aga').value);
-    if (!p) { $('#agerr').textContent = !A || !B ? '정류장을 못 찾았어요. 목록에서 골라 주세요' : '한 번에 가는 버스가 없어요. 다른 정류장을 골라 주세요'; return; }
-    agStart(p); closeSheet(); render(true); toast('출근 알림을 켰어요');
+    e.preventDefault(); const A = placeOf($('#agf').value), B = placeOf($('#agd').value), same = A && B && agSame(A, B), p = A && B && !same && agPlan(A, B, $('#aga').value);
+    if (!p) { $('#agerr').textContent = !A || !B ? '정류장을 못 찾았어요. 목록에서 골라 주세요' : same ? '타는 곳과 가는 곳이 같아요. 하나를 바꿔 주세요' : '한 번에 가는 버스가 없어요. 다른 정류장을 골라 주세요'; return; }
+    agStart(p); closeSheet(); render(true); toast('출근 알림을 켰어요. ' + AG_OPEN);
   }
 });
 // 지도를 켜 두면 막힘을 저절로 다시 확인해요. 같은 구간은 5분에 한 번만 물어요 (하루 호출 한도)
@@ -407,6 +428,7 @@ setInterval(async () => {
   else if (location.hash === '#map' && mapMode === 'now') await roadLook();
   if (RD.t !== t0 && document.activeElement?.tagName !== 'INPUT') render(true);
 }, 20000);
+addEventListener('hashchange', () => { T.edit = 0; });
 applyCfg(); setInterval(agTick, 30000); boot();
 // 켜 둔 화면의 버스 시각을 새 답이 나올 때마다(city.js의 askNext), 앱으로 돌아왔을 때 다시 받아요. 분 숫자는 1분마다 새로 그려요. 30분 넘게 안 만졌으면 그만 물어요 (city.js의 tripBus와 같은 기준)
 let drew = 0;

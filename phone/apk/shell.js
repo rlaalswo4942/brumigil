@@ -65,10 +65,15 @@
   document.addEventListener('DOMContentLoaded', function () {
     var a = document.createElement('a'), c = document.createElement('style'); a.id = 'shell-voice'; a.href = '../../web/go/';
     a.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5a3 3 0 0 1 6 0v5a3 3 0 0 1-6 0zM5 10a7 7 0 0 0 14 0M8 21h8M12 17v4"/></svg>말로 길 찾기';
-    c.textContent = '#shell-voice{display:flex;align-items:center;justify-content:center;min-height:64px;margin:0 0 14px;border-radius:20px;background:#0a5540;color:#fff;font-size:22px;font-weight:800;text-decoration:none}#shell-voice svg{width:32px;height:32px;margin-right:10px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}';
+    // 브루미와 내 정류장 카드 사이에 카드와 같은 너비로 크게 둬요. 크기는 앱과 같은 단위(--u, --z)라 글자 크기 단추를 따라가요. 카드가 풍경에서 내려오니 카드 윗줄은 흰색이어야 배경과 나뉘어요
+    c.textContent = '#shell-voice{position:relative;z-index:4;display:flex;align-items:center;justify-content:center;gap:calc(10*var(--u));min-height:calc(64*var(--u));margin:calc(-30*var(--u)) calc(16*var(--u)) calc(12*var(--u));border-radius:calc(20*var(--u));background:var(--brand);color:#fff;font-size:calc(20*var(--u)*var(--z));font-weight:700;letter-spacing:-.02em;text-decoration:none}html.large #shell-voice{font-size:calc(22*var(--u)*var(--z))}#shell-voice svg{flex:none;width:calc(30*var(--u));height:calc(30*var(--u));fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}' +
+      '#shell-voice+.next{margin-top:0}#shell-voice+.next .hd{background:#fff}#shell-voice+.ridec{margin:0 calc(16*var(--u));padding:calc(18*var(--u))}.home1{padding-bottom:calc(14*var(--u))}' +
+      // 단추만큼의 자리는 풍경에서 덜어요. 532와 551은 단추, 카드, 말풍선, 위 단추가 차지하는 높이라, 남은 높이에 맞춰 브루미가 작아지고 말풍선이 위 단추에 닿지 않아요
+      'html .home1>.hero{--hw:max(calc(150*var(--u)),min(66vw,calc(284*var(--u)),calc((100vh - var(--tab) - var(--bar,0px) - 532*var(--u))*1.37)));flex-basis:calc(var(--hw)*.73 + 209*var(--u) + var(--bar,0px))}html.large .home1>.hero{--hw:max(calc(150*var(--u)),min(62vw,calc(262*var(--u)),calc((100vh - var(--tab) - var(--bar,0px) - 551*var(--u))*1.37)))}' +
+      '.home1>.hero.hi:not(.tucked) .bub{padding-top:calc(8*var(--u));padding-bottom:calc(8*var(--u))}html.large .home1>.hero.hi:not(.tucked) .bub b{font-size:calc(17*var(--u)*var(--z))}';
     document.head.appendChild(c);
-    // 앱이 화면을 다시 그릴 때마다 첫 화면의 도착 정보 칸 맨 위에 넣어요
-    function show() { var h = location.hash.slice(1), card = (!h || h === 'home') && document.querySelector('main .card'); if (card && a.parentNode !== card) card.insertBefore(a, card.firstChild); else if (!card && a.parentNode) a.parentNode.removeChild(a); }
+    // 앱이 화면을 다시 그릴 때마다 첫 화면의 브루미 그림 바로 아래에 넣어요
+    function show() { var h = location.hash.slice(1), top = (!h || h === 'home') && document.querySelector('main .home1>.hero'); if (top && top.nextSibling !== a) top.parentNode.insertBefore(a, top.nextSibling); else if (!top && a.parentNode) a.parentNode.removeChild(a); }
     show(); addEventListener('hashchange', show); new MutationObserver(show).observe(document.body, { childList: true, subtree: true });
   });
 })();

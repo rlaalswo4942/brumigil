@@ -14,7 +14,7 @@ function ttRuns() {
     for (const r of CITY.routes) for (let k = 0; k < r[5].length - 2; k += 2) if (r[5][k] === i) out.push({ no: r[0], to: cityTo(i, r[0], r[1]), from: CITY.stops[r[5][0]][0], deps: r[4].split(' ').filter(Boolean), cut: ten(r[3]), next: r[5][k + 2], off: r[5][k + 1] });
   } else {
     if (!D) return null;
-    for (const { r, i } of routesAt[TT.id || sideOf(S.stop)] || []) if (i < r.stops.length - 1) out.push({ no: r.no, to: r.to, from: r.from, deps: r.departures, cut: ten(r.holi), next: r.stops[i + 1][0], off: r.stops[i][2] / 1000 / AG.rules.baseKmh * 60 });
+    for (const { r, i } of routesAt[TT.id || sideOf(S.stop)] || []) if (i < r.stops.length - 1) out.push({ no: r.no, to: r.to, from: r.from, deps: r.departures, cut: ten(r.holi), next: r.stops[i + 1][0], off: r.stops[i][3] });
   }
   return out;
 }

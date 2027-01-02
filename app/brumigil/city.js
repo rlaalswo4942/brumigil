@@ -115,7 +115,7 @@ function cityStop(c) { // 정류장 화면의 카드
       <div class="msh"><h2 class="h2">오는 버스</h2><button class="live" data-act="relook" aria-label="${t}, 다시 확인">${live ? t : ''}${ico('refresh', 's')}</button></div>
       ${a.length ? myRows(a) : `<p class="sub mt">${cityNone(c)}</p>`}
       ${rowFoot(a.length ? goBox(S.stop, a.find(x => x.m >= walkMin()) || a[0]) : '', i == null ? '' : timesBtn())}
-      <p class="cap">${arrivalSrc(a)}</p></div>
+      <p class="cap">${guessNote(a)}${arrivalSrc(a)}</p></div>
     ${i == null ? `<button class="btn s mt" data-act="citydrop">별표 빼기</button>` : `<button class="btn p mt" data-act="cityfrom" data-i="${i}">여기서 출발하기</button>${mate == null ? '' : `<button class="btn s mt" data-act="cityopen" data-i="${mate}">길 건너편 정류장 보기</button>`}${cityStar(i)}`}</section>`;
 }
 document.addEventListener('click', e => {

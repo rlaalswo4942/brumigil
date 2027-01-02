@@ -14,12 +14,17 @@ function laterAsk(q) {
   return NOW_GO.test(q) ? { n: 0, rest: q.replace(/(^|\s)(지금|바로|이제)(?=\s)/g, ' ').trim() } : null;
 }
 const goalOf = s => s.replace(/^(나는|내가|나|저는|제가|저)\s/, '').replace(/\s*(까지|으로|로|에)?\s*(버스|갈|가려|가야|가고|가자|가는|간다|가요|출발|나갈|나가|나서).*$/, '').trim();
-const RIDE_OFF = /^(?!.*(출근|지 ?마|말고|방법|어떻게|하면|되면|꺼[졌지진져]|됐|되었|언제|왜)).*(안내|알림|알람)(을|를|은)? ?(좀 |그만 ?)?(꺼|끄|끌|취소|그만|종료|중지)/, rideNow = () => { const r = BrumiRide.get(); return r?.P ? r : null; };
+const RIDE_OFF = /^(?!.*(지 ?마|말고|방법|어떻게|하면|되면|꺼[졌지진져]|됐|되었|언제|왜)).*(안내|알림|알람)(을|를|은)? ?((좀|다|모두|전부) |그만 ?)*(꺼|끄|끌|취소|그만|종료|중지|해제)/, rideNow = () => { const r = BrumiRide.get(); return r?.P ? r : null; };
 
 const ANYWHERE = /^(병원|시장|학교|회사|은행|마트|약속|거기|밖|밥|여행|일)(에|을|를)?$/; // 어느 곳인지 정해지지 않은 말
 const ridePicks = []; // 답에 보여 준 길들. 단추를 누르면 여기서 꺼내요
 async function rideAnswer(q) {
-  if (RIDE_OFF.test(q) && rideNow()) { rideStop(); return bot(card('ride', '<p><b>안내와 알림을 껐어요.</b></p>')); }
+  if (RIDE_OFF.test(q)) { // "출근 알림 꺼 줘"는 출근 알림만, "알림 다 꺼 줘"는 둘 다, 그냥 "알림 꺼 줘"는 지금 울리는 승차 알림부터 꺼요
+    const work = /출근|퇴근|평일|아침/.test(q), all = /(^|\s)(다|모두|전부)\s/.test(q), ride = !!rideNow() && (!work || all), ag = !!S.agent && (work || all || !rideNow());
+    if (ride) rideStop(); if (ag) agStop();
+    const left = ride && !ag && S.agent ? '<p class="cap">출근 알림은 켜져 있어요. 끄시려면 "출근 알림 꺼 줘"라고 말씀해 주세요.</p>' : !ride && ag && rideNow() ? '<p class="cap">지금 타실 버스의 알림은 켜져 있어요.</p>' : '';
+    return bot(card(ride ? 'ride' : 'alert', `<p><b>${ride && ag ? '승차 알림과 출근 알림을 모두 껐어요' : ride ? '안내와 알림을 껐어요' : ag ? '출근 알림을 껐어요' : work ? '출근 알림은 켜져 있지 않아요' : '지금 켜 둔 알림이 없어요'}.</b></p>${left}`), ag ? `<button data-act="agset">${ico('settings', 's')}다시 정하기</button>` : A_SAY);
+  }
   const t = D && !AG.parseArrive(q) && laterAsk(q); if (!t) return null;
   if (t.n > 180) return bot(card('ride', '<p><b>세 시간 안에 떠나실 때만 알려 드릴 수 있어요.</b></p><p class="cap">떠나기 전에 다시 말씀해 주세요.</p>'), A_SAY);
   if (!CITY) await cityWait(6000); if (!CITY) return bot(card('ride', '<p><b>버스 정보를 못 받았어요.</b></p><p class="cap">인터넷을 확인하고 다시 말씀해 주세요.</p>'), A_SAY);
@@ -86,14 +91,14 @@ function rideCard() {
 let rideWas = '';
 function ridePaint() {
   const now = rideCard(); if (now === rideWas) return; const had = document.querySelector('main .ridec'), home = ['', '#home', '#alerts'].includes(location.hash); rideWas = now;
-  if (had && now) had.outerHTML = now; else if (home) render(true); // 켜지거나 꺼질 때만 화면을 다시 그려요
+  if (had && now) had.outerHTML = tie(now); else if (home) render(true); // 켜지거나 꺼질 때만 화면을 다시 그려요
 }
 document.addEventListener('click', e => {
   const t = e.target.closest('[data-act=ridepick],[data-act=rideoff]'); if (!t) return;
   if (t.dataset.act === 'rideoff') { rideStop(); return toast('안내와 알림을 껐어요'); }
   const P = ridePicks[t.dataset.k]?.[t.dataset.i]; if (!P) return; if (Date.now() > P.legs[0].ats[0]) return toast('이 버스는 지나갔어요. 다시 물어봐 주세요');
   rideStart(P); ridePaint(); const a = P.legs[0];
-  chat.push(restyleHtml(bot(card('ride', `<p><b>${esc(a.no)}번 알림을 켰어요.</b></p>${kv([['타는 곳', `${esc(a.name)}<br><small class="sub">${esc(BrumiRide.hm(a.ats[0]))}쯤 (시간표 추정)</small>`], ['알림', '버스가 오기 5분 전과 2분 전, 내릴 정류장 바로 앞'], ['끄기', '도착하면 저절로 꺼져요']])}<p class="cap mt">${PHONE ? '화면을 꺼도 알려 드려요. 폰의 알림 창에서도 끌 수 있어요.' : '브라우저에서는 이 화면을 켜 두셔야 알려 드려요.'}</p>`), `<a href="#alerts">${ico('bell', 's')}안내 보기</a><button data-act="rideoff" class="y">${ico('x', 's')}안내 끄기</button>`)));
+  chat.push(restyleHtml(bot(card('ride', `<p><b>${esc(a.no)}번 알림을 켰어요.</b></p>${kv([['타는 곳', `${esc(a.name)}<br><small class="sub">${esc(BrumiRide.hm(a.ats[0]))}쯤 (시간표 추정)</small>`], ['알림', '오기 5분 전과 2분 전, 내리기 바로 전']])}${PHONE ? '' : '<p class="cap mt">브라우저에서는 이 화면을 켜 두셔야 알려 드려요.</p>'}`, { more: grp('끄는 법', [['저절로', '도착하면 꺼져요'], ...(PHONE ? [['직접', '폰의 알림 창에서도 꺼요']] : [])]), tips: PHONE ? ['화면을 꺼도 알려 드려요.'] : [] }), `<a href="#alerts">${ico('bell', 's')}안내 보기</a><button data-act="rideoff" class="y">${ico('x', 's')}안내 끄기</button>`)));
   if (location.hash === '#ask') render(true);
 });
 // 폰이 알려 주는 것: 알림을 못 켰거나(mute) 위치를 못 볼 때(noplace)
