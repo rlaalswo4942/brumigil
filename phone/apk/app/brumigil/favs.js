@@ -78,10 +78,10 @@ const nearHad = i => S.cities.find(c => c.n === CITY.stops[i][0] && farM(c.lat, 
 // 묻지 않고 담지 않아요. 가까운 곳을 보여 드리고 고르시게 해요
 function nearAsks(l, co) {
   nearCo = co; const has = x => x.c ? isFav(x.c) : !!nearHad(x.i);
-  sheet('내 주변 정류장', `<p class="sub">가까운 순서예요. 담을 정류장을 눌러 주세요.</p>${l.map(x => li2(`data-act="nearadd" data-n="${x.c || ''}" data-i="${x.i ?? ''}"`, ico('star'), esc(x.n), `약 ${mText(x.m)}${has(x) ? ' · 이미 담았어요' : ''}`, has(x) ? 'y' : 'gy')).join('')}${helloOn || !CITY ? '' : `<button class="btn s mt" data-act="nearmap">${ico('map', 's')}지도에서 보기</button>`}`);
+  sheet('내 주변 정류장', `<p class="sub">가까운 순서예요. 담을 정류장을 눌러 주세요.</p>${l.map(x => li2(`data-act="nearadd" data-n="${x.c || ''}" data-i="${x.i ?? ''}"`, ico('star'), esc(x.n), `약 ${mText(x.m)}${has(x) ? ' · 이미 담았어요' : ''}`, has(x) ? 'y' : 'gy')).join('')}${helloOn || !CITY ? '' : `<button class="btn s mt" data-act="nearsee">${ico('map', 's')}지도에서 보기</button>`}`);
 }
 document.addEventListener('click', e => {
-  const t = e.target.closest('[data-act=nearadd],[data-act=nearmap]'); if (!t) return; closeSheet(); if (t.dataset.act === 'nearmap') return nearAt(nearCo);
+  const t = e.target.closest('[data-act=nearadd],[data-act=nearsee]'); if (!t) return; closeSheet(); if (t.dataset.act === 'nearsee') return nearAt(nearCo);
   const n = +t.dataset.n, i = +t.dataset.i; if (!n) { const c = nearHad(i); if (!c) return cityToggle(i); S.cityOn = cityKey(c); save(); render(true); lookMine(); return toast(`${cityName(i)} 정류장은 이미 담았어요`); }
   const had = isFav(n); if (!favAdd(n)) return; render(true); toast(`${favLabel(n)} 정류장${had ? '은 이미 담았어요' : `을 내 정류장에 담았어요 (${favCount()}/${FAV_MAX})`}`); if (location.hash === '#mystop') lookArrivals(S.stop);
 });
