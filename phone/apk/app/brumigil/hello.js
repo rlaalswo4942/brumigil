@@ -14,8 +14,7 @@ HELLO.forEach(([art, h, p, next], i) => {
     <h1>${h}</h1><p class="hel-p">${p}</p>${i ? '' : sizeBtn()}
     <div class="hel-a">${art || `<div class="hel-c" role="group" aria-label="글자 크기">${SIZES.slice(1).map(([v, t], x) => `<button data-act="setsize" data-v="${v}" aria-pressed="${sizeShown() === v}"><b style="font-size:calc(${[22, 28, 34][x]}*var(--u))">가</b><span>${t}</span></button>`).join('')}</div>
       <a class="card row hel-f" href="#stops"><span class="ii y${favOwn() ? ' on' : ''}">${ico('star')}</span><span class="grow"><b>${favOwn() ? '내 정류장' : '내 정류장 고르기'}</b><br><small>${!favOwn() ? '자주 타는 곳에 별표를 눌러 주세요' : [...S.cities.map(c => nameParts(c.n)[0]), ...(S.own ? S.favs.map(n => nameParts(stopBy(n).near)[0]) : [])].slice(0, 2).join(', ')}${favCount() > 2 ? ` 외 ${favCount() - 2}곳` : ''}${favOwn() ? ' · 눌러서 바꾸기' : ''}</small></span>${ico('chevron-right')}</a>${nearBtn()}`}</div>
-    ${next ? `<a class="btn p" href="${helloHash(i + 1)}">${next}</a>` : S.user ? '<button class="btn p" data-act="helloend" data-to="#home">다 봤어요</button>' : '<button class="btn p" data-act="helloend" data-to="#login">로그인·가입하고 시작</button><button class="btn g mt" data-act="helloend" data-to="#home">가입 없이 둘러보기</button>'}
-    ${i || S.user ? '' : '<button class="hel-l" data-act="helloend" data-to="#login">이미 가입했어요</button>'}
+    ${next ? `<a class="btn p" href="${helloHash(i + 1)}">${next}</a>` : '<button class="btn p" data-act="helloend" data-to="#home">전주버스ON 시작하기</button>'}
   </div>`);
   TABS[k] = '#home'; TITLES[k] = '처음 안내';
 });

@@ -14,8 +14,10 @@ const HELD = new Set(['ewT', 'ewL', 'nsL', 'ewR']);
 const Signal = {
   t: 0, off: { N: 0, S: 41, M: 0 },
   phase(node) { let u = (((this.t + this.off[node]) % CYCLE) + CYCLE) % CYCLE; for (let i = 0; i < PHASES.length; i++) { const L = PHASES[i].g + YEL + RED; if (u < L) return { i, u, L }; u -= L; } return { i: 0, u: 0, L: 22 }; },
-  // 색과 남은 시간
-  get(node, mv) {
+  // 색과 남은 시간. 한 화면 안에서 같은 신호를 여러 번 물어도 한 번만 계산한다
+  memo: new Map(), mt: -1,
+  get(node, mv) { if (this.mt !== this.t) { this.mt = this.t; this.memo.clear(); } const k = node + mv; let s = this.memo.get(k); if (!s) this.memo.set(k, s = this.ask(node, mv)); return s; },
+  ask(node, mv) {
     if (node === 'M') { const p = this.get('N', 'pedNS'); if (mv === 'pedNS') return p; const q = this.phase('N'); const left = this.until('N', 'pedNS'); if (q.i === 3) return { c: 'r', left: q.L - q.u }; return left <= YEL + RED ? { c: left > RED ? 'y' : 'r', left } : { c: 'g', left: left - YEL - RED }; }
     const { i, u } = this.phase(node), P = PHASES[i];
     if (P.mv.includes(mv)) { const g = mv === 'pedNS' || mv === 'pedEW' ? P.g - 1 : P.g; if (u < g) return { c: 'g', left: g - u }; if (u < P.g + YEL && mv[0] !== 'p') return { c: 'y', left: P.g + YEL - u }; }
@@ -23,7 +25,7 @@ const Signal = {
   },
   until(node, mv) { const { i, u, L } = this.phase(node); let s = L - u; for (let k = 1; k <= PHASES.length; k++) { const P = PHASES[(i + k) % PHASES.length]; if (P.mv.includes(mv)) return s; s += P.g + YEL + RED; } return s; },
   // 원하는 신호가 sec 초 뒤 켜지도록 시각을 맞춘다 (체험 시작 때만)
-  align(node, mv, sec) { let s = 0; for (const P of PHASES) { if (P.mv.includes(mv)) break; s += P.g + YEL + RED; } this.off[node] = s - sec - this.t; },
+  align(node, mv, sec) { let s = 0; for (const P of PHASES) { if (P.mv.includes(mv)) break; s += P.g + YEL + RED; } this.off[node] = s - sec - this.t; this.mt = -1; },
 };
 
 /* ---------- 달리기 ---------- */
@@ -37,8 +39,8 @@ const Flow = {
     const now = new Map(), sig = q => { const k = q.key || (q.key = q.node + q.mv); let s = now.get(k); if (!s) now.set(k, s = held[q.node] && HELD.has(q.mv) ? { c: 'r' } : Signal.get(q.node, q.mv)); return s; }; // 같은 신호는 한 번만 묻는다
     for (const L of lanes) {
       const V = L.veh, len = L.path.len; if (!L.on) continue;
-      const ob = !obstacles.length ? none : obstacles.map(o => { if (!L.bb) { L.bb = [1e9, 1e9, -1e9, -1e9]; for (let s = 0; s <= len; s += 2) { const q = L.path.at(s); L.bb = [Math.min(L.bb[0], q.x), Math.min(L.bb[1], q.z), Math.max(L.bb[2], q.x), Math.max(L.bb[3], q.z)]; } } const m = o.w + o.back; if (o.x < L.bb[0] - m || o.x > L.bb[2] + m || o.z < L.bb[1] - m || o.z > L.bb[3] + m) return null; // 차의 앞, 가운데, 뒤를 모두 보고 가장 먼저 닿는 곳에서 멈춘다
-        let s = 1e9; for (let k = 0, n = o.back ? Math.ceil(o.back / 2.5) : 0; k <= n; k++) { const t = n ? o.back * k / n : 0, q = L.path.near(o.x - (o.dx || 0) * t, o.z - (o.dz || 0) * t); if (q.d < o.w && q.s < s) s = q.s; } return s < 1e9 ? { s, v: o.v || 0 } : null; }).filter(Boolean);
+      const ob = !obstacles.length ? none : obstacles.map(o => { if (!L.bb) { L.bb = [1e9, 1e9, -1e9, -1e9]; for (let s = 0; s <= len; s += 2) { const q = L.path.at(s); L.bb = [Math.min(L.bb[0], q.x), Math.min(L.bb[1], q.z), Math.max(L.bb[2], q.x), Math.max(L.bb[3], q.z)]; } } const m = o.w + o.back; if (o.x < L.bb[0] - m || o.x > L.bb[2] + m || o.z < L.bb[1] - m || o.z > L.bb[3] + m) return null; // 앞을 가로질러 가는 차는 빨리 지나가도 선 차로 보고 기다린다. 차의 앞, 가운데, 뒤를 모두 보고 가장 먼저 닿는 곳에서 멈춘다
+        let s = 1e9; for (let k = 0, n = o.back ? Math.ceil(o.back / 2.5) : 0; k <= n; k++) { const t = n ? o.back * k / n : 0, q = L.path.near(o.x - (o.dx || 0) * t, o.z - (o.dz || 0) * t); if (q.d < o.w && q.s < s) s = q.s; } if (s === 1e9) return null; if (!o.v || o.dx === undefined) return { s, v: o.v || 0 }; const a = L.path.at(s - 1), b = L.path.at(s + 1), l = Math.sqrt((b.x - a.x) ** 2 + (b.z - a.z) ** 2) || 1; return { s, v: o.v * Math.max(0, (o.dx * (b.x - a.x) + o.dz * (b.z - a.z)) / l) }; }).filter(Boolean);
       const st = L.stops, S = st.map(sig), M = st.length;
       for (let i = 0; i < V.length; i++) {
         const v = V[i]; let vt = L.v0 * (v.bus ? 1 : .92 + .16 * ((v.i || 0) % 7) / 7);
@@ -58,5 +60,5 @@ const Flow = {
     }
   },
   // 처음 2분: 체험을 열기 전에 차들이 자연스럽게 퍼지고 신호 앞에 서게 한다
-  warm(j) { Signal.t = j.t; Signal.off = j.off; for (let i = 0; i < 400; i++) { Signal.t += .3; this.step(j.lanes, none, .3); } return { t: Signal.t, lanes: j.lanes.map(({ veh }) => ({ veh })) }; },
+  warm(j) { Signal.t = j.t; Signal.off = j.off; Signal.mt = -1; for (let i = 0; i < 400; i++) { Signal.t += .3; this.step(j.lanes, none, .3); } return { t: Signal.t, lanes: j.lanes.map(({ veh }) => ({ veh })) }; },
 };

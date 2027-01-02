@@ -114,7 +114,7 @@ function markInfo(key) {
   if (s.stop) return centralSheet(s.stop);
   if (s.city != null) return citySheet(s.city);
   if (s.cross) return crossSheet(s.cross);
-  if (s.bus.length === 1) return busSheet(s.bus[0].std, s.bus[0]);
+  if (s.bus.length === 1) return stdSheet(s.bus[0].std, s.bus[0]);
   sheet(`버스 ${s.bus.length}대`, `<section class="list mbl">${[...s.bus].sort((a, b) => a.m - b.m).map(b => `<button class="li" data-act="mbus" data-std="${b.std}" data-dir="${b.dir}" data-id="${b.id}"><span class="rb">${esc(b.no)}</span><span class="grow"><b>${esc(nameOf(b.id))} 근처</b><small>${DIRN[b.dir]}</small></span><span class="chev">${ico('chevron-right')}</span></button>`).join('')}</section><p class="cap mt">버스 위치는 도착 정보로 짐작한 추정이에요</p>`);
 }
 function centralSheet(n) {
@@ -132,5 +132,5 @@ document.addEventListener('click', e => {
   const t = e.target.closest('[data-act]'), a = t?.dataset.act;
   if (a === 'mpick') markPick(t.dataset.k);
   if (a === 'mtip') markInfo(mapSel);
-  if (a === 'mbus') busSheet(t.dataset.std, { id: t.dataset.id, dir: t.dataset.dir });
+  if (a === 'mbus') stdSheet(t.dataset.std, { id: t.dataset.id, dir: t.dataset.dir });
 });

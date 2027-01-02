@@ -14,18 +14,18 @@
   "origin": "원문 보기",
   "go": "관련 화면 보기",
   "photo": "기린대로 정류장 (BRT 측에서 받은 사진)",
-  "photoNote": "자료 사진",
+  "photoNote": "자료 사진, 크기를 줄였어요",
   "drawNote": "이해를 돕는 그림. 크기와 모양은 실제와 다름",
   "mapNote": "지도: © OpenStreetMap 기여자. 길 위치는 추정.",
   "vs": ["지금", "개통 뒤"],
   "photos": {
     "news-bus57": {"at": "22% 50%", "by": "Hyolee2", "lic": "CC BY-SA 4.0", "licUrl": "https://creativecommons.org/licenses/by-sa/4.0/", "page": "https://commons.wikimedia.org/wiki/File:Jeonju_Bus_1500.JPG"},
     "news-city": {"at": "62% 50%", "by": "Bernard Gagnon", "lic": "CC0", "licUrl": "https://creativecommons.org/publicdomain/zero/1.0/", "page": "https://commons.wikimedia.org/wiki/File:Jeonju_Hanok_Maeul_02.jpg"},
-    "news-bus165": {"at": "14% 50%", "by": "IMKSv", "lic": "CC BY-SA 4.0", "licUrl": "https://creativecommons.org/licenses/by-sa/4.0/", "page": "https://commons.wikimedia.org/wiki/File:Jeonju_Bus_Route_165.jpg"},
+    "news-bus165": {"at": "14% 50%", "note": "광고 속 얼굴은 흐리게 했어요", "by": "Minseong Kim", "lic": "CC BY-SA 4.0", "licUrl": "https://creativecommons.org/licenses/by-sa/4.0/", "page": "https://commons.wikimedia.org/wiki/File:Jeonju_Bus_Route_165.jpg"},
     "news-bus51": {"at": "70% 50%", "by": "Mintz0223", "lic": "CC BY-SA 3.0", "licUrl": "https://creativecommons.org/licenses/by-sa/3.0/", "page": "https://commons.wikimedia.org/wiki/File:Jeonju_City_Bus-circular.jpg"},
     "news-hanok": {"at": "50% 50%", "by": "Mobius6", "lic": "CC BY-SA 4.0", "licUrl": "https://creativecommons.org/licenses/by-sa/4.0/", "page": "https://commons.wikimedia.org/wiki/File:Jeonju_Hanok_Village_20230408_007.jpg"},
     "news-jbnu": {"at": "50% 50%", "by": "Mobius6", "lic": "CC BY-SA 4.0", "licUrl": "https://creativecommons.org/licenses/by-sa/4.0/", "page": "https://commons.wikimedia.org/wiki/File:Jeonbuk_national_university_20230408_005.jpg"},
-    "news-bus1000": {"at": "50% 50%", "by": "IMKSv", "lic": "CC BY-SA 4.0", "licUrl": "https://creativecommons.org/licenses/by-sa/4.0/", "page": "https://commons.wikimedia.org/wiki/File:Jeonju_Bus_Route_1000.jpg"}
+    "news-bus1000": {"at": "50% 50%", "by": "Minseong Kim", "lic": "CC BY-SA 4.0", "licUrl": "https://creativecommons.org/licenses/by-sa/4.0/", "page": "https://commons.wikimedia.org/wiki/File:Jeonju_Bus_Route_1000.jpg"}
   },
   "list": [
     {

@@ -28,8 +28,8 @@ function roadside(n) {
   return [1, -1].map(s => D.axis.filter(a => (dirOf[a[4]] || 0) * s > 0 && Math.abs(a[0] - c.axis) <= 400)
     .sort((a, b) => Math.abs(a[0] - c.axis) - Math.abs(b[0] - c.axis))[0]?.[4]).filter(Boolean);
 }
-// 한 정류장을 지나는 버스들의 시각(분). day를 안 주면 오늘
-const passes = (id, day) => (routesAt[id] || []).flatMap(({ r, i }) => i === r.stops.length - 1 ? [] : depsFor(r, day).map(d => ({ r, m: AG.toMin(d) + r.stops[i][2] / 1000 / AG.rules.baseKmh * 60 })));
+// 한 정류장을 지나는 버스들의 시각(분). out은 첫 정류장을 떠나는 시각. day를 안 주면 오늘
+const passes = (id, day) => (routesAt[id] || []).flatMap(({ r, i }) => i === r.stops.length - 1 ? [] : depsFor(r, day).map(d => ({ r, out: AG.toMin(d), m: AG.toMin(d) + r.stops[i][2] / 1000 / AG.rules.baseKmh * 60 })));
 
 // ---------- 실시간 도착 ----------
 const LV = {}; // 정류장별 마지막 응답 { t, list }
@@ -46,7 +46,7 @@ async function lookArrivals(n) { // 받은 지 50초가 지났으면 다시 물�
   await Promise.all(old.map(id => liveAsk[id] ??= (async () => { const list = await lookStop(id) || await roadStop(id); if (list || !LV[id]?.list) LV[id] = { t: +list?.at || Date.now(), list }; /* 보통 배열의 at은 함수라 숫자일 때만 써요 */ })().finally(() => { delete liveAsk[id]; }))); // 폰 앱과 공개 사이트는 /api가 없어서 슈퍼베이스로 받아요
   plan();
   while (Date.now() - favMove < 250) await new Promise(r => setTimeout(r, 120)); // 정류장을 미는 중이면 끝난 뒤에 그려요
-  if (location.hash !== '#report') render(true); // 제보 글을 쓰는 중에 다시 그리면 쓰던 글이 지워져요
+  if (!/^#(report|bug)$/.test(location.hash)) render(true); // 제보나 오류를 쓰는 중에 다시 그리면 쓰던 글이 지워져요
 }
 // 저상버스만 볼 때: 저상인 차와, 저상인지 아직 모르지만 저상버스가 다니는 노선을 남겨요. 모르는 차는 화면에 '저상 확인 안 됨'으로 적어요
 const lowOk = x => x.low || (x.low == null && hasLow(x.r));
@@ -60,9 +60,9 @@ function arrivals(n, only, low = S.low, no = '', most = 3) {
   const out = [], now = nowMin();
   for (const id of roadside(n).filter(id => !only || id === only)) {
     const l = LV[id], ago = l ? (Date.now() - l.t) / 1000 : 1e9, has = new Set();
-    if (l?.list && ago < 180) for (const x of l.list) { const s = x.sec - ago; if (s < 0) continue; has.add(x.std); out.push({ r: x.no, d: (D.routes[x.std]?.to || x.to) + ' 방향', low: x.low, m: Math.floor(s / 60), stops: x.stops, live: true, by: x.by, id }); }
-    const best = {};
-    for (const { r, m } of passes(id)) if (m >= now && !has.has(r.std) && !(best[r.no + r.to]?.m <= m)) best[r.no + r.to] = { r: r.no, d: r.to + ' 방향', low: null, m: Math.floor(m - now), live: false, id };
+    const real = l?.list && ago < 180; if (real) for (const x of l.list) { const s = x.sec - ago; if (s < 0) continue; has.add(x.std); out.push({ r: x.no, d: (D.routes[x.std]?.to || x.to) + ' 방향', low: x.low, m: Math.floor(s / 60), stops: x.stops, live: true, by: x.by, id }); }
+    const best = {}; // 실시간을 받았는데 거기 없는 버스: 이미 떠났어야 하면 오지 않는 버스일 수 있어 빼고, 아직 첫 정류장을 떠나기 전인 것만 시간표로 채워요 (웹의 mix와 같은 규칙)
+    for (const { r, m, out: go } of passes(id)) if (m >= now && !(real && go < now) && !has.has(r.std) && !(best[r.no + r.to]?.m <= m)) best[r.no + r.to] = { r: r.no, d: r.to + ' 방향', low: null, m: Math.floor(m - now), live: false, id };
     out.push(...Object.values(best));
   }
   out.sort((a, b) => a.m - b.m || b.live - a.live);

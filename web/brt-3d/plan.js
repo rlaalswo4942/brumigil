@@ -176,11 +176,11 @@ class Path {
     for (let i = 1; i < pts.length; i++) { const [ax, az] = pts[i - 1], [bx, bz] = pts[i], L = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.round(L / 4)); for (let k = 1; k <= n; k++) { this.p.push([ax + (bx - ax) * k / n, az + (bz - az) * k / n]); this.d.push(this.d[this.d.length - 1] + L / n); } }
     this.len = this.d[this.d.length - 1];
   }
-  at(s, k) { // k: 지난번에 찾은 칸. 차는 조금씩만 움직이니 거의 늘 그 자리나 바로 다음 칸이다
+  at(s, k, o = {}) { // o: 답을 담을 그릇. 화면마다 수백 번 부르는 곳에서는 같은 그릇을 다시 써서 메모리를 아낀다. k: 지난번에 찾은 칸. 차는 조금씩만 움직이니 거의 늘 그 자리나 바로 다음 칸이다
     const d = this.d, p = this.p; let lo = 0, hi = d.length - 1; if (s <= 0) hi = 1; else if (s >= this.len) lo = hi - 1; else if (k >= 0 && k < hi && d[k] <= s && (d[k + 1] > s || k + 2 <= hi && d[k + 2] > s)) hi = (lo = d[k + 1] > s ? k : k + 1) + 1; else while (hi - lo > 1) { const m = (lo + hi) >> 1; d[m] <= s ? lo = m : hi = m; }
-    const t = (s - d[lo]) / (d[hi] - d[lo] || 1), a = p[lo], b = p[hi]; return { x: a[0] + (b[0] - a[0]) * t, z: a[1] + (b[1] - a[1]) * t, k: lo };
+    const t = (s - d[lo]) / (d[hi] - d[lo] || 1), a = p[lo], b = p[hi]; o.x = a[0] + (b[0] - a[0]) * t; o.z = a[1] + (b[1] - a[1]) * t; o.k = lo; return o;
   }
-  near(x, z) { let k = 0, m = 1e9; this.p.forEach((q, i) => { const e = (q[0] - x) ** 2 + (q[1] - z) ** 2; if (e < m) { m = e; k = i; } }); return { s: this.d[k], d: Math.sqrt(m) }; }
+  near(x, z) { const p = this.p; let k = 0, m = 1e9; for (let i = 0; i < p.length; i++) { const q = p[i], X = q[0] - x, Z = q[1] - z, e = X * X + Z * Z; if (e < m) { m = e; k = i; } } return { s: this.d[k], d: Math.sqrt(m) }; }
 }
 const arcPts = (cx, cz, r, a0, a1, n = 12) => Array.from({ length: n + 1 }, (_, i) => { const a = a0 + (a1 - a0) * i / n; return [cx + r * Math.cos(a), cz + r * Math.sin(a)]; });
 // 버스 길: 정류장에서는 승강장 턱에 바짝 붙는다

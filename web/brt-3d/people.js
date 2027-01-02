@@ -34,12 +34,12 @@ void person(inout vec3 p,inout vec3 n){vec4 a=pose(0.),b=pose(1.);mat4 m=rig(b.x
     ghost(mat, { cast: 1, dep }); return this.s = { mat, dep };
   },
   init(scene) {
-    const add = o => this.list.push({ t: rnd(9), sp: rnd(1.1, 1.45), ry: rnd(6.28), amp: 0, h: rnd(.94, 1.02), ...o });
+    const add = o => this.list.push(Object.assign({ t: rnd(9), sp: rnd(1.1, 1.45), ry: rnd(6.28), amp: .01, h: rnd(.94, 1.02), x: o.a ? o.a[0] : 0, z: o.a ? o.a[1] : 0, n: '', mv: '', a: null, b: null, p: .5, st: '', bay: 0, sit: 0, stroll: 0, rider: 0, seat: null, drive: 0, chair: 0, gone: false, go: null, put: 0, L: 0, dir: 0, at: 0, to: .5, wait: 0, k: 0, id: 0, base: 0, phone: 0, ph: .5 }, o)); // 사람마다 가진 칸을 똑같이 맞춰 둔다
     for (const n of ['N', 'S']) for (const q of [-1, 1]) for (const s of [-1, 1]) {
       if (!(n === 'N' && q > 0 && s > 0)) for (let i = 0; i < 4; i++) add({ n, mv: 'pedNS', a: [s * (21.4 + rnd(1.5)), NODES[n] + q * rnd(17, 21.5)], b: [s * rnd(4.4, 6.2), NODES[n] + q * rnd(17, 21.5)], p: i % 2 });
       for (let i = 0; i < 3; i++) add({ n, mv: 'pedEW', a: [s * rnd(22.5, 27.5), NODES[n] - 15 - rnd(1.5)], b: [s * rnd(22.5, 27.5), NODES[n] + 15 + rnd(1.5)], p: i % 2 });
     }
-    for (const st of STATIONS) { st.fronts.forEach((f, i) => { for (let k = 0; k < (i ? 1 : 3); k++) add({ x: st.side * rnd(4.55, 5.5), z: f - st.dir * (2.7 + k * .95), ry: (st.side > 0 ? -1.57 : 1.57) + rnd(-.45, .45), st: st.id, bay: i }); }); for (const [i, z] of st.benches.entries()) for (const q of i % 2 ? [-.42] : [.42, -.45]) add({ x: st.side * 6.28, z: z + q, ry: st.side > 0 ? -1.57 : 1.57, sit: 1 }); }
+    for (const st of STATIONS) { st.fronts.forEach((f, i) => { for (let k = 0; k < (i ? 1 : 3); k++) add({ x: st.side * rnd(st.id === 'gs' && !i ? 5.05 : 4.55, 5.5), z: f - st.dir * (st.id === 'un' ? 1.9 + k * .7 : 2.7 + k * .95), ry: (st.side > 0 ? -1.57 : 1.57) + rnd(-.45, .45), st: st.id, bay: i }); }); for (const [i, z] of st.benches.entries()) for (const q of i % 2 ? [-.42] : [.42, -.45]) add({ x: st.side * 6.28, z: z + q, ry: st.side > 0 ? -1.57 : 1.57, sit: 1 }); }
     for (const s of [-1, 1]) for (const [a, b] of [[-600, -330], [-270, 270], [330, 600]]) for (let i = 0; i < (b - a) / 26; i++) { const x = s * rnd(25.2, 28.2); add({ a: [x, a], b: [x + s * rnd(-.4, .2), b], p: rnd(), stroll: 1 }); }
     // 버스에 앉아 가는 사람들, 휠체어를 탄 사람, 기사
     const seats = SEATS.filter(s => s[3] !== 'seatP'); for (const i of LOW ? [0, 3, 6, 9] : [0, 1, 3, 5, 7, 10, 13, 15, 18]) if (seats[i]) { const o = {}; add(o); const q = this.list[this.list.length - 1]; q.rider = 1; q.seat = seats[i]; q.gone = true; q.x = q.z = 0; Bus.riders.push(q); }
@@ -73,23 +73,27 @@ void person(inout vec3 p,inout vec3 n){vec4 a=pose(0.),b=pose(1.);mat4 m=rig(b.x
     });
   },
   turn: -1,
+  // 줄 서 있던 사람들이 앞문으로 걸어 들어간다
+  enter(st, g) { const q = [[-1.95, -1.55], [-.75, -1.55]].map(([x, z]) => local(g, x, 0, z)); let i = 0; for (const o of this.list) if (o.st === st && o.bay === 0 && !o.go && !o.gone) o.go = { q, i: 0, w: .1 + i++ * .3, at: [o.x, o.z, o.ry] }; },
+  back() { for (const o of this.list) { o.gone = false; if (o.go) { [o.x, o.z, o.ry] = o.go.at; o.go = null; } } },
   step(dt) {
-    const C = cam.position, F = this.F, mine = G.mode === 'drive' ? G.run.kind === 'bus' ? myBus : myCar : null, V = mine && { x: mine.position.x, z: mine.position.z, w: mine === myBus ? 2.5 : 1.8, L: mine === myBus ? 11 : 4.6 }, vs = mine ? Math.sin(mine.rotation.y) : 0, vc = mine ? Math.cos(mine.rotation.y) : 1;
+    const C = cam.position, F = this.F, mine = G.mode === 'drive' ? G.run.kind === 'bus' ? myBus : myCar : null, V = mine && { x: mine.position.x, z: mine.position.z, w: mine === myBus ? 2.5 : 1.8, L: mine === myBus ? 11 : 4.6 }, vs = mine ? Math.sin(mine.rotation.y) : 0, vc = mine ? Math.cos(mine.rotation.y) : 1, beside = o => { const X = o.x - V.x, Z = o.z - V.z, lx = X * vc - Z * vs, lz = X * vs + Z * vc; return Math.abs(lx) < V.w / 2 + 1.1 && lz < .4 && lz > -V.L - .8; };
     this.list.forEach((o, i) => {
       if (o.rider) return; if (o.sit) { if (o.put) return; o.put = 1; Pose.set(o.id, 0, o.x, .75, o.z, o.ry); Pose.set(o.id, 1, o.base + this.SI, o.base + this.SI, 0, o.h); return; } let moving = false; o.t += dt;
       if (o.a) {
-        const X = o.b[0] - o.a[0], Z = o.b[1] - o.a[1], L = o.L || (o.L = Math.hypot(X, Z)); if (o.dir === undefined) { o.dir = o.p > .5 ? -1 : 1; if (!o.stroll) o.p = o.dir > 0 ? 0 : 1; }
+        const X = o.b[0] - o.a[0], Z = o.b[1] - o.a[1], L = o.L || (o.L = Math.hypot(X, Z)); if (!o.dir) { o.dir = o.p > .5 ? -1 : 1; if (!o.stroll) o.p = o.dir > 0 ? 0 : 1; }
         const end = o.dir > 0 ? o.p >= 1 : o.p <= 0; if (end) { o.dir = -o.dir; o.wait = o.stroll ? 0 : 3 + (i % 5); }
         const start = o.dir > 0 ? o.p <= 0 : o.p >= 1; if (o.wait > 0) o.wait -= dt;
-        else if (!o.stroll && V && ((X, Z) => { const lx = X * vc - Z * vs, lz = X * vs + Z * vc; return Math.abs(lx) < V.w / 2 + 1.1 && lz < .4 && lz > -V.L - .8; })(o.x - V.x, o.z - V.z)) ; // 내 차 옆에서는 멈춰 선다
-        else if (o.stroll || !start || (sig => sig.c === 'g' && sig.left > L / o.sp)(Signal.get(o.n, o.mv))) { o.p = Math.max(0, Math.min(1, o.p + o.dir * o.sp * dt / L)); moving = true; }
+        else if (!o.stroll && V && beside(o)) ; // 내 차 옆에서는 멈춰 선다
+        else if (o.stroll || !start || Signal.get(o.n, o.mv).c === 'g' && Signal.get(o.n, o.mv).left > L / o.sp) { o.p = Math.max(0, Math.min(1, o.p + o.dir * o.sp * dt / L)); moving = true; }
         o.x = o.a[0] + X * o.p; o.z = o.a[1] + Z * o.p; if (o.dir !== o.at) { o.at = o.dir; o.to = Math.atan2(X * o.dir, Z * o.dir); } let d = o.to - o.ry; if (d > Math.PI || d < -Math.PI) d = Math.atan2(Math.sin(d), Math.cos(d)); o.ry += d * Math.min(1, dt * 6);
       }
+      if (o.go && !o.gone && (o.go.w -= dt) < 0) { const q = o.go, p = q.q[q.i], dx = p.x - o.x, dz = p.z - o.z, d = Math.hypot(dx, dz), v = Math.min(d, 1.25 * dt); moving = true; o.x += dx / (d || 1) * v; o.z += dz / (d || 1) * v; const a = Math.atan2(dx, dz) - o.ry; o.ry += Math.atan2(Math.sin(a), Math.cos(a)) * Math.min(1, dt * 7); if (d < .2 && ++q.i === q.q.length) { o.gone = true; this.dirty = true; } }
       o.amp += ((moving ? 1 : 0) - o.amp) * Math.min(1, dt * 7); if (o.amp > .02) o.ph = (o.ph + dt * o.sp / 1.42) % 1;
       const u = (o.t * (o.phone ? .16 : .34)) % 1, rest = o.phone ? F[0] + F[1] + Math.floor((u < .5 ? u * 2 : 2 - u * 2) * (F[2] - 1)) : F[0] + Math.floor(u * F[1]), wk = Math.floor(o.ph * F[0]) % F[0], w = o.amp > .98 ? 0 : o.amp < .02 ? 1 : 1 - o.amp;
       Pose.set(o.id, 0, o.x, Math.abs(o.x) > 19.9 ? .15 : o.st || o.stand ? .3 : .03, o.z, o.ry); Pose.set(o.id, 1, o.base + (w === 1 ? rest : wk), o.base + rest, w === 1 ? 0 : w, o.h);
     });
     if ((this.pack -= dt) > 0 && !this.dirty && this.turn === Eye.turn) return; this.pack = .2; this.dirty = false; this.turn = Eye.turn; const R0 = LOW ? 9 : 16, R1 = LOW ? 110 : 190, R2 = 72, O = sun.target.position, sr = sun.shadow.camera.right * 1.42 + 8; // R2 보다 멀고 그림자 자리도 아니면 삼각형 160개짜리로
-    for (const s of this.sets) { const a = [], b = [], c = []; for (const o of s.l) { const dx = o.x - C.x, dz = o.z - C.z, d = Math.hypot(dx, dz, C.y - 1); if (o.gone || d < .9 || d > R1 || Eye.out(dx, dz, 10)) continue; (d < R0 ? a : d < R2 || !Eye.high && Math.hypot(o.x - O.x, o.z - O.z) < sr ? b : c).push(o.id); } s.m[0].userData.fill(a); s.m[1].userData.fill(b); s.m[2].userData.fill(c); s.m[2].castShadow = Eye.high; }
+    for (const s of this.sets) { const a = [], b = [], c = []; for (const o of s.l) { const dx = o.x - C.x, dz = o.z - C.z, y = C.y - 1, d = Math.sqrt(dx * dx + dz * dz + y * y); if (o.gone || d < .9 || d > R1 || Eye.out(dx, dz, 10)) continue; (d < R0 ? a : d < R2 || !Eye.high && Math.hypot(o.x - O.x, o.z - O.z) < sr ? b : c).push(o.id); } s.m[0].userData.fill(a); s.m[1].userData.fill(b); s.m[2].userData.fill(c); s.m[2].castShadow = Eye.high; }
   },
 };

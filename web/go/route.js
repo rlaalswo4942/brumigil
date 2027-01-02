@@ -151,7 +151,7 @@
     return Object.keys(by).map(function (q) { return by[q]; }).sort(function (a, b) { return (a.at == null ? 9999 : a.at) - (b.at == null ? 9999 : b.at); });
   }
   // 그날 이 정류장을 지나는 버스 전부 (여기서 끝나는 버스는 빼요)
-  function passes(D, id, date) { var l = []; ready(D, dayType(date)).forEach(function (r) { for (var i = 0; i < r.n - 1; i++) if (r.s[i * 2] === id) r.deps.forEach(function (d) { l.push({ no: r.no, to: r.to, at: d + r.s[i * 2 + 1] }); }); }); return l; }
+  function passes(D, id, date) { var l = []; ready(D, dayType(date)).forEach(function (r) { for (var i = 0; i < r.n - 1; i++) if (r.s[i * 2] === id) r.deps.forEach(function (d) { l.push({ i: r.id, no: r.no, to: r.to, at: d + r.s[i * 2 + 1] }); }); }); return l; }
   // on 정류장에서 ends로 한 번에 가는 노선들. ride는 타고 있는 시간, last는 내려서 걷는 시간(분)
   function rides(D, on, ends, date) {
     var endAt = {}, l = []; ends.forEach(function (e) { endAt[e.id] = e.walk; });

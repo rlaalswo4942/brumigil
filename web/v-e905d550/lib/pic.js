@@ -4,7 +4,7 @@ import { C } from './store.js';
 import { hasPhoto } from './stopcard.js';
 const ART = { stop: 'still-stop', read: 'still-read', hello: 'brumi-wave', walk: 'brumi-smile' };
 const out = (url, text) => /^https:\/\//.test(url) ? `<a href="${esc(url)}" target="_blank" rel="noopener">${esc(text)}<span class="sr">(새 창)</span></a>` : esc(text);
-export const free = (n, i, cap = false) => { const k = n.photo || (!hasPhoto(n.img) && n.spare), p = C.notices.photos?.[k]; return p && `<figure class="pic"><img src="img/${esc(k)}.webp" alt="" style="object-position:${esc(p.at)}" ${i ? 'loading="lazy"' : ''}>${cap ? `<figcaption>${T('notices.photoNote')} · ${out(p.page, p.by)} · ${out(p.licUrl, p.lic)}</figcaption>` : ''}</figure>`; };
+export const free = (n, i, cap = false) => { const k = n.photo || (!hasPhoto(n.img) && n.spare), p = C.notices.photos?.[k]; return p && `<figure class="pic"><img src="img/${esc(k)}.webp" alt="" style="object-position:${esc(p.at)}" ${i ? 'loading="lazy"' : ''}>${cap ? `<figcaption>${T('notices.photoNote')}${p.note ? ' · ' + esc(p.note) : ''} · ${out(p.page, p.by)} · ${out(p.licUrl, p.lic)}</figcaption>` : ''}</figure>`; };
 export const pic = (n, i, cap = false) => { const f = free(n, i, cap); if (f) return f; const ph = hasPhoto(n.img); return `<figure class="pic ${ph ? '' : 'art k-' + esc(n.art)}"><img src="${ph ? `../app/photos/stops/${esc(n.img)}.jpg` : `img/${ART[n.art] || ART.hello}.webp`}" alt="" ${i ? 'loading="lazy"' : ''}>${ph && cap ? `<figcaption>${T('notices.photo')}</figcaption>` : ''}</figure>`; };
 export const day = d => String(d).replaceAll('-', '.');
 // 고정 표시, 분류, 날짜는 늘 이 순서로 나란히

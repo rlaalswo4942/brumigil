@@ -15,6 +15,24 @@ table{width:100%;border-collapse:collapse}th,td{padding:calc(14*var(--u)) calc(2
 .rd-bar{display:block;height:calc(6*var(--u));border-radius:calc(6*var(--u));background:#DCE2E6;overflow:hidden}.rd-bar::before{content:'';display:block;height:100%;border-radius:inherit;background:var(--brand);transform:translateX(-101%)}.rd-s .full .rd-bar::before{transform:none}.rd-s .run .rd-bar::before{animation:rd-fill var(--t) linear both}@keyframes rd-fill{to{transform:none}}.rd-s .on .rd-bar{background:rgba(255,255,255,.28)}.rd-s .on .rd-bar::before{background:#fff}
 .rd-b{display:flex;flex-wrap:wrap;align-items:center;gap:calc(8*var(--u));margin-top:calc(20*var(--u))}.rd-n{margin:0 0 0 auto;color:var(--sub);font-size:.875rem}
 @media(min-width:861px){.try{position:relative}.try .seg{position:absolute;z-index:1;margin:calc(16*var(--u));background:#fff;box-shadow:0 calc(2*var(--u)) calc(14*var(--u)) rgba(20,40,32,.16)}.try .rd{margin-top:0}.rd-v>*{aspect-ratio:1.94;object-fit:cover}}
+/* 컴퓨터: 그림은 왼쪽, 단계는 오른쪽에 위에서 아래로. 너비는 다른 칸과 같고, 그림을 화면 높이에 맞춰 세로로 키워 제목부터 단추까지 한 화면에 담아요
+   --rest는 그림을 뺀 나머지 높이(머리글 77, 칸 위아래 32, 제목과 설명, 카드 안쪽 50, 단추 줄 60)라서, 이 안의 간격을 바꾸면 같이 고쳐요
+   영상(16:9)은 칸을 채우고 남는 옆을 잘라요. --ox는 왼쪽에서 자르는 몫이고, 이름표(.rd-ms)도 영상과 같은 크기의 칸에 놓아 제자리에 있어요 */
+@media(min-width:1000px){
+#b-tryride{--st:20rem;--rest:calc(247*var(--u) + 3.625rem);display:flex;flex-direction:column;justify-content:center;min-height:min(100svh - calc(77*var(--u)),calc(900*var(--u)));padding:calc(16*var(--u)) 0}
+.try{display:grid;grid-template-columns:minmax(0,1fr) var(--st);grid-template-rows:auto minmax(calc(48*var(--u)),1fr);gap:calc(12*var(--u)) calc(20*var(--u))}
+.try .seg{left:calc(24*var(--u));top:calc(24*var(--u))}
+.try .rd{--ox:.5;grid-area:1/1;align-self:start;width:100%;aspect-ratio:3/2;max-height:max(calc(260*var(--u)),100svh - var(--rest));container-type:size;overflow:hidden}.try .rd[data-mode=now]{--ox:.3}
+.rd-p,.rd-v{height:100%}.rd-v>*{height:100%;aspect-ratio:auto;object-fit:cover;object-position:calc(var(--ox)*100%) 50%}
+.rd-ms{--w:max(100cqw,100cqh*16/9);position:absolute;width:var(--w);height:calc(var(--w)*9/16);left:calc((100cqw - var(--w))*var(--ox));top:calc((100cqh - var(--w)*9/16)/2);pointer-events:none}
+.try .rd-b{grid-area:2/1;align-self:end;flex-wrap:nowrap;margin:0}.rd-b .btn{flex:none}.try .rd-n{flex:1;min-width:0;text-align:right;line-height:1.4}.big .try .rd-n{font-size:.75rem}
+.try .rd-s{grid-area:1/2/3/3;grid-template:repeat(5,minmax(min-content,1fr))/minmax(0,1fr);gap:calc(8*var(--u));margin:0}
+.rd-s button{position:relative;display:grid;grid-template-columns:calc(28*var(--u)) minmax(0,1fr);align-content:center;align-items:center;gap:calc(2*var(--u)) calc(12*var(--u));padding:calc(6*var(--u)) calc(16*var(--u));overflow:hidden}
+.rd-s small{grid-area:1/1/3/2;margin:0}.rd-s b,.rd-s .on b{grid-area:1/2;margin:0;font-size:1rem}.rd-s .rd-t{grid-area:2/2;margin:0;font-size:.875rem}
+.rd-s .rd-bar{display:none}.rd-s .on .rd-bar{display:block;position:absolute;left:0;right:0;bottom:0;height:calc(4*var(--u));border-radius:0;background:none}.rd-s .on .rd-bar::before{border-radius:0;background:#7CC4A4}
+}
+/* 낮은 창: 제목과 설명을 한 줄에 놓고 그만큼 그림을 키워요 */
+@media(min-width:1000px) and (max-height:700px){#b-tryride{--rest:calc(227*var(--u) + 2.025rem);padding:calc(10*var(--u)) 0}.big #b-tryride{--st:23rem}#b-tryride>.wrap{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:calc(14*var(--u))}#b-tryride>.wrap>.lead{margin:0}#b-tryride .try{width:100%}.try .rd-s{gap:calc(6*var(--u))}.rd-s button{padding-block:calc(4*var(--u))}}
 @media(prefers-reduced-motion:no-preference){.rd-m b{animation:rd-pop .6s 1s cubic-bezier(.3,1.08,.5,1) both}.rd-s .on b,.rd-s .on small{animation:rd-hop .5s cubic-bezier(.3,1.08,.5,1)}.try .btn,.try .seg button{transition:transform .35s cubic-bezier(.3,1.08,.5,1)}.try .btn:active,.try .seg button:active{transform:scale(.92)}@keyframes rd-pop{from{transform:scale(0)}}@keyframes rd-hop{from{transform:translateY(calc(7*var(--u)))}}}
 
 .kinds{display:grid;gap:calc(10*var(--u));grid-template-columns:repeat(auto-fit,minmax(min(100%,calc(200*var(--u))),1fr));margin-top:calc(10*var(--u))}fieldset{border:0;padding:0;margin:0}legend{font-weight:700;padding:0}.kinds input{position:absolute;opacity:0;width:1px;min-height:0;height:1px}.kinds label>span{display:flex;align-items:center;gap:calc(8*var(--u));min-height:calc(60*var(--u));padding:calc(10*var(--u)) calc(16*var(--u));border:calc(2*var(--u)) solid var(--line);border-radius:var(--radius)}.kinds :checked+span{border-color:var(--brand);background:var(--brand-soft);color:var(--brand)}.kinds :focus-visible+span{outline:calc(3*var(--u)) solid var(--me);outline-offset:calc(2*var(--u))}

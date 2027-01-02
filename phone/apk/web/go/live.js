@@ -4,10 +4,13 @@
   var L = null, seen = {}, me = typeof document !== 'undefined' && document.currentScript, base = me ? me.src.replace(/[^\/]*$/, '') : '';
   function wait(p, ms) { return new Promise(function (ok, no) { setTimeout(function () { no(new Error('늦음')); }, ms); p.then(ok, no); }); }
   function load(ver) { return L || (L = fetch(base + 'live.json' + (ver ? '?' + ver : '')).then(function (r) { if (!r.ok) throw new Error('live.json ' + r.status); return r.json(); }).then(null, function (e) { L = null; throw e; })); }
+  // 버스가 다니지 않는 새벽(1시 30분~5시 30분). 차고지에 세워 둔 버스를 전주시 자료가 '1분 뒤 도착'으로 계속 보내서, 이때는 묻지 않아요(2027-01-02 확인). 시간표로는 밤 12시 10분쯤 모두 끝나고 5시 50분에 첫차가 떠나요
+  function quiet(d) { var m = d.getHours() * 60 + d.getMinutes(); return m >= 90 && m < 330; }
   // stop: bus.json의 정류장 차례 → {route: 노선 차례에 맞는 번호, list: [[노선 방향 번호, 남은 초, 남은 정류장 수]], at: 받은 때}
   function ask(stop, ver) {
     var c = seen[stop]; if (c && Date.now() - c.at < 30000) return Promise.resolve(c);
     return wait(load(ver).then(function (j) {
+      if (quiet(new Date())) return (seen[stop] = { route: j.routes, list: [], at: Date.now() });
       return fetch(j.url + '/rest/v1/rpc/arrivals', { method: 'POST', headers: { apikey: j.key, 'Content-Type': 'application/json' }, body: JSON.stringify({ p_stop: j.stops[stop] }) }).then(function (r) { if (!r.ok) throw new Error('서버 ' + r.status); return r.json(); })
         .then(function (d) { if (!d || !d.list) throw new Error(d && d.error || '빈 답'); return (seen[stop] = { route: j.routes, list: d.list, at: Date.now() - d.age * 1000 }); });
     }), 8000);
@@ -24,5 +27,5 @@
     board.forEach(function (x) { if (!got[x.no + '|' + x.to] && x.late != null) l.push({ no: x.no, to: x.to, left: Math.floor(x.late - min), live: false }); });
     return l.sort(function (a, b) { return a.left - b.left; });
   }
-  root.BrumiLive = { ask: ask, pick: pick, mix: mix };
+  root.BrumiLive = { ask: ask, quiet: quiet, pick: pick, mix: mix };
 })(typeof window === 'undefined' ? globalThis : window);

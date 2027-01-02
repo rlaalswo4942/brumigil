@@ -1,5 +1,7 @@
 import { T, $, $$, on, esc, icon } from '../lib/ui.js';
 import { C, get } from '../lib/store.js';
+import { settle } from '../lib/settle.js';
+import { editing } from '../lib/editor.js';
 // 단계마다 짧은 영상 하나: img/ride-now-1.mp4 … img/ride-after-5.mp4. 같은 이름의 webp는 그 단계의 대표 장면이에요 (만드는 법: design/ride-video/README.md)
 // 단계마다 카메라가 움직여서 이름표도 단계마다 자리가 달라요 [왼쪽 %, 위 %]. 정류장 이름은 그림 속 지붕에 있어요
 const MARK = { now: [[33.5, 26], [16, 27], [28.3, 25.3]], after: [[44.7, 32.4], [44.1, 38.6], [50, 54], [80.1, 57.1], [81.9, 57.2]] };
@@ -27,11 +29,12 @@ function put(el, go = true) {
   $('.rd-p', el).setAttribute('aria-label', `${get('home.try.tabs.' + (mode === 'now' ? 0 : 1))}: ${w[step][0]}`);
   if (go) { $('.rd-live', el).textContent = `${step + 1} / ${w.length}. ${w[step].join('. ')}`; play(el); }
 }
-function fill(el) { $('.rd-ms', el).innerHTML = mark(); const l = $('.rd-s', el); l.style.setProperty('--n', words().length); l.innerHTML = steps(); }
+function fill(el) { $('.rd', el).dataset.mode = mode; $('.rd-ms', el).innerHTML = mark(); const l = $('.rd-s', el); l.style.setProperty('--n', words().length); l.innerHTML = steps(); }
 export default {
   html: () => `<div class="wrap"><h2>${T('home.try.title')}</h2><p class="lead">${T('home.try.lead')}</p><div class="card try"><div class="seg" role="group" aria-label="지금과 개통 뒤 고르기">${['now', 'after'].map((m, i) => `<button data-act="try-mode" data-m="${m}" aria-pressed="${m === mode}">${T('home.try.tabs.' + i)}</button>`).join('')}</div><div class="rd"><div class="rd-p" role="img"><div class="rd-v">${pic(`img/ride-${mode}-${step}`)}</div></div><div class="rd-ms"></div></div><ol class="rd-s"></ol><p class="sr rd-live" aria-live="polite"></p><div class="rd-b"><button class="btn" data-act="try-next">${icon('arrow-right', 20)}<span></span></button><button class="btn soft" data-act="try-replay">${T('home.try.replay')}</button><p class="rd-n">${T('home.try.note')}</p></div></div></div>`,
   // 화면에 절반쯤 보일 때 첫 장면을 한 번 틀어요
-  mount: el => { fill(el); put(el, false); const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) { io.disconnect(); play(el); } }, { threshold: .5 }); io.observe($('.rd', el)); return () => { io.disconnect(); turn++; }; }
+  mount: el => { fill(el); put(el, false); const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) { io.disconnect(); play(el); } }, { threshold: .5 }); io.observe($('.rd', el)); const free = editing() ? () => {} : settle(['tryride', 'compare', 'videos']);
+    return () => { io.disconnect(); free(); turn++; }; }
 };
 const el = b => b.closest('.blk'), go = (b, i) => { step = i; put(el(b)); };
 on('try-mode', b => { mode = b.dataset.m; step = 0; const e = el(b); $$('[data-m]', e).forEach(x => x.setAttribute('aria-pressed', x.dataset.m === mode)); fill(e); go(b, 0); });

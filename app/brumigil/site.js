@@ -7,7 +7,7 @@ const secOf = q => { const p = findPlace(q); if (!p) return -1; const m = stopBy
 
 function treeAnswer(q) {
   const acts = link('#trees', 'tree', '나무 이사 정보') + link(PAGES_SRC.street, 'map-pin', '누리집 지도') + A_SAY, T = TREES_ROAD;
-  if (/베|잘라|잘렸|죽|버렸|버리|없앴|몇 ?(그루|주)|얼마나/.test(q)) return bot(card('tree', `<p>길가 나무 <em>2,109그루</em>는 그대로 두고, 상태가 좋지 않던 <b>151그루</b>는 정리했어요.</p>${kv([...T.map(([k, n, d]) => [k, `${n} <small class="sub">${d}</small>`]), ['길 가운데', '252그루를 공원과 녹지로 옮겨요']])}`, siteSrc('가로·중앙 녹지 이식 안내')), acts);
+  if (/베|잘라|잘렸|죽|버렸|버리|없앴|몇 ?(그루|주)|얼마나/.test(q)) return bot(card('tree', `<p>길가 나무 <em>2,109그루</em>는 그대로 두고, 건강하게 자라지 못하던 <b>151그루</b>는 정리했어요.</p>${kv([...T.map(([k, n, d]) => [k, `${n} <small class="sub">${d}</small>`]), ['길 가운데', '252그루를 공원과 녹지로 옮겨요']])}`, siteSrc('가로·중앙 녹지 이식 안내')), acts);
   if (/어떻게 옮|안전|살아|관리|가지치기|누가/.test(q)) return bot(card('tree', `<p>나무가 다치지 않게 이렇게 옮겨요.</p>${steps(TREE_CARE.slice(0, 3).map(t => [t, '']))}${kv([['맡은 곳', '공사 중 버스정책과, 공사 뒤 자원순환과 (길가 나무)'], ['함께 정한 곳', TREE_GROUP.host + ' 등']])}`, siteSrc('중앙 녹지 이식 안내')), acts);
   if (/새로 심|다시 심|심을|무슨 나무|어떤 나무/.test(q)) return bot(card('tree', `<p>새로 심는 나무는 <em>이팝나무, 느티나무, 은행나무</em>가 알맞다고 정했어요.</p><p class="cap">길 가운데 녹지는 폭이 1.5m 이상일 때만 큰 나무를 심고, 좁으면 작은 나무를 심어요.</p>`, siteSrc('가로 녹지 이식 안내')), acts);
   return bot(card('tree', `<p>길 가운데 나무 <em>252그루</em>는 <b>효자공원, 에코시티 공원, 아중호수길</b> 등으로 이사해요.</p>${kv(TREES_CENTER.map(([, r, n, to]) => [r, `${to}<br><small class="sub">${n}</small>`]))}<p class="mt">길가 나무는 <b>삼천동 리싸이클링센터</b> 쪽으로 옮겼고, 2,109그루는 그 자리에 그대로 있어요.</p>`, siteSrc('중앙·가로 녹지 이식 안내')), acts);

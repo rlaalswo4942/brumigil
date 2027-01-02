@@ -21,6 +21,8 @@ function cityTo(i, no, to) {
   const m = k => farM(here[1], here[2], CITY.stops[k][1], CITY.stops[k][2]);
   return cityShort(r[5].filter((_, k) => k % 2 === 0).reduce((a, b) => m(b) > m(a) ? b : a));
 }
+// 이 정류장에 서는 그 번호, 그 방향의 대표 노선
+const lineAt = (i, no, to) => CITY.routes.reduce((a, r, x) => r[0] === no && r[1] === to && r[5].some((s, k) => k % 2 === 0 && s === i) && (a < 0 || r[4].length > CITY.routes[a][4].length) ? x : a, -1);
 // 이 정류장에 서는 저상버스 노선 (번호로만 견줘요)
 const cityLow = i => { const has = new Set((D?.lowfloor || []).filter(x => +x[3] > 0).map(x => x[0])); return [...new Set(cityNos(i).map(n => n.split('-')[0]))].filter(n => has.has(n)); };
 
@@ -44,12 +46,13 @@ function cityShow(i) { // 찾은 정류장을 지도 가운데에 놓고 오는 
 }
 
 // ---------- 정류장 안내 창 ----------
-const cityRow = i => x => `<div class="dep"><span class="rb">${esc(x.no)}</span><div class="grow"><b>${esc(cityTo(i, x.no, x.to))} 방향</b><span class="cap">${x.live ? `실시간${x.stops ? ` · 정류장 ${x.stops}개 전` : ''}` : '시간표 추정'}</span></div><div class="t"><b>${x.left < 1 ? '<span class="soon">곧 도착</span>' : inMin(x.left)}</b></div></div>`;
+// 버스를 누르면 그 버스의 노선 창이 열려요 (lines.js)
+const cityRow = i => x => `<button class="dep" data-act="lineopen" data-r="${lineAt(i, x.no, x.to)}" data-on="${i}"><span class="rb">${esc(x.no)}</span><div class="grow"><b>${esc(cityTo(i, x.no, x.to))} 방향</b><span class="cap">${x.live ? `실시간${x.stops ? ` · 정류장 ${x.stops}개 전` : ''}` : '시간표 추정'}</span></div><div class="t"><b>${x.left < 1 ? '<span class="soon">곧 도착</span>' : inMin(x.left)}</b></div></button>`;
 function citySheet(i) {
   const nos = cityNos(i), mate = BrumiGo.mates(CITY, i)[0], src = l => l.some(x => x.live);
   const buses = d => BrumiLive.mix(CITY, BrumiGo.board(CITY, i, new Date()), d, Date.now(), nowMin()).slice(0, 6), list = d => { const l = buses(d); return l.map(cityRow(i)).join('') || `<p class="sub mt">${nos.length ? '오늘은 더 오는 버스가 없어요.' : '여기는 버스가 끝나는 곳이라 내리기만 해요. 탈 때는 길 건너편으로 가세요.'}</p>`; };
   sheet(esc(cityName(i)), `<h3 class="h3">오는 버스</h3><div id="city-bus" data-i="${i}" aria-live="polite">${list(null)}</div>
-    ${nos.length ? kv([['서는 버스', esc(nos.join(', '))]]) : ''}
+    ${nos.length ? `${kv([['서는 버스', esc(nos.join(', '))]])}<button class="btn s mt" data-act="times" data-city="${i}">${ico('clock', 's')}시간표 보기</button>` : ''}
     ${mate == null ? '' : `<button class="btn s mt" data-act="cityopen" data-i="${mate}">길 건너편 정류장 보기</button>`}
     <button class="btn p mt" data-act="cityfrom" data-i="${i}">여기서 출발하기</button>
     ${cityStar(i)}
@@ -62,7 +65,7 @@ function citySheet(i) {
 }
 
 // ---------- 이름으로 찾기 · 내 주변 ----------
-const cityHits = (q, n = 5, all) => { if (!CITY) { needCity(); return []; } placeByStop(''); return BrumiGo.seek(CITY, q, 30).filter(x => !citySkip.has(x.id) && (all || !stopNames[cityShort(x.id)])).slice(0, n); }; // all: 다른 목록이 없는 화면에서는 기린대로 버스가 서는 정류장도 보여 줘요
+const cityHits = (q, n = 5, all) => { if (!CITY) { needCity(); return []; } placeByStop(''); return BrumiGo.seek(CITY, q, 30).filter(x => !citySkip.has(x.id) && (all || !(stopNames[cityShort(x.id)] || []).some(id => axisOf[id] != null))).slice(0, n); }; // 기린대로 정류장은 다른 목록에 나와요. all: 다른 목록이 없는 화면에서는 이름이 같은 길 밖 정류장도 보여 줘요
 const cityList = l => l.map(x => li2(`data-act="cityopen" data-i="${x.id}"`, ico('bus-stop'), esc(cityName(x.id)), `${esc(cityNos(x.id).slice(0, 4).join(' · '))}번`, 'gy')).join('');
 const cityNear = (lat, lng) => BrumiGo.close(CITY, lat, lng, 5).map(x => ({ n: x.name.split('.')[0], m: x.m, lat: CITY.stops[x.id][1], lng: CITY.stops[x.id][2], i: x.id }));
 document.addEventListener('click', e => {
@@ -109,8 +112,9 @@ const cityNone = c => CITY ? (cityId(c) == null ? '이 정류장을 자료에서
 function cityStop(c) { // 정류장 화면의 카드
   const i = cityId(c), a = cityArr(c), live = a.some(x => x.live), t = live ? '실시간' : '시간표 추정', mate = i == null ? null : BrumiGo.mates(CITY, i)[0];
   return `<section class="card" aria-label="${esc(cityFavName(c))}"><p class="big">${esc(nameParts(c.n).join(' · '))}</p><div class="mt">
-      <div class="msh"><h2 class="h2">오는 버스</h2><button class="live" data-act="relook" aria-label="${t}, 다시 확인">${t}${ico('refresh', 's')}</button></div>
-      ${a.length ? a.map(busRow).join('') + goBox(S.stop, a.find(x => x.m >= walkMin()) || a[0]) : `<p class="sub mt">${cityNone(c)}</p>`}
+      <div class="msh"><h2 class="h2">오는 버스</h2><button class="live" data-act="relook" aria-label="${t}, 다시 확인">${live ? t : ''}${ico('refresh', 's')}</button></div>
+      ${a.length ? myRows(a) : `<p class="sub mt">${cityNone(c)}</p>`}
+      ${rowFoot(a.length ? goBox(S.stop, a.find(x => x.m >= walkMin()) || a[0]) : '', i == null ? '' : timesBtn())}
       <p class="cap">${arrivalSrc(a)}</p></div>
     ${i == null ? `<button class="btn s mt" data-act="citydrop">별표 빼기</button>` : `<button class="btn p mt" data-act="cityfrom" data-i="${i}">여기서 출발하기</button>${mate == null ? '' : `<button class="btn s mt" data-act="cityopen" data-i="${mate}">길 건너편 정류장 보기</button>`}${cityStar(i)}`}</section>`;
 }

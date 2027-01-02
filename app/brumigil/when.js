@@ -8,7 +8,7 @@ const LOW_Q = /(휠체어|유모차)(로|를|에)? ?(타고|끌고)? ?|저상 ?�
 const EDGE_GO = /(가는|까지)( ?버스| ?\d[\d-]* ?번( ?버스)?)? ?(막차|첫차)/;
 async function whenAnswer(q) {
   if (!D || intent(q) === 'report') return null;
-  const w = AG.parseWhen(q, undefined, d => dayType(d) !== 'wd') || (EDGE_GO.test(q) || (/막차|첫차/.test(q) && GO_Q.test(q)) ? { date: new Date(), day: '오늘', label: '오늘', min: nowMin(), rest: q.replace(/오늘/, ' ').trim() } : null); if (!w) return null; // "시청 가는 막차"는 오늘 이야기예요
+  const w = AG.parseWhen(q, undefined, d => dayType(d) !== 'wd') || (EDGE_GO.test(q) || (/막차|첫차/.test(q) && (GO_Q.test(q) || (baseCity() && !findPlace(q)))) ? { date: new Date(), day: '오늘', label: '오늘', min: nowMin(), rest: q.replace(/오늘/, ' ').trim() } : null); if (!w) return null; // "시청 가는 막차"는 오늘 이야기예요
   w.low = LOW_Q.test(w.rest); const s = w.rest.replace(LOW_Q, '').trim(), no = busNo(s), k = intent(s), road = ROAD_Q.test(s), go = GO_Q.test(s), first = /막차|첫차/.test(s);
   if (/몇 ?분마다/.test(s) || (WHEN_NO.includes(k) && !road && !(go && k === 'hospital'))) return null;
   const bus = first || k === 'arrive' || (['none', 'clarify', 'dest'].includes(k) && (no || WHEN_BUS.test(s)) && !go), trip = go || road || (k === 'dest' && !no);
@@ -19,7 +19,7 @@ async function whenAnswer(q) {
     const a = await askAgent(s.replace(/\d[\d-]* ?번 ?/, '').replace(/(버스 ?)?(막차|첫차)(를|로)?( ?타고)?/, '버스'), { ...w, only: no, edge: /막차/.test(s) ? '막차' : '첫차' }); if (a) return a;
     if (!HERE && hereWhy && findPlace(s)) return needHere(q);
   }
-  if (first) return w.rest === q ? null : whenEnds(s, w);
+  if (first) return w.rest === q && !baseCity() ? null : whenEnds(s, w);
   if (!w.timed) { // 날만 말했을 때
     if (road && !go && !findPlace(s)) return whenRoad(w);
     if (trip && !findPlace(s) && !(await goTo(s)) && !HOME_Q.test(s)) return null;

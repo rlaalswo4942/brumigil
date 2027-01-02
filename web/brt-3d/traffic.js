@@ -49,6 +49,8 @@ function carGeo(suv, far) {
 }
 /* ---------- 차선과 주행 ---------- */
 const carSkins = () => { if (carSkins.m) return carSkins.m; const m = carSkins.m = { mat: paintable(carMat().clone(), 1), dep: posedDepth() }; ghost(m.mat, { cast: 1, dep: m.dep }); return m; };
+// 차마다 가진 칸을 처음부터 똑같이 맞춰 둔다. 나중에 칸이 늘면 브라우저가 계산을 다시 준비하느라 느려진다
+const vehicle = o => Object.assign({ s: .5, v: .5, L: 4.5, bus: false, suv: false, lane: null, g: null, i: 0, id: 0, x: .5, z: .5, dx: .5, dz: .5, ka: 0, kb: 0, dwell: 0, door: 0, served: -1, at: null, hold: false }, o);
 const Traffic = {
   lanes: [], buses: [], obstacles: [],
   init(scene) {
@@ -73,8 +75,8 @@ const Traffic = {
     // 차 채우기
     const cars = []; const paint = ['#aeb9c4', '#8d9aa8', '#c9d0d6', '#e9ecee', '#5e6872', '#30363c', '#e9ecee', '#7f8fa3', '#454c55', '#7a2f33'];
     for (const L of this.lanes) {
-      if (L.bus) { for (let i = 0; i < 5; i++) { const g = makeBus(); const v = { s: 1080 - i * 235 + (L === this.busSB ? 40 : 0), v: 8, L: 11, bus: true, g, dwell: 0, served: -1, door: 0, lane: L }; L.veh.push(v); this.buses.push(v); } continue; }
-      const gap = L.side ? 112 : L.id ? 78 : 66; for (let s = L.path.len - 8; s > 10; s -= rnd(gap * .5, gap * 1.5)) { if (L.stops.some(q => s - 5 < q.s + 28 && s > q.s)) continue; const v = { s, v: 8, L: 4.5, suv: rnd() < .45, lane: L }; L.veh.push(v); cars.push(v); }
+      if (L.bus) { for (let i = 0; i < 5; i++) { const g = makeBus(); const v = vehicle({ s: 1080 - i * 235 + (L === this.busSB ? 40 : 0), v: 8, L: 11, bus: true, g, lane: L }); L.veh.push(v); this.buses.push(v); } continue; }
+      const gap = L.side ? 112 : L.id ? 78 : 66; for (let s = L.path.len - 8; s > 10; s -= rnd(gap * .5, gap * 1.5)) { if (L.stops.some(q => s - 5 < q.s + 28 && s > q.s)) continue; const v = vehicle({ s, v: 8, suv: rnd() < .45, lane: L }); L.veh.push(v); cars.push(v); }
     }
     this.cars = cars; const c = new T.Color(), { mat, dep } = carSkins();
     cars.forEach((v, i) => { v.i = i; v.id = Pose.slot(); c.set(pick(paint)).convertSRGBToLinear(); Pose.set(v.id, 2, c.r, c.g, c.b, 1); });
@@ -84,13 +86,14 @@ const Traffic = {
     this.going = Mill.flow({ lanes, t: Signal.t, off: Signal.off }).then(r => { Signal.t = r.t; r.lanes.forEach((q, k) => { const L = this.lanes[k], V = L.veh; L.veh = q.veh.map(({ n, s, v, dwell, served, door, at }) => { const o = Object.assign(V[n], { s, v }); if (o.bus) Object.assign(o, { dwell, served, door, at: at && { st: L.stations[at.st].st, bay: at.bay } }); return o; }); }); });
   },
   step(dt) { Flow.step(this.lanes, this.obstacles, dt); },
-  pose(v, L) { const a = L.path.at(v.s, v.ka), b = L.path.at(v.s - v.L * .8, v.kb); v.ka = a.k; v.kb = b.k; const dx = a.x - b.x, dz = a.z - b.z, k = Math.hypot(dx, dz) || 1; v.x = a.x; v.z = a.z; v.dx = dx / k; v.dz = dz / k; },
+  A: { x: 0, z: 0, k: 0 }, B: { x: 0, z: 0, k: 0 },
+  pose(v, L) { const a = L.path.at(v.s, v.ka, this.A), b = L.path.at(v.s - v.L * .8, v.kb, this.B); v.ka = a.k; v.kb = b.k; const dx = a.x - b.x, dz = a.z - b.z, k = Math.sqrt(dx * dx + dz * dz) || 1; v.x = a.x; v.z = a.z; v.dx = dx / k; v.dz = dz / k; },
   m: new T.Matrix4(), q: new T.Quaternion(), e: new T.Euler(), sc: new T.Vector3(), one: new T.Vector3(1, 1, 1), zero: new T.Vector3(0, 0, 0), pv: new T.Vector3(),
   pack: 0, turn: -1,
   draw(dt = .016) {
     const C = cam.position, high = Eye.high, re = (this.pack -= dt) <= 0 || this.turn !== Eye.turn, S = [[[], [], []], [[], [], []]], O = sun.target.position, sr = sun.shadow.camera.right * 1.5 + 8; if (re) { this.pack = .15; this.turn = Eye.turn; } const R0 = LOW ? 28 : 55, R1 = LOW ? 280 : 460;
     for (const L of this.lanes) for (const v of L.veh) {
-      this.pose(v, L); const hide = !L.on || v.s < 0 || v.s > L.path.len + 2, dx = v.x - C.x, dz = v.z - C.z, d = Math.hypot(dx, dz);
+      this.pose(v, L); const hide = !L.on || v.s < 0 || v.s > L.path.len + 2, dx = v.x - C.x, dz = v.z - C.z, d = Math.sqrt(dx * dx + dz * dz);
       if (v.bus) { v.g.position.set(v.x, 0, v.z); v.g.rotation.y = Math.atan2(v.dx, v.dz); v.g.userData.setDoor(v.door); v.g.visible = !hide && d < 620 && !Eye.out(dx, dz, 26); }
       else { Pose.set(v.id, 0, v.x, hide ? -50 : 0, v.z, Math.atan2(v.dx, v.dz)); if (re && !hide && d < R1 && !Eye.out(dx, dz, 14)) S[v.suv ? 1 : 0][(high ? Math.max(d, C.y) : d) < R0 ? 0 : Math.hypot(v.x - O.x, v.z - O.z) < sr ? 1 : 2].push(v.id); }
     }
@@ -101,8 +104,8 @@ const Traffic = {
   ahead(x, z, dx, dz, w = 1.7) { let best = { gap: 999, v: 0 }; for (const L of this.lanes) if (L.on) for (const v of L.veh) { const mx = v.x - v.dx * v.L / 2 - x, mz = v.z - v.dz * v.L / 2 - z, f = mx * dx + mz * dz, l = Math.abs(mx * dz - mz * dx); if (f > 0 && l < w && f - v.L / 2 < best.gap) best = { gap: f - v.L / 2, v: v.v * (v.dx * dx + v.dz * dz) }; } return best; },
   // 네모 두 개가 겹치는지: [앞 가운데 x, z, 진행 방향 dx, dz, 길이, 너비]
   hit(a, b) {
-    const C = q => [q[0] - q[2] * q[4] / 2, q[1] - q[3] * q[4] / 2], p = C(a), r = C(b), X = r[0] - p[0], Z = r[1] - p[1];
-    for (const [x, z] of [[a[2], a[3]], [-a[3], a[2]], [b[2], b[3]], [-b[3], b[2]]]) { let w = 0; for (const q of [a, b]) w += Math.abs(q[2] * x + q[3] * z) * q[4] / 2 + Math.abs(-q[3] * x + q[2] * z) * q[5] / 2; if (Math.abs(X * x + Z * z) > w) return false; }
+    const X = b[0] - b[2] * b[4] / 2 - a[0] + a[2] * a[4] / 2, Z = b[1] - b[3] * b[4] / 2 - a[1] + a[3] * a[4] / 2;
+    for (let i = 0; i < 4; i++) { const q = i < 2 ? a : b, x = i & 1 ? -q[3] : q[2], z = i & 1 ? q[2] : q[3]; if (Math.abs(X * x + Z * z) > (Math.abs(a[2] * x + a[3] * z) * a[4] + Math.abs(a[2] * z - a[3] * x) * a[5] + Math.abs(b[2] * x + b[3] * z) * b[4] + Math.abs(b[2] * z - b[3] * x) * b[5]) / 2) return false; }
     return true;
   },
   box(v) { return [v.x, v.z, v.dx, v.dz, v.L, v.bus ? 2.55 : 1.85]; },

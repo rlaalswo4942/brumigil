@@ -50,9 +50,9 @@
     var css, b = document.createElement('div'); b.id = 'shell-bar';
     css = '#shell-bar{position:fixed;top:0;left:0;right:0;height:var(--bar,0px);z-index:40;background:#f1f5f3;opacity:0;transition:opacity .2s;pointer-events:none}#shell-bar.on{opacity:1}' +
       (('/' + location.pathname.split('/apk/')[1]).indexOf('/app/brumigil/') ? 'body{padding-top:var(--bar,0px)}' :
-        '.app{padding-top:var(--bar,0px)}.app .hero,.app .mapp,.app .hel,.app .lgn{margin-top:calc(0px - var(--bar,0px))}.app .hero .bar{padding-top:calc(var(--bar,0px) + 4px)}' +
+        '.app{padding-top:var(--bar,0px)}.app .hero,.app .mapp,.app .hel{margin-top:calc(0px - var(--bar,0px))}.app .hero .bar{padding-top:calc(var(--bar,0px) + 4px)}' +
         '.app .mapp{height:calc(100vh - var(--tab));height:calc(100dvh - var(--tab))}.app .mapp .mtop{top:calc(var(--bar,0px) + 4px)}.app .mapp .mz{margin-top:var(--bar,0px)}' +
-        '.app .hel{padding-top:calc(var(--bar,0px) + 4px)}.app .lgn .hel-t{padding-top:calc(var(--bar,0px) + 4px)}.app .jn{min-height:calc(100vh - 76px - var(--bar,0px));min-height:calc(100dvh - 76px - var(--bar,0px))}body:has(.login) .toast{top:calc(var(--bar,0px) + 76px)}');
+        '.app .hel{padding-top:calc(var(--bar,0px) + 4px)}body:has(.login) .toast{top:calc(var(--bar,0px) + 76px)}');
     // '말로 길 찾기'는 보안 규칙이 <style>을 막아서 이 방법으로 넣어요. 오래된 폰은 이게 없어 전처럼 넣어요
     try { var c = new CSSStyleSheet(); c.replaceSync(css); document.adoptedStyleSheets = [c]; } catch (e) { var s = document.createElement('style'); s.textContent = css; document.head.appendChild(s); }
     document.body.appendChild(b);

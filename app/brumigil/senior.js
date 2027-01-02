@@ -34,7 +34,7 @@ function homeBig() {
     <a class="btn p bgp" href="tel:${TEL}">${ico('phone')}<span>전화로 물어보기<br><b>${TEL}</b></span></a>
     ${S.agent ? restyleHtml(agentCard()) : ''}
     <div class="sec"><h2>새 소식</h2></div>
-    <section class="card list">${NOTES().slice(0, 2).map(([h, i, t, d, k, ex]) => bigRow([h, i, t + (ex ? ' ' + EX : ''), d, k])).join('')}${bigRow(['#notice', 'speakerphone', '소식 모두 보기', '공사와 개통 소식'])}${bigRow(['#alerts', 'bell', '내 알림', news ? `새 알림 ${news}개` : '받은 알림 보기'])}</section>
+    <section class="card list">${NOTES().slice(0, 2).map(bigRow).join('')}${bigRow(['#notice', 'speakerphone', '소식 모두 보기', '공사와 개통 소식'])}${bigRow(['#alerts', 'bell', '내 알림', news ? `새 알림 ${news}개` : '받은 알림 보기'])}</section>
   </div>`;
 }
 // 지금은 크게에서도 보통 첫 화면을 그대로 써요(글자만 커짐). homeBig은 어르신용 새 시안이 정해질 때까지 연결하지 않아요

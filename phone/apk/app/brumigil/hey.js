@@ -19,17 +19,18 @@ const HEY_TALK = {
   hi: [['반가워요! 오늘은 어디 가세요?', 'bus'], ['오늘도 조심히 다녀오세요!'], ['버스 한 대 놓쳐도 괜찮아요. 또 와요.', 'bus']],
   brt: [['횡단보도가 58곳에서 77곳으로 늘어요.', 'brt'], ['버스만 다니는 길이 생기고 있어요.', 'brt'], ['버스가 약 5분 빨라질 걸로 전주시가 봐요.', 'brt'], ['우회전 차로가 18곳에서 43곳이 돼요.', 'brt'], ['임시 개통 목표는 2027년 2월이에요.', 'open'], ['지금은 길가 정류장에서 타시면 돼요.', 'bus'], ['정류장은 횡단보도로 건너서 가요.', 'ride'], ['기린대로 나무들도 이사하고 있어요.', 'trees'], ['공사가 어디까지 왔는지 궁금하세요?', 'work'], ['버스만 보는 신호등이 따로 생겨요.', 'brt']],
   tip: [['버스가 완전히 멈추면 일어나세요.'], ['내릴 때는 오토바이를 한 번 살펴요.'], ['손잡이를 꼭 잡아 주세요!'], ['내릴 곳 한 정류장 전에 벨을 눌러요.'], ['초록불이 깜빡이면 다음에 건너요.'], ['계단이 힘드시면 저상버스를 찾아요.', 'low'], ['글자가 작으면 크게 바꿔 드릴게요.', 'big'], ['위험한 곳을 보시면 알려 주세요.', 'report'], ['버스 시간은 알림으로 받을 수 있어요.', 'alerts']] };
-let heyBag = [], heyAt = 0;
+let heyBag = [], heyAt = 0, heyWas = null;
 const heyMix = l => { const a = [...l]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const heyTimes = d => HEY_TIME.find(([a, b]) => d.getHours() >= a && d.getHours() < b)[2];
 // 처음 누르면 때에 맞는 인사, 그다음은 여러 이야기를 겹치지 않게 섞어서. 다 하면 다시 섞어요
 function heyNext(d = new Date()) {
-  if (!heyAt++) return heyMix(heyTimes(d))[0];
+  if (!heyAt++) return heyWas = heyMix(heyTimes(d))[0];
   if (!heyBag.length) {
     const g = [...Object.values(HEY_TALK), [...heyTimes(d), ...(HEY_DAY[d.getDay()] || [])]].map(heyMix), n = Math.max(...g.map(l => l.length));
     for (let i = 0; i < n; i++) heyBag.push(...heyMix(g.filter(l => l[i]).map(l => l[i]))); // 갈래마다 하나씩 번갈아
   }
-  return heyBag.shift();
+  if (heyBag[0] === heyWas || heyAt === 2) heyBag = heyBag.filter(m => m !== heyWas); // 방금 한 인사를 또 하지 않게
+  return heyWas = heyBag.shift();
 }
 // 아직 정류장을 안 고른 분께 처음 보이는 두 줄 인사
 const heyHello = (h = new Date().getHours()) => h < 4 ? '늦은 밤이에요,<br> 조심히 가세요!' : h < 11 ? '좋은 아침이에요!<br> 어디 가세요?' : h < 18 ? '안녕하세요,<br> 브루미예요!' : '좋은 저녁이에요!<br> 어디 가세요?';

@@ -32,27 +32,29 @@ const rideFile = m => rideBlob[m] ||= fetch(`ride-${m}.mp4`).then(r => r.ok ? r.
 const ridePan = (m, t) => m === 'after' && t < 11.2 ? 4 : 86; // 처음 안내의 정사각 화면이 브루미를 따라가는 자리 (%)
 const ridePaused = new Set();
 addEventListener('hashchange', () => { for (const m in rideT) delete rideT[m]; ridePaused.clear(); }); // 다른 화면에 갔다 오면 처음부터
+const rideStep = (box, k) => box?.parentNode.querySelectorAll('.c3 li').forEach((l, i) => l.classList.toggle('on', i === k));
 async function rideOn(el) {
   const m = el.dataset.ride; let v = el.querySelector('video');
   if (!v) {
     if (el.dataset.wait) return; el.dataset.wait = 1; const u = await rideFile(m); delete el.dataset.wait; if (!u || !el.isConnected) return;
     v = Object.assign(document.createElement('video'), { muted: true, playsInline: true, loop: true, src: u }); el.style.setProperty('--pan', ridePan(m, 0) + '%'); v.setAttribute('aria-hidden', 'true');
     v.onloadedmetadata = () => { if (rideT[m]) v.currentTime = rideT[m]; };
-    v.onplaying = () => v.classList.add('on');
-    v.ontimeupdate = () => { rideT[m] = v.currentTime; el.style.setProperty('--pan', ridePan(m, v.currentTime) + '%'); const k = RIDE_AT.filter(t => v.currentTime >= t - .05).length - 1; el.closest('.cpic')?.parentNode.querySelectorAll('.c3 li').forEach((l, i) => l.classList.toggle('on', i === k)); };
+    v.onplaying = v.onseeked = () => v.classList.add('on');
+    v.ontimeupdate = () => { rideT[m] = v.currentTime; el.style.setProperty('--pan', ridePan(m, v.currentTime) + '%'); rideStep(el.closest('.cpic'), RIDE_AT.filter(t => v.currentTime >= t - .05).length - 1); };
     el.append(v); if (location.hash.startsWith('#hello')) rideFile('after'); // 다음 장 영상은 미리 받아 둬요
   }
   if (el.dataset.see === '1' && !ridePaused.has(m)) v.play().catch(() => {});
 }
 const rideSee = new IntersectionObserver(l => l.forEach(e => { e.target.dataset.see = +e.isIntersecting; if (e.isIntersecting) rideOn(e.target); else e.target.querySelector('video')?.pause(); }), { threshold: .35 });
-function rideWatch(main) { rideSee.disconnect(); if (!stillOnly()) main.querySelectorAll('[data-ride]').forEach(e => rideSee.observe(e)); }
 function rideBtn(box, stop) { const b = box?.querySelector('.rv-b'); if (b) { b.innerHTML = ico(stop ? 'player-play' : 'player-stop', 's'); b.setAttribute('aria-label', stop ? '영상 다시 틀기' : '영상 멈추기'); } }
+// 화면을 다시 그려도 멈춰 둔 영상은 멈춘 채로 보여요
+function rideWatch(main) { rideSee.disconnect(); main.querySelectorAll('.cpic [data-ride=after]').forEach(e => { if (rideT.after != null) rideStep(e.closest('.cpic'), RIDE_AT.filter(t => rideT.after >= t - .05).length - 1); }); if (!stillOnly()) main.querySelectorAll('[data-ride]').forEach(e => { rideSee.observe(e); if (ridePaused.has(e.dataset.ride)) { rideBtn(e.closest('.cpic'), true); if (rideT[e.dataset.ride] != null) rideOn(e); } }); }
 document.addEventListener('click', e => {
   const t = e.target.closest('[data-act=ridestop],[data-act=rideto]'); if (!t) return;
-  const box = t.closest('.card, details')?.querySelector('.cpic') || t.closest('.cpic'), el = box?.querySelector('[data-ride]'), v = el?.querySelector('video'); if (!v) return;
-  const m = el.dataset.ride, stop = t.dataset.act === 'ridestop' && !v.paused;
-  if (t.dataset.act === 'rideto') v.currentTime = RIDE_AT[+t.dataset.v];
-  ridePaused[stop ? 'add' : 'delete'](m); if (stop) v.pause(); else v.play().catch(() => {}); rideBtn(box, stop);
+  const box = t.closest('.card, details')?.querySelector('.cpic') || t.closest('.cpic'), el = box?.querySelector('[data-ride]'), v = el?.querySelector('video'); if (!el) return;
+  const m = el.dataset.ride, stop = t.dataset.act === 'ridestop' && !(v ? v.paused : ridePaused.has(m));
+  if (t.dataset.act === 'rideto') { rideT[m] = RIDE_AT[+t.dataset.v]; if (v) v.currentTime = rideT[m]; else rideStep(box, +t.dataset.v); } // 영상을 아직 받는 중이거나 그림만 보는 기기에서도 누른 단계가 표시돼요
+  if (stillOnly()) return; ridePaused[stop ? 'add' : 'delete'](m); rideBtn(box, stop); if (stop) v?.pause(); else if (v) v.play().catch(() => {}); else rideOn(el); // 못 받았으면 다시 받아요
 });
 
 // 지금 → 개통 뒤 비교: 같은 길을 두 장으로 똑같이 그리고 정류장 자리만 옮겨요 (서울 통일로 중앙차로 안내의 '현황/개선' 그림 방식)
@@ -87,39 +89,24 @@ document.addEventListener('click', e => {
 // ---------- 버스·정류장 찾기 (정류장 화면) ----------
 let finding = '';
 const findBox = () => `<div class="find"><label class="msearch"><span class="sr">버스 번호나 정류장 이름으로 찾기</span>${ico('bus', 's')}<input data-act="find" value="${esc(finding)}" placeholder="버스 번호나 정류장 이름" autocomplete="off" enterkeyhint="search"></label><div id="found" aria-live="polite">${findList(finding)}</div></div>`;
-const mainRoutes = () => Object.values(D.routes).filter(r => r.main);
-// 같은 번호·방향의 버스들. 내 정류장에 서는 길이 따로 있으면 그쪽을 보여 줘요
-const sameBus = r => Object.values(D.routes).filter(x => x.no === r.no && x.dir === r.dir);
-const busFor = r => { const mine = x => x.stops.some(s => mineIds().includes(s[0])); return mine(r) ? r : sameBus(r).filter(mine).sort((a, b) => b.departures.length - a.departures.length)[0] || r; };
-const mineIds = () => { const c = cityMine(); return c ? Object.keys(D.stops).filter(id => D.stops[id][0] === c.n && farM(D.stops[id][1], D.stops[id][2], c.lat, c.lng) < 60) : roadside(S.stop); };
 const li2 = (act, i, t, s, k = '') => `<button class="li" ${act}><span class="ii ${k}">${i}</span><span class="grow"><b>${t}</b><small>${s}</small></span><span class="chev">${ico('chevron-right')}</span></button>`;
 function findList(q) {
   q = q.trim().replace(/번$/, ''); if (!q || !D) return '';
-  const near = r => r.stops.some(s => mineIds().includes(s[0]));
-  const bus = /^\d/.test(q) ? mainRoutes().filter(r => r.no.startsWith(q)).map(busFor).sort((a, b) => (b.no === q) - (a.no === q) || near(b) - near(a) || a.no.localeCompare(b.no, 'ko', { numeric: true })).slice(0, 6) : [];
+  const bus = /^\d/.test(q) ? lineHits(q) : [];
   if (!stopNames) placeByStop('');
   const nq = q.replace(/\s/g, ''), onG = n => stopNames[n].some(id => axisOf[id] != null), full = n => [...new Set(stopNames[n].flatMap(id => nameParts(D.stops[id][0])))].filter(Boolean).join(' · ');
-  const stops = /^\d+$/.test(q) ? [] : Object.keys(stopNames).filter(n => n && full(n).replace(/\s/g, '').includes(nq)).sort((a, b) => onG(b) - onG(a) || a.length - b.length).slice(0, 6);
+  const stops = /^\d+$/.test(q) ? [] : Object.keys(stopNames).filter(n => n && (!CITY || onG(n)) && full(n).replace(/\s/g, '').includes(nq)).sort((a, b) => onG(b) - onG(a) || a.length - b.length).slice(0, 6);
   const city = /^\d+$/.test(q) ? [] : cityHits(q);
-  if (!bus.length && !stops.length && !city.length) return `<p class="sub card mt">"${esc(q)}"을(를) 못 찾았어요. 이름을 짧게 적어 보세요. 버스 번호는 기린대로를 지나는 것만 찾을 수 있어요.</p>`;
-  return `<section class="card list mt">${bus.map(r => li2(`data-act="busopen" data-std="${r.std}"`, r.no, `${esc(r.to)} 방향`, near(r) ? '내 정류장에 서요' : '내 정류장에는 안 서요', near(r) ? '' : 'gy')).join('')}${stops.map(n => li2(`data-act="stopopen" data-name="${esc(n)}"`, ico('bus-stop'), esc(full(n)), onG(n) ? '기린대로 정류장' : '기린대로 밖 정류장', 'gy')).join('')}${cityList(city)}</section>`;
-}
-function busSheet(std, here) { // here: 지도에서 누른 버스가 지금 있는 곳
-  const r = D.routes[std], at = r.stops.findIndex(s => mineIds().includes(s[0])), all = sameBus(r).flatMap(x => depsFor(x).map(d => ({ d, m: AG.toMin(d), from: x.from, to: x.to }))).sort((a, b) => a.m - b.m), end = x => `${x.d} ${esc(x.from)} 출발${x.to === r.to ? '' : ` (${esc(x.to)}까지)`}`, now = nowMin();
-  const next = at < 0 ? [] : passes(r.stops[at][0]).filter(x => x.r.no === r.no && x.r.dir === r.dir && x.m >= now).map(x => x.m).sort((a, b) => a - b).slice(0, 3);
-  const my = stopBy(S.stop).axis, near1 = at < 0 && r.stops.map(s => s[0]).filter(id => axisOf[id] != null).sort((a, b) => Math.abs(axisOf[a] - my) - Math.abs(axisOf[b] - my))[0];
-  const on = r.stops.map((s, i) => [s[0], i]).filter(([id, i]) => axisOf[id] != null || i === 0 || i === r.stops.length - 1);
-  sheet(`${esc(r.no)}번 · ${esc(r.to)} 방향`, `${here ? `<p class="bhere">${ico('bus', 's')}<span>지금 <b>${esc(nameOf(here.id))}</b> 근처예요 (추정)</span></p>` : ''}${next.length ? `<p class="lead1">내 정류장에 ${say(next[0])}쯤 와요</p><p class="sub">${next.length > 1 ? `그다음은 ${next.slice(1).map(say).join(', ')}` : '오늘 마지막 버스예요'} · 시간표 추정</p>` : `<p class="lead1">${at < 0 ? `내 정류장에는 서지 않아요${near1 ? `. ${esc(nameOf(near1))}에서 타세요` : ''}` : '오늘은 더 오지 않아요'}</p>`}
-    ${kv([['다니는 곳', `${esc(r.from)} → ${esc(r.to)}`], ...(all.length ? [['첫차', end(all[0])], ['막차', end(all.at(-1))]] : [['첫차 · 막차', '오늘은 쉬어요']])])}
-    <h3 class="h3 mt2">기린대로에서 서는 곳</h3><ol class="stopl">${on.map(([id, i]) => `<li class="${i === at ? 'here' : ''}">${esc(D.stops[id][0].replace(/\./g, ' · '))}${i === at ? '<span class="tag y">내 정류장</span>' : ''}</li>`).join('')}</ol>
-    <p class="cap mt">전주시 노선정보 시간표 (공공데이터포털)</p>`);
+  if (!bus.length && !stops.length && !city.length) return `<p class="sub card mt">${CITY ? `"${esc(q)}"을(를) 못 찾았어요. ${/^\d/.test(q) ? '번호를 다시 확인해 주세요.' : '이름을 짧게 적어 보세요.'}` : cityErr ? '버스 정보를 못 받았어요. 인터넷을 확인해 주세요.' : '버스 정보를 불러오고 있어요.'}</p>`;
+  return `<section class="card list mt">${lineRows(bus)}${stops.map(n => li2(`data-act="stopopen" data-name="${esc(n)}"`, ico('bus-stop'), esc(full(n)), onG(n) ? '기린대로 정류장' : '기린대로 밖 정류장', 'gy')).join('')}${cityList(city)}</section>`;
 }
 function stopSheet(name) {
   const ids = (placeByStop(name), stopNames[name]), axis = ids.map(id => axisOf[id]).find(v => v != null), c = axis == null ? null : [...CENTRAL].sort((a, b) => Math.abs(a.axis - axis) - Math.abs(b.axis - axis))[0], now = nowMin(), seen = new Set();
   const next = ids.flatMap(passes).filter(x => x.m >= now).sort((a, b) => a.m - b.m).filter(x => !seen.has(x.r.no + x.r.to) && seen.add(x.r.no + x.r.to)).slice(0, 4), ph = ids.find(shotOf);
+  const sides = CITY ? ids.filter(id => dirOf[id] && cityOf(id) >= 0).sort((a, b) => dirOf[b] - dirOf[a]) : []; // 길 양쪽. 한쪽에 둘이면 표지판의 정류장 번호로 가려요. 누르면 그쪽의 실시간과 시간표가 나와요
   const pick = c ? `<button class="btn p mt" data-act="pickstop" data-n="${c.n}">${isFav(c.n) ? '내 정류장이에요 · 보기' : '내 정류장에 담기'}</button>` : '';
-  sheet(esc(name), `${shotBox(ph)}${kv([['가까운 곳', esc([...new Set(ids.flatMap(id => nameParts(D.stops[id][0])))].slice(0, 3).join(' · '))], c ? ['개통 뒤', `길 가운데 ${c.n}번이 가장 가까워요${est('pos')}`] : ['위치', '기린대로 밖 정류장']])}${pick}<h3 class="h3 mt2">오는 버스 <span class="tag">시간표 추정</span></h3>${next.map(x => depRow({ r: x.r.no, d: x.r.to + ' 방향', low: null, m: Math.round(x.m - now) })).join('') || '<p class="sub mt">오늘은 더 오는 버스가 없어요.</p>'}
-    <button class="btn s mt" data-act="tripto2" data-q="${esc(name)}">여기로 가는 길 찾기</button><p class="cap mt">기린대로를 지나는 버스만 보여 드려요</p>`);
+  sheet(esc(name), `${shotBox(ph)}${kv([['가까운 곳', esc([...new Set(ids.flatMap(id => nameParts(D.stops[id][0])))].slice(0, 3).join(' · '))], c ? ['개통 뒤', `길 가운데 ${c.n}번이 가장 가까워요${est('pos')}`] : ['위치', '기린대로 밖 정류장']])}${pick}${sides.length ? `<h3 class="h3 mt2">어느 쪽으로 가세요?</h3>${sides.map(id => `<button class="btn s mt" data-act="cityopen" data-i="${cityOf(id)}">${DIRN[dirOf[id] > 0 ? 'down' : 'up']} 오는 버스 보기${sides.filter(x => dirOf[x] * dirOf[id] > 0).length > 1 ? ` <small>${id}</small>` : ''}</button>`).join('')}` : `<h3 class="h3 mt2">오는 버스 <span class="tag">시간표 추정</span></h3>${next.map(x => depRow({ r: x.r.no, d: x.r.to + ' 방향', low: null, m: Math.round(x.m - now) })).join('') || '<p class="sub mt">오늘은 더 오는 버스가 없어요.</p>'}`}
+    <button class="btn s mt" data-act="tripto2" data-q="${esc(name)}">여기로 가는 길 찾기</button>`);
 }
 
 // ---------- 지도: 바뀌는 정류장과 건너는 곳 ----------
@@ -172,10 +159,9 @@ function voiceCard() {
 }
 if ('speechSynthesis' in window) speechSynthesis.addEventListener?.('voiceschanged', () => { if (location.hash === '#agent' && document.readyState !== 'loading') render(true); });
 
-document.addEventListener('input', e => { if (e.target.dataset.act === 'find') { finding = e.target.value; $('#found').innerHTML = findList(finding); } });
+document.addEventListener('input', e => { if (e.target.dataset.act === 'find') { finding = e.target.value; const put = () => { const b = $('#found'); if (b) b.innerHTML = findList(finding); }; put(); if (!CITY) needCity().then(put); } });
 document.addEventListener('click', e => {
   const t = e.target.closest('[data-act]'), a = t?.dataset.act;
-  if (a === 'busopen') busSheet(t.dataset.std);
   if (a === 'stopopen') stopSheet(t.dataset.name);
   if (a === 'pickstop') { closeSheet(); if (!favAdd(+t.dataset.n)) return; finding = ''; render(true); lookArrivals(S.stop); toast(`${S.stop}번을 내 정류장에 담았어요`); }
   if (a === 'tripto2') { closeSheet(); T.from = ''; T.to = t.dataset.q; location.hash = '#trip'; setTimeout(runTrip); }

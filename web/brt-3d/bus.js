@@ -3,7 +3,7 @@
    앞범퍼가 z=0, 앞이 +z, 문이 있는 오른쪽이 -x. */
 'use strict';
 const DOORS = [[-.95, -2.2], [-5.4, -6.9]]; // 앞문, 뒷문
-const BX = { L: 11, W: 1.25, FL: .34, UP: .72, WR: .47, AX: [-2.98, -8.45] };
+const BX = { L: 11, W: 1.25, FL: .34, UP: .72, WR: .47, AX: [-2.98, -8.45], KN: .01 }; // KN: 문이 열리면 승강장 쪽으로 기우는 만큼. 더 기울이면 경사판이 승강장 밑에 묻힌다
 const PEARL = '#e9ece8', JADE = '#0a5540', MINT = '#58c3a0', GOLD = '#ffcf4d', INK = '#12171a';
 
 /* ---------- 바깥 둘레: 앞 가운데에서 뒤 가운데까지 반 바퀴 ---------- */
@@ -181,7 +181,7 @@ function busInside(b) {
   b.glow(1); b.face([.95, 2.36, -2.16], [.15, 2.36, -2.16], [.15, 2.64, -2.16], [.95, 2.64, -2.16], [0, 0, -1], '#ffffff', 'screen'); b.glow(I); b.box(.13, 2.34, -2.15, .97, 2.66, -2.1, '#15191b');
   b.box(-.42, F, -1.12, -.08, 1.12, -.82, '#59636a'); b.box(-.4, 1.12, -1.1, -.1, 1.17, -.84, '#c8ced1'); b.box(-.3, 1.17, -1.04, -.2, 1.2, -.9, '#1c2124');
   b.glow(.12); { const D = '#1d2225'; b.box(-1.12, F, -.62, 1.16, .92, -.2, D); b.soft(-1.1, .9, -.6, 1.12, 1.0, -.2, .04, D); b.soft(.24, .92, -.72, 1.06, 1.14, -.4, .05, '#23292c'); b.glow(.9); b.face([.88, .99, -.724], [.38, .99, -.724], [.38, 1.125, -.724], [.88, 1.125, -.724].map(v => v), [0, .3, -1], '#ffffff', 'dash'); }
-  b.glow(.12); { const w = new T.TorusBufferGeometry(.235, .017, 6, 26), m = M4(.63, 1.2, -.9); m.multiply(new T.Matrix4().makeRotationX(-1.12)); b.add(w, '#15181a', m); for (const a of [.2, 2.94, 4.71]) { const q = m.clone().multiply(new T.Matrix4().makeRotationZ(a)); b.box(0, -.02, -.012, .23, .02, .012, '#262c2f', q); } b.add(new T.CylinderBufferGeometry(.055, .06, .05, 12), '#262c2f', m.clone().multiply(new T.Matrix4().makeRotationX(Math.PI / 2))); b.rod([.63, .7, -.55], [.63, 1.15, -.82], .035, '#1d2225'); }
+  b.tag(4, 0, 0, .12); { const w = new T.TorusBufferGeometry(.235, .017, 6, 26), m = M4(.63, 1.2, -.9); m.multiply(new T.Matrix4().makeRotationX(-1.12)); b.add(w, '#15181a', m); for (const a of [.2, 2.94, 4.71]) { const q = m.clone().multiply(new T.Matrix4().makeRotationZ(a)); b.box(0, -.02, -.012, .23, .02, .012, '#262c2f', q); } b.add(new T.CylinderBufferGeometry(.055, .06, .05, 12), '#262c2f', m.clone().multiply(new T.Matrix4().makeRotationX(Math.PI / 2))); b.tag(0, 0, 0, .12); b.rod([.63, .7, -.55], [.63, 1.15, -.82], .035, '#1d2225'); }
   b.soft(.4, .62, -1.78, .86, .78, -1.32, .04, '#30373b'); { const m = M4(.63, .76, -1.76); m.multiply(new T.Matrix4().makeRotationX(-.12)); b.soft(-.22, 0, -.1, .22, .78, 0, .04, '#30373b', m); } b.box(.52, F, -1.7, .74, .62, -1.4, '#4a5256'); b.box(1.0, .9, -1.6, 1.16, 1.0, -.9, '#262c2f'); for (let i = 0; i < 5; i++) b.box(1.05, 1.0, -1.5 + i * .11, 1.1, 1.012, -1.44 + i * .11, ['#d8232a', '#e8b321', '#4fb06a', '#dfe4e6', '#dfe4e6'][i]);
   b.box(-1.05, 2.42, -.5, 1.05, 2.5, -.36, '#23292c'); b.tag();
 }
@@ -210,16 +210,18 @@ function chairGeo() {
 }
 
 /* ---------- 버스 무리 ---------- */
+const RAMP = { x: -2.95, z: -6.15 }; // 휠체어 이용 승객이 경사판을 기다리는 자리 (버스 안쪽 좌표)
 const Bus = {
   list: [], riders: [], skip: null, near: { value: .8 }, lamp: { value: .2 },
   // 재질은 그림보다 먼저 만든다 (city.js 의 citySkins 와 같은 까닭)
   skins() {
     if (this.s) return this.s; const map = SOON, P = Pose.glsl + `attribute vec4 bx;
 void busv(inout vec3 p,inout vec3 n){vec4 a=pose(0.),s=pose(1.);
-if(bx.x>2.5){float t=(1.-s.z)*3.1,c=cos(t),k=sin(t);p.xy=vec2(c*(p.x-bx.y)+k*(p.y-bx.z),c*(p.y-bx.z)-k*(p.x-bx.y))+bx.yz;p.y+=step(.02,s.z)*0.-(1.-step(.02,s.z))*.012;n.xy=vec2(c*n.x+k*n.y,c*n.y-k*n.x);}
+if(bx.x>3.5){float c=cos(1.12),k=sin(1.12),a2=pose(2.).x,d=cos(a2),e=sin(a2);vec3 h=vec3(.63,1.2,-.9);p-=h;p=vec3(p.x,c*p.y-k*p.z,k*p.y+c*p.z);p.xy=vec2(d*p.x-e*p.y,e*p.x+d*p.y);p=vec3(p.x,c*p.y+k*p.z,c*p.z-k*p.y)+h;n=vec3(n.x,c*n.y-k*n.z,k*n.y+c*n.z);n.xy=vec2(d*n.x-e*n.y,e*n.x+d*n.y);n=vec3(n.x,c*n.y+k*n.z,c*n.z-k*n.y);}
+else if(bx.x>2.5){float t=(1.-s.z)*3.1,c=cos(t),k=sin(t);p.xy=vec2(c*(p.x-bx.y)+k*(p.y-bx.z),c*(p.y-bx.z)-k*(p.x-bx.y))+bx.yz;p.y+=step(.02,s.z)*0.-(1.-step(.02,s.z))*.012;n.xy=vec2(c*n.x+k*n.y,c*n.y-k*n.x);}
 else if(bx.x>1.5){float c=cos(s.w),k=sin(s.w);vec2 q=p.yz-vec2(${BX.WR.toFixed(3)},bx.y);p.yz=vec2(c*q.x-k*q.y,k*q.x+c*q.y)+vec2(${BX.WR.toFixed(3)},bx.y);n.yz=vec2(c*n.y-k*n.z,k*n.y+c*n.z);}
 else if(bx.x>.5){p.z+=bx.y*s.x;p.x-=.075*min(1.,s.x*5.);}
-if(bx.x<1.5||bx.x>2.5)p.y-=s.y*(1.25-p.x)*.02;
+if(bx.x<1.5||bx.x>2.5)p.y-=s.y*(1.25-p.x)*${BX.KN.toFixed(3)};
 p=turnY(p,a.w)+a.xyz;n=turnY(n,a.w);}
 `;
     const fix = (m, k) => { m.onBeforeCompile = s => {
@@ -246,28 +248,35 @@ p=turnY(p,a.w)+a.xyz;n=turnY(n,a.w);}
     if (e === this.eye) return; this.eye = e; const g = this.m[0].geometry, I = g.index, P = g.attributes.position.array, n = I.count / 3; if (!this.ix) { this.ix = I.array.slice(); I.setUsage(T.DynamicDrawUsage); } const X = this.ix;
     if (!e) I.array.set(X); else { const D = new Float32Array(n), O = new Uint16Array(n); for (let i = 0; i < n; i++) { let x = 0, y = 0, z = 0; for (let q = i * 3; q < i * 3 + 3; q++) { const v = X[q] * 3; x += P[v]; y += P[v + 1]; z += P[v + 2]; } D[i] = (x / 3 - e[0]) ** 2 + (y / 3 - e[1]) ** 2 + (z / 3 - e[2]) ** 2; O[i] = i; } O.sort((a, b) => D[a] - D[b] || a - b); for (let i = 0; i < n; i++) for (let q = 0; q < 3; q++) I.array[i * 3 + q] = X[O[i] * 3 + q]; } I.needsUpdate = true;
   },
-  make() { const g = new T.Group(), o = { g, id: Pose.slot(), door: 0, ramp: 0, low: 0, roll: 0, px: 0, pz: 0, seen: false }; g.userData = { bus: o, setDoor: v => { o.door = v; } }; this.list.push(o); return g; },
+  make() { const g = new T.Group(), o = { g, id: Pose.slot(), door: 0, ramp: 0, low: 0, roll: 0, steer: 0, px: 0, pz: 0, seen: false }; g.userData = { bus: o, setDoor: v => { o.door = v; } }; this.list.push(o); return g; },
   time(k) { this.near.value = { day: .9, dusk: 1.05, night: 1.5 }[k]; this.lamp.value = { day: .22, dusk: .6, night: 1.25 }[k]; },
-  wait: null, // 휠체어 이용 승객: {bus?, x, z, ry, t}
-  await(x, z, ry) { this.wait = { x, z, ry, t: 0 }; },
-  board(g) { if (this.wait && !this.wait.bus) { this.wait.bus = g.userData.bus; this.wait.t = 0; } },
+  wait: null, // 휠체어 이용 승객: {bus?, x, z, ry, t, d}. x, z 는 지금 있는 자리
+  swap: 0, // 운전기사가 나타나거나 사라졌다. 같은 화면에서 바로 바꿔야 운전석에서 기사 뒷머리가 번쩍이지 않는다
+  await(x, z, ry) { this.wait = { x, z, ry, t: 0, d: 0 }; },
+  // 버스가 조금 빗나가 서면 먼저 뒷문 앞으로 온다. 그동안은 t 가 0 보다 작다
+  board(g) { const w = this.wait; if (!w || w.bus) return; const a = g.rotation.y, X = w.x - g.position.x, Z = w.z - g.position.z; w.from = [Math.cos(a) * X - Math.sin(a) * Z, Math.sin(a) * X + Math.cos(a) * Z]; const d = Math.hypot(w.from[0] - RAMP.x, w.from[1] - RAMP.z); w.d = d > .3 && this.riders.some(q => q.chair) ? Math.min(5, .9 + d / 1.2) : 0; w.t = -w.d; w.bus = g.userData.bus; },
+  // 휠체어가 지나는 길: 승강장 → 경사판 → 휠체어 자리. 버스 안쪽 좌표 [x, 바닥 높이, z, 방향]
+  path(t, low = 1) {
+    const e = t => t < 0 ? 0 : t > 1 ? 1 : t * t * (3 - 2 * t), a = e((t - .9) / 2), b = e((t - 2.6) / 1.7), x = RAMP.x + 2.72 * a + .93 * b, k = clamp((x + 1.82) / .62, 0, 1);
+    return [x, .3 + k * (.04 - low * (1.25 - Math.max(-1.2, x)) * BX.KN), RAMP.z + 1.15 * b, Math.PI / 2 * (1 - b)];
+  },
   draw(dt) {
     const C = cam.position, high = Eye.high, near = [], far = [], gl = [], R0 = LOW ? 34 : 62; let best = null, bd = LOW ? 26 : 46;
     for (const o of this.list) {
-      const g = o.g, p = g.position; if (!g.visible) continue; const dx = p.x - C.x, dz = p.z - C.z, d0 = Math.hypot(dx, dz), d = high ? Math.max(d0, C.y * .8) : d0; if (d > 640 || Eye.out(dx, dz, 26)) continue;
-      const mv = Math.hypot(p.x - o.px, p.z - o.pz); if (mv < 3) o.roll = (o.roll + mv / BX.WR) % 6.2832; o.px = p.x; o.pz = p.z; o.low += ((o.door > .05 ? 1 : 0) - o.low) * Math.min(1, dt * 3);
-      Pose.set(o.id, 0, p.x, 0, p.z, g.rotation.y); Pose.set(o.id, 1, o.door, o.low, o.ramp, o.roll); if (d < R0) { g === this.skip ? near.unshift(o.id) : near.push(o.id); if (g !== this.skip) gl.push(o.id); } else far.push(o.id); if (d < bd) { bd = d; best = o; }
+      const g = o.g, p = g.position; if (!g.visible) continue; const dx = p.x - C.x, dz = p.z - C.z, d0 = Math.sqrt(dx * dx + dz * dz), d = high ? Math.max(d0, C.y * .8) : d0; if (d > 640 || Eye.out(dx, dz, 26)) continue;
+      const mv = Math.sqrt((p.x - o.px) ** 2 + (p.z - o.pz) ** 2); if (mv < 3) o.roll = (o.roll + mv / BX.WR) % 6.2832; o.px = p.x; o.pz = p.z; o.low += ((o.door > .05 ? 1 : 0) - o.low) * Math.min(1, dt * 3);
+      Pose.set(o.id, 0, p.x, 0, p.z, g.rotation.y); Pose.set(o.id, 1, o.door, o.low, o.ramp, o.roll); Pose.set(o.id, 2, o.steer, 0, 0, 0); if (d < R0) { g === this.skip ? near.unshift(o.id) : near.push(o.id); if (g !== this.skip) gl.push(o.id); } else far.push(o.id); if (d < bd) { bd = d; best = o; }
     }
     if (this.skip && this.skip.visible) best = this.skip.userData.bus;
     this.order(this.skip && this.skip.visible ? EYE[G.mode === 'ride' ? 'ride' : 'bus'] : null); this.m[0].userData.fill(near); this.m[1].userData.fill(far); this.m[2].userData.fill(gl);
     // 승객: 가장 가까운 버스에만 태운다
-    const at = (o, s, x, y, z, ry, fr) => { const a = o.g.rotation.y, c = Math.cos(a), n = Math.sin(a), q = o.g.position; s.x = q.x + c * x + n * z; s.z = q.z + c * z - n * x; Pose.set(s.id, 0, s.x, y - o.low * (1.25 - x) * .02, s.z, a + ry); Pose.set(s.id, 1, s.base + fr, s.base + fr, 0, s.h); };
+    const at = (o, s, x, y, z, ry, fr) => { const a = o.g.rotation.y, c = Math.cos(a), n = Math.sin(a), q = o.g.position; s.x = q.x + c * x + n * z; s.z = q.z + c * z - n * x; Pose.set(s.id, 0, s.x, y - o.low * (1.25 - x) * BX.KN, s.z, a + ry); Pose.set(s.id, 1, s.base + fr, s.base + fr, 0, s.h); };
     if (best !== this.host) { this.host = best; People.dirty = true; }
-    for (const s of this.riders) { if (s.chair) continue; const hide = !best || (s.drive && this.skip === best.g && G.mode === 'drive') || (s.seat[2] < -8 && LOW); if (s.gone !== hide) { s.gone = hide; People.dirty = true; } if (!hide) at(best, s, s.seat[0], s.seat[1], s.seat[2] - .04, 0, s.drive ? People.DR : People.SI); }
+    for (const s of this.riders) { if (s.chair) continue; const hide = !best || (s.drive && G.mode === 'drive' && best.g === myBus && !G.run.chase && !G.run.open) || (s.seat[2] < -8 && LOW); if (s.gone !== hide) { s.gone = hide; People.dirty = true; if (s.drive) this.swap = 1; } if (!hide) at(best, s, s.seat[0], s.seat[1], s.seat[2] - .04, 0, s.drive ? People.DR : People.SI); }
     const w = this.wait, s = this.riders.find(q => q.chair); if (!s) return; let on = 0;
     if (w) {
       const e = t => t < 0 ? 0 : t > 1 ? 1 : t * t * (3 - 2 * t); let vis = true;
-      if (w.bus) { const o = w.bus; if (o.door > .9 || w.t > 0) w.t += dt; const t = w.t; o.ramp = e(t / .9) - e((t - 4.3) / .9); const a = e((t - .9) / 1.9), b = e((t - 2.7) / 1.3), x = -2.95 + 2.75 * a + .96 * b, z = -6.15 + 1.05 * b, y = .3 + .04 * e((t - 1.3) / .8); vis = o.g.visible; if (vis) { at(o, s, x, y + .5, z, Math.PI / 2 * (1 - b), People.SI); on = 1; const ra = o.g.rotation.y + Math.PI / 2 * (1 - b); Pose.set(this.chairId, 0, s.x, y - o.low * (1.25 - x) * .02, s.z, ra); } }
+      if (w.bus) { const o = w.bus; if (o.door > .9 || w.t > 0) w.t += dt; const t = w.t; o.ramp = e(t / .9) - e((t - 4.3) / .9); let [x, y, z, r] = this.path(t, o.low); if (t < 0) { const u = 1 + t / w.d, k = e(u), [X, Z] = w.from, h = Math.atan2(x - X, z - Z) - r, m = e(Math.min(u, 1 - u) * 4); x = X + (x - X) * k; z = Z + (z - Z) * k; r += Math.atan2(Math.sin(h), Math.cos(h)) * m; } w.at = z; vis = o.g.visible; if (vis) { const q = o.g.position, g = o.g.rotation.y, c = Math.cos(g), n = Math.sin(g); w.x = s.x = q.x + c * x + n * z; w.z = s.z = q.z + c * z - n * x; Pose.set(s.id, 0, s.x, y + .5, s.z, g + r); Pose.set(s.id, 1, s.base + People.SI, s.base + People.SI, 0, s.h); Pose.set(this.chairId, 0, s.x, y, s.z, g + r); on = 1; } }
       else { s.x = w.x; s.z = w.z; on = 1; Pose.set(s.id, 0, w.x, .8, w.z, w.ry); Pose.set(s.id, 1, s.base + People.SI, s.base + People.SI, 0, s.h); Pose.set(this.chairId, 0, w.x, .3, w.z, w.ry); }
       if (on && Math.hypot(s.x - C.x, s.z - C.z) > (LOW ? 40 : 90)) on = 0; if (on) Pose.set(this.chairId, 1, 0, 0, 0, 0);
     }

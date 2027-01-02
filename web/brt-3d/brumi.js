@@ -83,18 +83,31 @@ const Brumi = {
   put(x, y, z, ry, sc) { this.x = x; this.y = y; this.z = z; this.ry = ry; this.sc = sc; },
   turn(to, dt, k = 8) { let d = to - this.ry; d = Math.atan2(Math.sin(d), Math.cos(d)); this.ry += d * Math.min(1, dt * k); },
   /* 걷는 체험: 따라다니지 않는다. 설명을 마치면 다음 자리로 물러가, 나를 보고 서서 기다린다 */
-  dir: 1, hd: 0, solid: new Set(), crowd: [], run: null, leg: -1, to: null, hold: 0, ct: 0, from0: [0, 0],
+  dir: 1, hd: 0, solid: new Set(), crowd: [], run: null, leg: -1, to: null, hold: 0, ct: 0, from0: [0, 0], mx: 0, mz: 0, still: 0, look: 0,
   // 단계마다 물러가 설 곳. 여러 점이면 차례로 지난다 (횡단보도를 벗어나지 않게)
-  WAY: { 0: [[-21.3, -324]], 1: [[-21.2, -321.6], [-6.4, -321.4]], 2: [[-5.5, -327.6], [-5.5, -331.2]], 5: [[-5.3, 332], [-5.5, 328], [-6.4, 325.2]], 6: [[-7, 321.8], [-21.2, 321.8], [-22.7, 321.9]] },
+  // 내 앞을 한 걸음 옆으로 비켜 걷는 길이다. 승강장에서는 줄과 휠체어 자리를 지나, 점자블록 안쪽 빈자리에 선다
+  WAY: { 0: [[-22.4, -322.9], [-20.3, -321.7]], 1: [[-20.4, -320.4], [-6.7, -320.8]], 2: [[-6.3, -322.6], [-5.6, -326], [-5.6, -328.5], [-5.7, -331.5], [-4.42, -333.4], [-4.42, -338.6], [-4.58, -339.7]], 5: [[-5.7, 331], [-5.8, 327], [-6.9, 323.5]], 6: [[-7.2, 320.4], [-20.5, 320.4], [-22.5, 321]] },
   // a/solid.json: 인도와 횡단보도에서 기둥, 볼라드, 난간이 차지하는 25cm 칸. 거리를 바꾸면 다시 만들어야 한다
   hit(x, z, r) { const n = Math.ceil(r * 4), a = x * 4 + 120, b = z * 4 + 1760, X = Math.floor(a), Z = Math.floor(b), q = (r * 4 + .5) ** 2; for (let i = -n; i <= n; i++) for (let j = -n; j <= n; j++) if ((X + i + .5 - a) ** 2 + (Z + j + .5 - b) ** 2 < q && this.solid.has((Z + j) * 240 + X + i)) return true; return false; },
   busy(x, z, r) { for (const o of this.crowd) if ((o.x - x) ** 2 + (o.z - z) ** 2 < r * r) return true; return false; },
   can(x, z, r = .42, g = .85) { const q = zone(x, z); return (q.k === 'walk' || q.k === 'cross') && !this.hit(x, z, r) && !this.busy(x, z, g); },
   seen(x, z) { const dx = x - me.x, dz = z - me.z, d = Math.hypot(dx, dz) || 1, a = Math.atan(Math.tan(cam.fov * Math.PI / 360) * cam.aspect) + .12; return (-dx * Math.sin(me.yaw) - dz * Math.cos(me.yaw)) / d > Math.cos(a); },
-  // 처음 만나는 자리: 화면 안에 몸이 다 들어오는 앞 옆자리
+  // 화면 가로 절반이 앞 1m 에서 몇 m 인가. 걷는 화면의 시야각은 camera() 와 같다
+  half() { return Math.tan((cam.aspect > 1 ? 66 : 78) * Math.PI / 360) * cam.aspect; },
+  near(R) { this.crowd = People.list.filter(o => !o.gone && !o.rider && o.x !== undefined && Math.abs(o.x - me.x) < R && Math.abs(o.z - me.z) < R); if (Bus.wait && Math.hypot(Bus.wait.x - me.x, Bus.wait.z - me.z) < R) this.crowd.push(Bus.wait); },
+  // 내 앞 f, 오른쪽 r 에 서면 온몸이 화면에 들어오고 사람이나 기둥과 겹쳐 보이지 않나
+  free(f, r) {
+    const s = Math.sin(me.yaw), c = Math.cos(me.yaw), u = r / f, e = .6 / f; if (f < 1 || Math.abs(u) + e > this.half() * .97) return false;
+    for (const o of this.crowd) { const a = o.x - me.x, b = o.z - me.z, F = -a * s - b * c; if (F > .4 && F < 8 && Math.abs((a * c - b * s) / F - u) < e + .32 / F) return false; }
+    for (let t = .5; t < f - .4; t += .25) for (const w of [-.35, 0, .35]) { const q = (r + w) * t / f; if (this.hit(me.x - s * t + c * q, me.z - c * t - s * q, .1)) return false; } return true;
+  },
+  // 처음 만나는 자리: 화면 안에 몸이 다 들어오고 아무것도 가리지 않는 앞 옆자리
+  spots() { const h = this.half(), l = []; for (const f of [3.4, 3.9, 3.2, 4.6]) for (const w of [1, .6, .25]) for (const q of [-1, 1]) l.push([f, q * clamp((h * .85 - .6 / f) * f, .2, 1.6) * w]); return l; },
+  at(f, r) { const s = Math.sin(me.yaw), c = Math.cos(me.yaw); return [me.x - s * f + c * r, me.z - c * f - s * r]; },
+  find() { for (const q of this.spots()) { const [x, z] = this.at(...q); if (zone(x, z).k === 'walk' && !(Math.abs(z) > 322 && Math.abs(x) < 4.6) && this.can(x, z, .42, .7) && this.free(...q)) return [x, z]; } }, // 승강장 점자블록 위에는 서지 않는다
   meet() {
-    const s = Math.sin(me.yaw), c = Math.cos(me.yaw), wide = Math.tan(cam.fov * Math.PI / 360) * cam.aspect, L = f => clamp((f - .25) * wide - .72, .3, 1.5), l = []; for (const f of [3.4, 2.9, 3.9]) for (const w of [-1, 1]) l.push([f, w * L(f)]); l.push([3.4, 0], [0, -1.7], [0, 1.7], [-2, 0]);
-    const at = ([f, r]) => [me.x - s * f + c * r, me.z - c * f - s * r], p = at(l.find(q => { const [x, z] = at(q); return zone(x, z).k === 'walk' && this.can(x, z); }) || [3.4, L(3.4)]); this.put(p[0], zone(...p).y || 0, p[1], Math.atan2(me.x - p[0], me.z - p[1]), .84); this.v = 0; this.to = null;
+    this.near(9); const p = this.find() || [[0, -1.7], [0, 1.7], [-2, 0], [-1.5, 1.5], [-1.5, -1.5]].map(q => this.at(...q)).find(q => zone(...q).k === 'walk' && this.can(...q)) || this.at(-2, 0);
+    this.put(p[0], zone(...p).y || 0, p[1], Math.atan2(me.x - p[0], me.z - p[1]), .84); this.v = 0; this.to = null;
   },
   // 물러갈 곳에 사람이 서 있으면 바로 옆 빈자리로
   spot([x, z]) { for (const [a, b] of [[0, 0], [0, .7], [0, -.7], [.6, 0], [-.6, 0], [0, 1.4], [0, -1.4], [0, 2.2], [0, -2.2]]) { const q = zone(x + a, z + b); if (q.k === 'walk' && this.can(x + a, z + b)) return [x + a, z + b]; } return [x, z]; },
@@ -102,17 +115,21 @@ const Brumi = {
   walk(dt) {
     const r = G.run, i = r ? r.i : 0, far = Math.hypot(this.x - me.x, this.z - me.z), run = key.shift && me.moving;
     if ((this.ct -= dt) < 0) { this.ct = .15; this.crowd = People.list.filter(o => !o.gone && !o.rider && o.x !== undefined && Math.abs(o.x - this.x) < 6 && Math.abs(o.z - this.z) < 6); }
-    if (this.run !== r) { this.run = r; this.leg = -1; this.to = null; this.hold = 6.2; this.crowd = People.list.filter(o => !o.gone && !o.rider && o.x !== undefined && Math.abs(o.x - me.x) < 6 && Math.abs(o.z - me.z) < 6); this.meet(); }
-    else if (i === 5 && this.leg < 5 && this.leg !== 4) { this.leg = 4; this.hold = 3; this.crowd = People.list.filter(o => !o.gone && !o.rider && o.x !== undefined && Math.abs(o.x - me.x) < 6 && Math.abs(o.z - me.z) < 6); this.meet(); }
+    if (this.run !== r) { this.run = r; this.leg = -1; this.to = null; this.hold = 6.2; this.meet(); }
+    else if (i === 5 && this.leg < 5 && this.leg !== 4) { this.leg = 4; this.hold = 3; this.meet(); }
+    else if (Math.hypot(me.x - this.mx, me.z - this.mz) > .9) this.meet(); // 둘러보기에서 다른 곳으로 건너뛰면 거기서 다시 만난다
+    this.mx = me.x; this.mz = me.z; const sp = Math.hypot(me.vx, me.vz), goes = sp > 1; this.still = goes ? 0 : this.still + dt;
+    // 정류장에서 기다릴 때 사람에 가리거나 화면 밖이면 잘 보이는 빈자리로 옮긴다
+    if (r && (i === 3 || i === 4) && !this.to && this.still > .8 && (this.look -= dt) < 0) { this.look = 1.5; this.near(9); const a = this.x - me.x, b = this.z - me.z, s = Math.sin(me.yaw), c = Math.cos(me.yaw); if (!this.free(-a * s - b * c, a * c - b * s)) { const q = this.find(); if (q) { this.to = [q]; this.from0 = [this.x, this.z]; } } }
     // 다음 자리로 갈 때인가: 설명이 끝났거나 내가 먼저 지나갔을 때, 횡단보도는 초록불일 때만
-    const k = this.leg + 1, next = this.WAY[k], cross = k === 1 ? 'N' : k === 6 ? 'S' : ''; this.hold -= dt;
-    if (!this.to && next && (k === 6 ? r && r.near : k <= i)) { const e = next[next.length - 1], late = Math.hypot(me.x - e[0], me.z - e[1]) < Math.hypot(this.x - e[0], this.z - e[1]) - .5, s = cross && Signal.get(cross, 'pedNS'); if (cross ? s.c === 'g' && s.left > 5 && (this.ready += dt) > .15 : this.hold < 0 || late && this.hold < 4.5) { this.leave(k); this.ready = 0; this.hold = cross ? 0 : 2.4; } }
+    const k = this.leg + 1, next = r && this.WAY[k], cross = k === 1 ? 'N' : k === 6 ? 'S' : ''; this.hold -= dt;
+    if (!this.to && next && (k <= i || k === 2 && i === 1 && goes && far < 4.4 || k === 6 && r && (r.near || me.z < 326) || k === 1 && i === 0 && me.z > -322.5)) { const e = next[next.length - 1], late = Math.hypot(me.x - e[0], me.z - e[1]) < Math.hypot(this.x - e[0], this.z - e[1]) - .5, s = cross && Signal.get(cross, 'pedNS'); if (cross ? s.c === 'g' && s.left > (k <= i || r.near ? 5 : 8) && (this.ready += dt) > .15 : this.hold < 0 || late && this.hold < 4.5 || goes && far < 4.4) { this.leave(k); this.ready = 0; this.hold = cross ? 0 : 2.4; } }
     // 한참 뒤처졌는데 화면에 안 보이면 다음 자리에서 기다린다
     const w = k <= i && next ? next : this.to, z = w && w[w.length - 1]; if (z && far > 9 && !this.seen(this.x, this.z) && (!this.seen(...z) || far > 16) && Math.hypot(z[0] - me.x, z[1] - me.z) > 2) { if (w === next) this.leg = k; const [a, b] = this.spot(z); this.put(a, zone(a, b).y || 0, b, Math.atan2(me.x - a, me.z - b), .84); this.to = null; this.v = 0; this.hold = 2.4; }
     let tx = this.x, tz = this.z, left = 0; if (this.to) { const l = this.to; [tx, tz] = l[0]; left = Math.hypot(tx - this.x, tz - this.z); if (left < (l.length > 1 ? .5 : .12)) { l.shift(); if (!l.length) this.to = null; left = 0; } else for (let q = 1; q < l.length; q++) left += Math.hypot(l[q][0] - l[q - 1][0], l[q][1] - l[q - 1][1]); }
     // 내가 바짝 다가오면 반걸음 비켜 준다
     if (!this.to && (far < .95 || this.busy(this.x, this.z, .5))) { const h = far < .95 ? Math.atan2(this.x - me.x, this.z - me.z) : this.ry + Math.PI; for (const o of [0, .7, -.7, 1.4, -1.4, 2.2, -2.2]) { const X = this.x + Math.sin(h + o) * .5, Z = this.z + Math.cos(h + o) * .5; if (zone(X, Z).k === 'walk' && this.can(X, Z, .36, .55) && Math.hypot(X - me.x, Z - me.z) > far) { tx = X; tz = Z; left = .5; break; } } }
-    const dx = tx - this.x, dz = tz - this.z, d = Math.hypot(dx, dz), last = !this.to || this.to.length < 2, E = this.to && this.to[this.to.length - 1], late2 = E && Math.hypot(me.x - E[0], me.z - E[1]) < left + 1.5, h0 = Math.atan2(dx, dz), pace = left > .02 ? Math.min(run ? 5.6 : late2 || this.leg === 1 || this.leg === 6 ? 4.9 : 3.2, last ? d * 3 + .35 : 9) : 0; this.v += (pace - this.v) * Math.min(1, dt * 7);
+    const dx = tx - this.x, dz = tz - this.z, d = Math.hypot(dx, dz), last = !this.to || this.to.length < 2, E = this.to && this.to[this.to.length - 1], late2 = E && Math.hypot(me.x - E[0], me.z - E[1]) < left + 1.5, h0 = Math.atan2(dx, dz), lead = E ? Math.hypot(me.x - E[0], me.z - E[1]) - left : 9, pace = left > .02 ? Math.min(Math.max(run ? 5.6 : late2 || this.leg === 1 || this.leg === 6 ? 4.9 : 3.2, goes ? Math.min(8, sp + (4.2 - lead) * 2) : 0), last ? d * 3 + .35 : 9) : 0; /* 내가 걸으면 네 걸음쯤 앞을 지킨다. 뒤처지면 화면에서 잘리거나 안 보인다 */ this.v += (pace - this.v) * Math.min(1, dt * 7);
     if (d > .01) {
       const step = Math.min(d, .5), st = Math.min(d, this.v * dt); let h = h0; for (const o of [0, .45, -.45, .9, -.9, 1.4, -1.4]) { const X = this.x + Math.sin(h0 + o) * step, Z = this.z + Math.cos(h0 + o) * step, q = zone(X, Z).k; if ((q === 'walk' || q === 'cross') && !this.hit(X, Z, .3) && !this.busy(X, Z, .6) && Math.hypot(X - me.x, Z - me.z) > Math.min(1, far)) { h = h0 + o; break; } }
       const e = Math.atan2(Math.sin(h - this.hd), Math.cos(h - this.hd)); this.hd += this.v < .4 || d < .5 ? e : e * Math.min(1, dt * 10); this.x += Math.sin(this.hd) * st; this.z += Math.cos(this.hd) * st;
@@ -121,6 +138,7 @@ const Brumi = {
     this.y += ((zone(this.x, this.z).y || 0) - this.y) * Math.min(1, dt * 12); const my = Math.atan2(me.x - this.x, me.z - this.z), gone = Math.hypot(this.x - this.from0[0], this.z - this.from0[1]), ahead = this.v > .5 && this.to && (gone > 1.3 || Math.cos(my - this.hd) > 0) && left > .9; this.turn(ahead ? this.hd : my, dt, ahead ? 6 : 7);
     const c2 = Math.cos(this.hd - this.ry); if (Math.abs(c2) > .3) this.dir = c2 < 0 ? -1 : 1;
   },
+  DOOR: [-3.02, -3.35, -3.7], // 문을 연 장면에서 설 자리. 덜 가거나 더 가서 세우면 난간을 피해 한 걸음 옆에 선다
   // 차 안 자리: g 안의 좌표를 그대로 따라간다
   seat(g, x, y, z, e, sc, dt) { this.eye.copy(local(g, ...e)); this.dir = 1; if (this.g !== g || this.sc !== sc || Math.abs(z - this.l[2]) > 3) { this.g = g; this.l = [x, y, z, Math.atan2(e[0] - x, e[2] - z)]; } const l = this.l, dx = x - l[0], dz = z - l[2], d = Math.hypot(dx, dz), st = Math.min(d, 1.5 * dt); this.v = d > .04 ? 1.5 : 0; if (d > .001) { l[0] += dx / d * st; l[2] += dz / d * st; } let a = Math.atan2(e[0] - l[0], e[2] - l[2]) - l[3]; l[3] += Math.atan2(Math.sin(a), Math.cos(a)) * Math.min(1, dt * 6); l[1] = y; const p = local(g, l[0], l[1], l[2]); this.put(p.x, p.y, p.z, g.rotation.y + l[3], sc); },
   // 지금 할 몸짓 고르기: 걸으면 걷고, 가만히 있으면 가끔 몸짓을 한다
@@ -129,10 +147,15 @@ const Brumi = {
     if (this.once || this.cur === 'StopSign') { this.idle = 0; return; } this.play('Idle'); if ((this.idle += dt) > 3.6) { this.idle = 0; if (!calm) this.trick(); }
   },
   step(dt) {
-    if (!this.m) return; const r = G.run, w = G.mode; this.on = w === 'walk' || w === 'ride' && !r.chase || w === 'drive' && (!r.chase || !!r.open); if (w === 'walk') { this.g = null; this.eye.set(me.x, me.y + 1.62, me.z); if (!G.pause) this.walk(dt); } else if (w === 'ride') { const back = Math.cos(look.yaw) < 0; this.seat(r.bus.g, back ? -.14 : -.5, back ? .345 : 1, back ? -6.92 : -.42, EYE.ride, back ? .68 : .5, dt); }
-    else if (w === 'drive') { const wide = Math.tan(cam.fov * Math.PI / 360) * cam.aspect; r.kind === 'car' ? this.seat(myCar, .36 - Math.min(.62, .83 * wide - .14), .925, -1.33, EYE.car, wide < .7 ? .22 : .26, dt) : r.open ? this.seat(myBus, -3.3, .3, -4.5, EYE.open, .84, dt) : this.seat(myBus, .63 - Math.min(1, 1.44 * wide - .21), 1, -.42, EYE.bus, wide < .7 ? .32 : .42, dt); } this.m.visible = this.on; if (!this.on) return;
+    if (!this.m) return; const r = G.run, w = G.mode; const B = Bus.wait, t = B ? B.t : 9, out = x => clamp(x / .35, 0, 1);
+    // 휠체어가 지나가는 동안에는 비켜난다. 밖에서는 경사판에 오른 뒤에, 안에서는 자리에 선 뒤에 나타난다
+    const pop = w === 'drive' && r.open && B ? out(t - 1.7) : w === 'walk' && B && B.bus ? Math.max(out(.3 - t - B.d), out(t - 2.8)) : w === 'ride' && B && B.bus && B.bus.g === r.bus.g ? Math.max(out(.3 - t), out(t - 4.2)) : 1; this.on = w === 'walk' && pop > 0 || w === 'ride' && !r.chase && (pop > 0 || Math.cos(look.yaw) > 0) || w === 'drive' && (!r.chase || !!r.open) && pop > 0; if (w === 'walk') { this.g = null; this.eye.set(me.x, me.y + 1.62, me.z); if (!G.pause) this.walk(dt); } else if (w === 'ride') { const back = Math.cos(look.yaw) < 0; this.seat(r.bus.g, back ? .06 : -.3, back ? .345 : 1, back ? -7.02 : -.42, EYE.ride, Math.max(.01, back ? .62 * pop : .46), dt); }
+    else if (w === 'drive') { const wide = Math.tan(cam.fov * Math.PI / 360) * cam.aspect, slim = wide < .7; /* 세로 화면에서는 계기판 위에 올라서야 핸들에 안 가린다 */
+      if (r.kind === 'car') slim ? this.seat(myCar, .19, .987, -1.26, EYE.car, .21, dt) : this.seat(myCar, .36 - Math.min(.62, .83 * wide - .14), .925, -1.33, EYE.car, .26, dt);
+      else if (r.open) this.seat(myBus, this.DOOR.find(x => { const p = local(myBus, x, 0, -7.2); return !this.hit(p.x, p.z, .3); }) || this.DOOR[0], .3, -7.2, EYE.open, Math.max(.01, .74 * pop), dt);
+      else slim ? this.seat(myBus, .4, 1.14, -.58, EYE.bus, .25, dt) : this.seat(myBus, -.26, 1, -.42, EYE.bus, .34, dt); } this.m.visible = this.on; if (!this.on) return;
     this.act(dt); this.pose(dt, this.cur === 'Walk' ? clamp(this.v / 2.1, .85, 2.4) * this.dir : 1); this.gaze(dt);
-    this.m.position.set(this.x, this.y + this.hop * this.sc, this.z); this.m.rotation.set(this.lean, this.ry, this.sway, 'YXZ'); this.m.scale.setScalar(this.sc);
+    this.m.position.set(this.x, this.y + this.hop * this.sc, this.z); this.m.rotation.set(this.lean, this.ry, this.sway, 'YXZ'); this.m.scale.setScalar(this.sc * (w === 'walk' ? Math.max(.01, pop) : 1));
   },
 };
 

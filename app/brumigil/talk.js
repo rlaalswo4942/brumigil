@@ -55,7 +55,7 @@ function movedAnswer(q) {
   return bot(card('change', `<p><b>${esc(p?.name || shortNear(c.near).split(' · ')[0])}</b>에서 타던 버스는 개통하면 <em>길 가운데 ${n}번</em>에서 타요.</p><p class="ok">지금은 타던 곳에서 그대로 타면 돼요.</p>${kv([['언제부터', '2027년 2월 임시 개통 목표'], ...(x ? [['건너는 길', `가까운 횡단보도 ${far(x.m)}${x.signal ? ' · 신호등 있음' : ''}`]] : [])])}`, { src: '정류장 번호는 실시계획 위치도로 본 추정' }), A_MAP(`#stop-${n}`, '정류장 보기') + A_SHARE(n, 'family') + A_SAY);
 }
 const nearN = m => CENTRAL.reduce((a, c) => Math.abs(c.axis - m) < Math.abs(a.axis - m) ? c : a).n;
-const byRule = async q => { if (/타던|탔던|원래 타|늘 타|횡단보도/.test(q) && !findPlace(q) && (askSite(q) || movedAnswer(q))) await findHere(); return await rideAnswer(q) || await nearAnswer(q) || movedAnswer(q) || await manyAnswer(q) || await whenAnswer(q) || (AG.parseArrive(q) ? null : askSite(q)) || await askAgent(q); };
+const byRule = async q => { if (/타던|탔던|원래 타|늘 타|횡단보도/.test(q) && !findPlace(q) && (askSite(q) || movedAnswer(q))) await findHere(); return await lineAnswer(q) || await rideAnswer(q) || await nearAnswer(q) || movedAnswer(q) || await manyAnswer(q) || await whenAnswer(q) || (AG.parseArrive(q) ? null : askSite(q)) || await askAgent(q); };
 // 물어본 말 → 답. 말을 바꿔 이해했으면 어떻게 알아들었는지 보여 줘요
 let GEM_ON = false; fetch('/api/understand').then(r => r.ok ? r.json() : {}).then(j => { GEM_ON = !!j.on; }).catch(() => {});
 // 인사, 사과, 자기소개 같은 가벼운 말은 chitchat.js에서 답해요

@@ -18,7 +18,7 @@ function favToggle(n) {
 const favSlide = (n, bare) => {
   const c = stopBy(n), id = D && sideOf(n), p = id && shotOf(id);
   return `<div class="fv" data-n="${n}" role="group" aria-label="${n}번 ${esc(shortNear(c.near))}"><div class="shotw">${shotBox(id)}<span class="tag y">지금 타는 곳</span>${starBtn(n)}${p?.near && !noShot.has(p.src) ? `<span class="cr">맞은편 정류장 사진</span>` : ''}</div>
-    <p class="big mt">${esc(id ? stopName(id) : shortNear(c.near))}</p>${bare ? '' : `<p class="sub">개통하면 ${n}번 정류장</p>`}</div>`;
+    ${bare ? '' : '<div class="fvn">'}<p class="big mt">${esc(id ? stopName(id) : shortNear(c.near))}</p>${bare ? '' : `<p class="sub">개통하면 ${n}번 정류장</p></div>`}</div>`;
 };
 // 담아 둔 정류장 이름을 위에 나란히 두고, 누르면 그 정류장을 보여 줘요. 이름이 같으면 번호도 붙여요
 const favLabel = n => { const id = D && sideOf(n); return id ? stopName(id) : shortNear(stopBy(n).near).split(' · ')[0]; };
